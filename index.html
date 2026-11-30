@@ -488,6 +488,33 @@ input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var
 .palco-relogio { font-variant-numeric: tabular-nums; font-size: .92rem; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: #211e15; border: 1px solid var(--p-lin); color: var(--p-apag); }
 .palco-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--p-apag); }
 .palco-dot.on { background: #4ade80; box-shadow: 0 0 8px #4ade80; }
+.palco-dot.live { background: #4ade80; box-shadow: 0 0 10px #4ade80; animation: pulso-live 1.6s infinite; }
+.palco-dot.follow { background: #60a5fa; box-shadow: 0 0 8px #60a5fa; }
+@keyframes pulso-live { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .45; transform: scale(.85); } }
+.palco-aviso-vivo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 14px; background: #1d2a3a; border-bottom: 1px solid #3c5d82; color: #dbeafe; font-size: .9rem; }
+.palco-aviso-vivo strong { color: #93c5fd; }
+
+/* ── Telão Remoto (receptor em tela cheia para projetor / TV Box / 2º aparelho) ── */
+.remoto {
+  position: fixed; inset: 0; z-index: 90; background: #000;
+  display: flex; align-items: center; justify-content: center;
+  overflow: hidden; user-select: none;
+}
+.remoto.inativo { cursor: none; }
+.remoto-palco { width: min(100vw, calc(100vh * 16 / 9)); height: min(100vh, calc(100vw * 9 / 16)); position: relative; }
+.remoto-palco .slide { width: 100%; height: 100%; border-radius: 0; }
+.remoto-bar {
+  position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 92;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 10px;
+  max-width: min(94vw, 760px); padding: 8px 14px; border-radius: 999px;
+  background: rgba(20, 18, 12, .92); border: 1px solid #514a31; box-shadow: 0 10px 30px rgba(0, 0, 0, .65);
+  color: #f5f1dd; font: 500 14px/1.25 var(--f-texto); transition: opacity .35s;
+}
+.remoto-bar.oculto { opacity: 0; pointer-events: none; }
+.remoto-bar .bt { min-height: 30px; padding: 3px 11px; font-size: .86rem; border-radius: 999px; background: #262217; border-color: #514a31; color: #f5f1dd; }
+.remoto-bar .bt.primario { background: #6FCBA4; border-color: #6FCBA4; color: #0f1410; font-weight: 700; }
+.remoto-st { display: inline-flex; align-items: center; gap: 7px; padding: 0 4px; }
+.remoto-st small { color: #aba48b; }
 .palco-ctrl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 
 .palco-corpo {
@@ -578,11 +605,19 @@ input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var
 .palco-pe-aviso strong { color: var(--p-cor); }
 
 @media (max-width: 960px) {
-  .palco-corpo { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
-  .palco-dir { order: -1; max-height: 36vh; }
-  .palco-prox-wrap, .palco-roteiro, .palco-dica { display: none; }
+  .palco-corpo { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); overflow: hidden; gap: 10px; padding: 10px 12px; }
+  .palco-dir { order: -1; max-height: none; }
+  .palco-card-ar { display: grid; grid-template-columns: minmax(120px, 195px) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 6px 12px; align-items: center; }
+  .palco-card-ar .palco-card-cab { grid-column: 1 / -1; }
+  .palco-card-ar .palco-nav-bts { grid-template-columns: 1fr 1.25fr; align-self: stretch; }
+  .palco-card-ar .palco-nav-bts .bt { min-height: 56px; font-size: 1.05rem; }
+  .palco-card-prox, .palco-roteiro, .palco-dica { display: none; }
   .palco-cifra-corpo.duas-col { column-count: 1; }
-  .palco-tit strong { max-width: 55vw; }
+  .palco-tit strong { max-width: 52vw; }
+}
+@media (max-width: 520px) {
+  .palco-card-ar { grid-template-columns: minmax(0, 1fr); }
+  .palco-card-ar .palco-slide-atual { max-width: 240px; margin: 0 auto; width: 100%; }
 }
 
 /* ── Área de impressão / PDF das cifras ── */
@@ -2559,6 +2594,21 @@ window.MISSA_MODELO = {"tema":"<?xml version=\"1.0\" encoding=\"UTF-8\" standalo
     return p;
   };
 
+  Dados.enviarTelao = async function (sala, estado) {
+    if (Dados.modo !== 'firebase' || !Dados.fb) return;
+    const s = String(sala || 'principal').replace(/[^A-Za-z0-9_-]/g, '') || 'principal';
+    const limpo = JSON.parse(JSON.stringify(Object.assign({}, estado || {}, { atualizado: Date.now() })));
+    await Dados.fb.doc('telao/' + s).set(limpo);
+  };
+  Dados.ouvirTelao = function (sala, cb, onErr) {
+    if (Dados.modo !== 'firebase' || !Dados.fb) return function () {};
+    const s = String(sala || 'principal').replace(/[^A-Za-z0-9_-]/g, '') || 'principal';
+    return Dados.fb.doc('telao/' + s).onSnapshot(
+      function (snap) { cb(snap.exists ? snap.data() : null); },
+      function (e) { if (onErr) onErr(e); else console.error('telao', e); }
+    );
+  };
+
   async function iniciarDados() {
     let db = null, downloads = null, user = null;
     Dados.dentroDoClaude = !!(window.claude && typeof window.claude.use === 'function');
@@ -3518,8 +3568,128 @@ window.MISSA_MODELO = {"tema":"<?xml version=\"1.0\" encoding=\"UTF-8\" standalo
     return melhorIdx;
   }
 
+  function linkTelaoRemoto(sala) {
+    const s = String(sala || 'principal').replace(/[^A-Za-z0-9_-]/g, '') || 'principal';
+    const base = (location.origin && location.origin !== 'null' ? location.origin + location.pathname : location.href.split('#')[0]);
+    return base + '#telao' + (s !== 'principal' ? '/' + s : '');
+  }
+
+  let remotoAtivo = null;
+  function abrirTelaoRemoto(sala) {
+    if (palcoAtivo) palcoAtivo.fechar();
+    if (remotoAtivo) remotoAtivo.fechar();
+    if (Dados.modo !== 'firebase' || !Dados.fb) {
+      aviso('O Telão Remoto precisa do banco online (Firebase) conectado.', 'erro');
+      return;
+    }
+    const salaNorm = String(sala || 'principal').replace(/[^A-Za-z0-9_-]/g, '') || 'principal';
+    try {
+      const alvoHash = '#telao' + (salaNorm !== 'principal' ? '/' + salaNorm : '');
+      if (location.hash !== alvoHash) history.replaceState(null, '', alvoHash);
+    } catch (e) { /* ok */ }
+
+    const elPalco = h('div', { class: 'remoto-palco' });
+    const elDot = h('span', { class: 'palco-dot' });
+    const elTxt = h('span', null, 'Telão Remoto · aguardando transmissão…');
+    const btFs = h('button', { class: 'bt primario', type: 'button', onclick: function (e) { e.stopPropagation(); toggleFs(); } }, 'Tela cheia');
+    const btCopiar = h('button', { class: 'bt', type: 'button', title: 'Copia o link direto deste Telão Remoto', onclick: async function (e) {
+      e.stopPropagation();
+      const url = linkTelaoRemoto(salaNorm);
+      try { await navigator.clipboard.writeText(url); aviso('Link do Telão Remoto copiado.'); }
+      catch (err) { aviso('Link: ' + url); }
+    } }, 'Copiar link');
+    const btSair = h('button', { class: 'bt', type: 'button', onclick: function (e) { e.stopPropagation(); fechar(); } }, 'Sair');
+    const elBar = h('div', { class: 'remoto-bar' },
+      h('span', { class: 'remoto-st' }, elDot, elTxt),
+      btFs, btCopiar, btSair);
+    const raiz = h('div', { class: 'remoto', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Telão Remoto' }, elPalco, elBar);
+
+    let wakeLock = null;
+    const pedirWake = async function () {
+      try { if (navigator.wakeLock && navigator.wakeLock.request) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) { /* ok */ }
+    };
+    pedirWake();
+    const aoVis = function () { if (document.visibilityState === 'visible') pedirWake(); };
+    document.addEventListener('visibilitychange', aoVis);
+
+    let tIdle = 0;
+    const mostrarBar = function () {
+      elBar.classList.remove('oculto');
+      raiz.classList.remove('inativo');
+      clearTimeout(tIdle);
+      tIdle = setTimeout(function () {
+        elBar.classList.add('oculto');
+        raiz.classList.add('inativo');
+      }, 4000);
+    };
+    const toggleFs = function () {
+      try {
+        if (!document.fullscreenElement) raiz.requestFullscreen();
+        else document.exitFullscreen();
+      } catch (e) { /* ok */ }
+    };
+    const aoFs = function () {
+      btFs.textContent = document.fullscreenElement ? 'Sair da tela cheia' : 'Tela cheia';
+    };
+    document.addEventListener('fullscreenchange', aoFs);
+    raiz.addEventListener('mousemove', mostrarBar);
+    raiz.addEventListener('touchstart', mostrarBar, { passive: true });
+    raiz.addEventListener('dblclick', toggleFs);
+    mostrarBar();
+
+    const desenharEstado = function (d) {
+      limpa(elPalco);
+      if (!d || !d.ativo) {
+        elDot.className = 'palco-dot';
+        elTxt.textContent = 'Telão Remoto · aguardando transmissão' + (salaNorm !== 'principal' ? ' (' + salaNorm + ')' : '');
+        elPalco.appendChild(elSlide({ branco: true, pt: 0, formas: [] }));
+        return;
+      }
+      if (d.corDestaque) raiz.style.setProperty('--sl-az', '#' + d.corDestaque);
+      else raiz.style.removeProperty('--sl-az');
+      elDot.className = 'palco-dot live';
+      const posTxt = d.total ? (' · ' + ((d.idx || 0) + 1) + '/' + d.total) : '';
+      elTxt.textContent = (d.blackout ? 'Tela preta' : 'Ao vivo') + ': ' + (d.titulo || 'Missa') + posTxt;
+      const des = (d.blackout || !d.desenho) ? { branco: true, pt: 0, formas: [] } : d.desenho;
+      elPalco.appendChild(elSlide(des));
+    };
+    desenharEstado(null);
+
+    const unsub = Dados.ouvirTelao(salaNorm, desenharEstado, function (e) {
+      if (e && e.code === 'permission-denied') {
+        aviso('Falta liberar a coleção "telao" nas Regras do Firestore no painel do Firebase.', 'erro');
+      } else {
+        aviso('Erro na conexão do Telão Remoto. Tentando reconectar…', 'erro');
+      }
+    });
+
+    const aoTecla = function (e) {
+      if (e.key === 'f' || e.key === 'F') { e.preventDefault(); toggleFs(); }
+      else if (e.key === 'Escape' && !document.fullscreenElement) { e.preventDefault(); fechar(); }
+    };
+    document.addEventListener('keydown', aoTecla, true);
+
+    const fechar = function () {
+      clearTimeout(tIdle);
+      try { unsub(); } catch (e) { /* ok */ }
+      document.removeEventListener('keydown', aoTecla, true);
+      document.removeEventListener('visibilitychange', aoVis);
+      document.removeEventListener('fullscreenchange', aoFs);
+      try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) { /* ok */ }
+      try { if (wakeLock) wakeLock.release(); } catch (e) { /* ok */ }
+      raiz.remove();
+      remotoAtivo = null;
+      try { if (location.hash.indexOf('#telao') === 0) history.replaceState(null, '', '#' + (S.aba || 'montar')); } catch (e) { /* ok */ }
+    };
+
+    document.body.appendChild(raiz);
+    remotoAtivo = { fechar: fechar, sala: salaNorm };
+  }
+
   let palcoAtivo = null;
-  function abrirModoPalco() {
+  function abrirModoPalco(opcoesPalco) {
+    opcoesPalco = opcoesPalco || {};
+    if (remotoAtivo) { remotoAtivo.fechar(); }
     if (palcoAtivo) { palcoAtivo.fechar(); }
     const m = S.missa; if (!m) return;
     const montada = C.montarMissa(m.titulo, partesDaMissa(m), estiloDaMissa());
@@ -3534,6 +3704,12 @@ window.MISSA_MODELO = {"tema":"<?xml version=\"1.0\" encoding=\"UTF-8\" standalo
       blackout: false,
       mousePe: false,
       rolando: false,
+      transmitindo: false,
+      seguindo: false,
+      emissorId: novoId('em'),
+      unsubSeguir: null,
+      ultimoEnvioRemoto: 0,
+      timerEnvioRemoto: 0,
       ultimoPe: 0,
       parteAtualCifra: '',
       ultimaEstrofeAtiva: -1,
@@ -3577,11 +3753,25 @@ window.MISSA_MODELO = {"tema":"<?xml version=\"1.0\" encoding=\"UTF-8\" standalo
     const el = h('div', { class: 'palco', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Modo Palco' });
     const elRelogio = h('span', { class: 'palco-relogio' });
     const elDotTelao = h('span', { class: 'palco-dot' });
-    const btTelao = h('button', { class: 'bt', type: 'button', title: 'Abre a janela limpa dos slides para arrastar ao projetor (Tela 2)', onclick: function (e) { e.currentTarget.blur(); abrirTelao(); } }, elDotTelao, h('span', { id: 'p-telao-txt' }, 'Abrir Telão (Tela 2)'));
+    const btTelao = h('button', { class: 'bt', type: 'button', title: 'Abre uma janela limpa no mesmo computador para arrastar ao projetor (Tela 2)', onclick: function (e) { e.currentTarget.blur(); abrirTelao(); } }, elDotTelao, h('span', { id: 'p-telao-txt' }, 'Tela 2 (HDMI)'));
+
+    const podeRemoto = Dados.modo === 'firebase' && !!Dados.fb;
+    const elDotTx = h('span', { class: 'palco-dot' });
+    const btTx = podeRemoto ? h('button', { class: 'bt', type: 'button', title: 'Envia os slides ao vivo pela internet para o Telão Remoto do projetor (ideal para tablet)', onclick: function (e) { e.currentTarget.blur(); alternarTransmitir(); } }, elDotTx, h('span', { id: 'p-tx-txt' }, 'Transmitir Telão')) : null;
+    const btLinkTx = podeRemoto ? h('button', { class: 'bt mini oculto', type: 'button', title: 'Copiar link do Telão Remoto para abrir no projetor', onclick: async function (e) {
+      e.currentTarget.blur();
+      const url = linkTelaoRemoto('principal');
+      try { await navigator.clipboard.writeText(url); aviso('Link do Telão copiado: abra no PC/TV do projetor.'); }
+      catch (err) { aviso('Abra no projetor: ' + url); }
+    } }, '🔗 Link Telão') : null;
+    const elDotSeg = h('span', { class: 'palco-dot' });
+    const btSeguir = podeRemoto ? h('button', { class: 'bt', type: 'button', title: 'Acompanha automaticamente o slide que outro músico estiver transmitindo (sua cifra muda junto)', onclick: function (e) { e.currentTarget.blur(); alternarSeguir(); } }, elDotSeg, h('span', { id: 'p-seg-txt' }, 'Seguir ao vivo')) : null;
+
     const btPreto = h('button', { class: 'bt', type: 'button', title: 'Deixa o telão todo preto sem perder o slide atual (atalho: B)', onclick: function (e) { e.currentTarget.blur(); alternarBlackout(); } }, 'Tela preta (B)');
     const btPe = h('button', { class: 'bt', type: 'button', title: 'Use um mouse no chão como pedal: clique esquerdo avança, direito volta (atalho: M)', onclick: function (e) { e.currentTarget.blur(); alternarMousePe(); } }, 'Mouse no pé (M)');
     const btSair = h('button', { class: 'bt quieto', type: 'button', onclick: function () { fechar(); } }, 'Sair (Esc)');
 
+    const elAvisoVivo = h('div', { class: 'palco-aviso-vivo oculto' });
     const elCifraCab = h('div', { class: 'palco-cifra-cab' });
     const elCifraCorpo = h('div', { class: 'palco-cifra-corpo' });
     const elSlideAtualBox = h('div', { class: 'palco-slide-atual' });
@@ -3592,18 +3782,33 @@ window.MISSA_MODELO = {"tema":"<?xml version=\"1.0\" encoding=\"UTF-8\" standalo
     const elProxSlide = h('div', { class: 'palco-prox-wrap' });
     const elRoteiro = h('div', { class: 'palco-roteiro' });
 
+    // Gesto de deslizar (swipe) na prévia do slide no tablet/celular
+    let touchX0 = 0, touchY0 = 0;
+    elSlideAtualBox.addEventListener('touchstart', function (e) {
+      if (e.touches && e.touches.length === 1) { touchX0 = e.touches[0].clientX; touchY0 = e.touches[0].clientY; }
+    }, { passive: true });
+    elSlideAtualBox.addEventListener('touchend', function (e) {
+      if (!e.changedTouches || !e.changedTouches.length) return;
+      const dx = e.changedTouches[0].clientX - touchX0;
+      const dy = e.changedTouches[0].clientY - touchY0;
+      if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        if (dx < 0) irSlide(st.idx + 1); else irSlide(st.idx - 1);
+      }
+    }, { passive: true });
+
     el.appendChild(h('header', { class: 'palco-topo' },
       h('div', { class: 'palco-tit' }, h('strong', null, m.titulo || 'Missa'), elRelogio),
-      h('div', { class: 'palco-ctrl' }, btTelao, btPreto, btPe, btSair)));
+      h('div', { class: 'palco-ctrl' }, btTx, btLinkTx, btSeguir, btTelao, btPreto, btPe, btSair)));
+    el.appendChild(elAvisoVivo);
 
     el.appendChild(h('div', { class: 'palco-corpo' },
       h('section', { class: 'palco-cifra', 'aria-label': 'Cifra da música atual' }, elCifraCab, elCifraCorpo),
       h('aside', { class: 'palco-dir', 'aria-label': 'Controle dos slides' },
-        h('div', { class: 'palco-card' },
+        h('div', { class: 'palco-card palco-card-ar' },
           h('div', { class: 'palco-card-cab' }, elBadgeAr, elContAr),
           elSlideAtualBox,
           h('div', { class: 'palco-nav-bts' }, btAnt, btProx)),
-        h('div', { class: 'palco-card' },
+        h('div', { class: 'palco-card palco-card-prox' },
           h('div', { class: 'palco-card-cab' }, h('span', null, 'Próximo slide')),
           elProxSlide),
         elRoteiro,
@@ -3645,12 +3850,134 @@ window.MISSA_MODELO = {"tema":"<?xml version=\"1.0\" encoding=\"UTF-8\" standalo
       const aberto = !!(st.winTelao && !st.winTelao.closed);
       elDotTelao.classList.toggle('on', aberto);
       const t = $('#p-telao-txt', btTelao);
-      if (t) t.textContent = aberto ? 'Telão conectado' : 'Abrir Telão (Tela 2)';
+      if (t) t.textContent = aberto ? 'Tela 2 ativa' : 'Tela 2 (HDMI)';
       btTelao.classList.toggle('ativo', aberto);
+    };
+
+    const enviarEstadoRemotoAgora = function (ativoFlag) {
+      if (!podeRemoto) return;
+      const cur = montada[st.idx];
+      const payload = ativoFlag === false
+        ? { ativo: false, blackout: true, emissorId: st.emissorId }
+        : {
+            ativo: true,
+            missaId: m.id,
+            titulo: m.titulo || 'Missa',
+            idx: st.idx,
+            total: montada.length,
+            parte: cur ? cur.parte : '',
+            parteNome: cur ? cur.nome : '',
+            blackout: !!st.blackout,
+            corDestaque: corDestaque() || '',
+            desenho: (st.blackout || !cur) ? { branco: true, pt: 0, formas: [] } : cur.desenho,
+            emissorId: st.emissorId
+          };
+      Dados.enviarTelao('principal', payload).catch(function (e) {
+        console.error('telao remoto', e);
+        if (e && e.code === 'permission-denied') {
+          st.transmitindo = false;
+          atualizarBotoesRemoto();
+          aviso('Falta liberar a coleção "telao" nas Regras do Firestore no painel do Firebase.', 'erro');
+        }
+      });
+    };
+
+    const agendarEnvioRemoto = function () {
+      if (!st.transmitindo) return;
+      const agora = Date.now();
+      const falta = 120 - (agora - st.ultimoEnvioRemoto);
+      clearTimeout(st.timerEnvioRemoto);
+      if (falta <= 0) {
+        st.ultimoEnvioRemoto = agora;
+        enviarEstadoRemotoAgora(true);
+      } else {
+        st.timerEnvioRemoto = setTimeout(function () {
+          st.ultimoEnvioRemoto = Date.now();
+          if (st.transmitindo) enviarEstadoRemotoAgora(true);
+        }, falta);
+      }
+    };
+
+    const atualizarBotoesRemoto = function () {
+      if (btTx) {
+        btTx.classList.toggle('ativo', st.transmitindo);
+        elDotTx.className = 'palco-dot' + (st.transmitindo ? ' live' : '');
+        const t = $('#p-tx-txt', btTx);
+        if (t) t.textContent = st.transmitindo ? 'Transmitindo' : 'Transmitir Telão';
+      }
+      if (btLinkTx) btLinkTx.classList.toggle('oculto', !st.transmitindo);
+      if (btSeguir) {
+        btSeguir.classList.toggle('ativo', st.seguindo);
+        elDotSeg.className = 'palco-dot' + (st.seguindo ? ' follow' : '');
+        const t = $('#p-seg-txt', btSeguir);
+        if (t) t.textContent = st.seguindo ? 'Seguindo ao vivo' : 'Seguir ao vivo';
+      }
+    };
+
+    const alternarTransmitir = function (forcar) {
+      if (!podeRemoto) return;
+      const novo = typeof forcar === 'boolean' ? forcar : !st.transmitindo;
+      if (novo && st.seguindo) alternarSeguir(false);
+      st.transmitindo = novo;
+      clearTimeout(st.timerEnvioRemoto);
+      atualizarBotoesRemoto();
+      if (st.transmitindo) {
+        st.ultimoEnvioRemoto = Date.now();
+        enviarEstadoRemotoAgora(true);
+        aviso('Transmitindo ao vivo! No projetor, clique em "Telão Remoto" ou abra #telao.');
+      } else {
+        enviarEstadoRemotoAgora(false);
+        aviso('Transmissão para o Telão encerrada.');
+      }
+    };
+
+    const alternarSeguir = function (forcar) {
+      if (!podeRemoto) return;
+      const novo = typeof forcar === 'boolean' ? forcar : !st.seguindo;
+      if (novo && st.transmitindo) alternarTransmitir(false);
+      if (st.unsubSeguir) { try { st.unsubSeguir(); } catch (e) { /* ok */ } st.unsubSeguir = null; }
+      elAvisoVivo.classList.add('oculto');
+      limpa(elAvisoVivo);
+      st.seguindo = novo;
+      atualizarBotoesRemoto();
+      if (!st.seguindo) { aviso('Modo seguir ao vivo desativado.'); return; }
+      aviso('Seguindo ao vivo: sua cifra vai acompanhar quem está passando os slides.');
+      st.unsubSeguir = Dados.ouvirTelao('principal', function (d) {
+        if (!st.seguindo || !d || !d.ativo || d.emissorId === st.emissorId) return;
+        if (d.missaId && d.missaId !== m.id) {
+          const outra = Dados.missas.get(d.missaId);
+          limpa(elAvisoVivo);
+          elAvisoVivo.appendChild(h('span', null, 'Ao vivo no telão agora: ', h('strong', null, d.titulo || 'outra missa')));
+          if (outra) {
+            elAvisoVivo.appendChild(h('button', { class: 'bt mini primario', type: 'button', onclick: function () {
+              fechar();
+              abrirMissa(outra);
+              setTimeout(function () { abrirModoPalco({ seguir: true }); }, 60);
+            } }, 'Abrir e acompanhar'));
+          }
+          elAvisoVivo.classList.remove('oculto');
+          return;
+        }
+        elAvisoVivo.classList.add('oculto');
+        const novoIdx = Math.max(0, Math.min(montada.length - 1, Number(d.idx) || 0));
+        const novoBlk = !!d.blackout;
+        if (novoIdx !== st.idx || novoBlk !== st.blackout) {
+          st.idx = novoIdx;
+          st.blackout = novoBlk;
+          atualizarTelaPalco();
+        }
+      }, function (e) {
+        if (e && e.code === 'permission-denied') {
+          st.seguindo = false;
+          atualizarBotoesRemoto();
+          aviso('Falta liberar a coleção "telao" nas Regras do Firestore.', 'erro');
+        }
+      });
     };
 
     const empurrarTelao = function () {
       atualizarStatusTelao();
+      agendarEnvioRemoto();
       if (!st.winTelao || st.winTelao.closed) return;
       try {
         const wdoc = st.winTelao.document;
@@ -3964,6 +4291,9 @@ window.MISSA_MODELO = {"tema":"<?xml version=\"1.0\" encoding=\"UTF-8\" standalo
     const fechar = function () {
       pararRolagem();
       clearInterval(st.relogioInt);
+      clearTimeout(st.timerEnvioRemoto);
+      if (st.transmitindo) { st.transmitindo = false; enviarEstadoRemotoAgora(false); }
+      if (st.unsubSeguir) { try { st.unsubSeguir(); } catch (e) { /* ok */ } st.unsubSeguir = null; }
       document.removeEventListener('keydown', aoTecla, true);
       document.removeEventListener('visibilitychange', aoVis);
       try { if (st.wakeLock) st.wakeLock.release(); } catch (e) { /* ok */ }
@@ -3979,6 +4309,7 @@ window.MISSA_MODELO = {"tema":"<?xml version=\"1.0\" encoding=\"UTF-8\" standalo
     document.body.appendChild(capaPe);
     palcoAtivo = { fechar: fechar, irSlide: irSlide, abrirTelao: abrirTelao };
     atualizarTelaPalco();
+    if (opcoesPalco.seguir && podeRemoto) alternarSeguir(true);
   }
 
 
@@ -5085,7 +5416,8 @@ window.MISSA_MODELO = {"tema":"<?xml version=\"1.0\" encoding=\"UTF-8\" standalo
           h('p', null, 'Clique em ', tecla('Baixar cifras'), ' para conferir todas as cifras já transpostas e baixar em ', tecla('.docx (Word)'), ', ', tecla('PDF / Imprimir'), ', ', tecla('.html'), ' (caderno interativo para tablet/celular) ou ', tecla('.txt'), '.')),
         passo(6, 'Tocar sozinho e passar os slides (Modo Palco)',
           h('p', null, 'Em ', tecla('Montar missa'), ', clique em ', tecla('Modo Palco'), ' para abrir a tela do músico com a cifra da música atual (já no tom certo e com destaque automático da estrofe) ao lado do slide no ar e do próximo slide.'),
-          h('p', null, 'Clique em ', tecla('Abrir Telão (Tela 2)'), ' e arraste a janela preta para o projetor (em modo Estender Tela). Você pode avançar os slides pelo teclado, por um pedal Bluetooth ou ativando o ', tecla('Mouse no pé'), ' (clique esquerdo avança, direito volta, botão do meio deixa o telão preto).')),
+          h('p', null, 'No computador com projetor via cabo HDMI, clique em ', tecla('Tela 2 (HDMI)'), ' e arraste a janela preta para o projetor. No tablet ou sem fio, abra ', tecla('📺 Telão Remoto'), ' (ou o endereço ', tecla('#telao'), ') no aparelho ligado ao projetor e clique em ', tecla('Transmitir Telão'), ' no Modo Palco do seu tablet.'),
+          h('p', null, 'Outros músicos tocando juntos podem abrir o Modo Palco e ligar ', tecla('Seguir ao vivo'), ' para a cifra acompanhar os slides automaticamente. Você também pode passar os slides pelo teclado, deslizando o dedo no slide, por pedal Bluetooth ou usando o ', tecla('Mouse no pé'), '.')),
         passo(7, 'Usar em grupo na paróquia (PIN do Coordenador e PIN da Missa)',
           h('p', null, 'Quando conectado ao banco online (Firebase), todos os músicos acessam as mesmas músicas e missas sem precisar criar senha. Quem monta uma missa pode clicar em ', tecla('🔒 Proteger com PIN'), ' e definir 4 dígitos para ninguém alterar por engano — outros músicos ainda conseguem abrir, usar no Modo Palco, baixar ou clicar em ', tecla('Duplicar para mim'), '.'),
           h('p', null, 'No topo da tela, o botão ', tecla('🔒 Coordenador'), ' libera marcar músicas como ', tecla('★ Oficial'), ', editar ajustes da paróquia, restaurar itens da ', tecla('Lixeira'), ' e destravar qualquer missa.'))),
@@ -5142,6 +5474,7 @@ window.MISSA_MODELO = {"tema":"<?xml version=\"1.0\" encoding=\"UTF-8\" standalo
       est.title = Dados.modo === 'local' ? 'Conecte ao Firebase em Ajustes para compartilhar o banco com os músicos.' : '';
       dir.appendChild(est);
       if (Dados.modo === 'firebase') {
+        dir.appendChild(h('button', { type: 'button', class: 'bt bt-coord', title: 'Abre esta tela como receptor do projetor (recebe slides enviados pelo tablet/PC no Modo Palco)', onclick: function () { abrirTelaoRemoto('principal'); } }, '📺 Telão Remoto'));
         dir.appendChild(h('button', { type: 'button', class: 'bt bt-sync', title: 'Atualizar músicas e missas agora', 'aria-label': 'Atualizar agora', onclick: async function () { await Dados.sincronizar(true); aviso('Banco atualizado.'); } }, '↻'));
         dir.appendChild(h('button', { type: 'button', class: 'bt bt-coord' + (S.coordPin ? ' ativo' : ''), onclick: function () { abrirModalCoordenador(); } }, S.coordPin ? '🔓 Coordenador' : '🔒 Coordenador'));
       }
@@ -5214,7 +5547,18 @@ window.MISSA_MODELO = {"tema":"<?xml version=\"1.0\" encoding=\"UTF-8\" standalo
       aberta = '';
     });
     mostrarAba();
-    window.addEventListener('hashchange', function () { const k = (location.hash || '').replace('#', ''); if (k !== S.aba && ABAS.some(function (a) { return a.k === k; })) irPara(k); });
+    const abrirHashTelao = function () {
+      const mTel = /^#telao(?:\/([A-Za-z0-9_-]+))?$/i.exec(location.hash || '');
+      if (mTel) { abrirTelaoRemoto(mTel[1] || 'principal'); return true; }
+      return false;
+    };
+    abrirHashTelao();
+    window.addEventListener('hashchange', function () {
+      if (abrirHashTelao()) return;
+      if (remotoAtivo) remotoAtivo.fechar();
+      const k = (location.hash || '').replace('#', '');
+      if (k !== S.aba && ABAS.some(function (a) { return a.k === k; })) irPara(k);
+    });
     window.addEventListener('beforeunload', function () { if (S.missaSuja) salvarMissaDepois.agora(); });
     window.addEventListener('resize', adia(function () { medirTopo(); document.querySelectorAll('#roteiro textarea').forEach(autoAltura); }, 150));
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { medirTopo(); document.querySelectorAll('#roteiro textarea').forEach(autoAltura); });
