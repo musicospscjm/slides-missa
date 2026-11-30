@@ -3637,7 +3637,16 @@ window.MISSA_MODELO = {"tema":"<?xml version=\"1.0\" encoding=\"UTF-8\" standalo
     raiz.addEventListener('dblclick', toggleFs);
     mostrarBar();
 
+    let ultimoEmissor = '', ultimoSeq = -1;
     const desenharEstado = function (d) {
+      if (d && d.emissorId && typeof d.seq === 'number') {
+        if (d.emissorId === ultimoEmissor && d.seq < ultimoSeq) return;
+        ultimoEmissor = d.emissorId;
+        ultimoSeq = d.seq;
+      } else if (!d || !d.ativo) {
+        ultimoEmissor = '';
+        ultimoSeq = -1;
+      }
       limpa(elPalco);
       if (!d || !d.ativo) {
         elDot.className = 'palco-dot';
@@ -3648,8 +3657,9 @@ window.MISSA_MODELO = {"tema":"<?xml version=\"1.0\" encoding=\"UTF-8\" standalo
       if (d.corDestaque) raiz.style.setProperty('--sl-az', '#' + d.corDestaque);
       else raiz.style.removeProperty('--sl-az');
       elDot.className = 'palco-dot live';
-      const posTxt = d.total ? (' · ' + ((d.idx || 0) + 1) + '/' + d.total) : '';
-      elTxt.textContent = (d.blackout ? 'Tela preta' : 'Ao vivo') + ': ' + (d.titulo || 'Missa') + posTxt;
+      const posTxt = d.total ? (' · Slide ' + ((d.idx || 0) + 1) + '/' + d.total) : '';
+      const pNome = d.parteNome ? (' · ' + d.parteNome) : '';
+      elTxt.textContent = (d.blackout ? 'Tela preta' : 'Ao vivo') + ': ' + (d.titulo || 'Missa') + posTxt + pNome;
       const des = (d.blackout || !d.desenho) ? { branco: true, pt: 0, formas: [] } : d.desenho;
       elPalco.appendChild(elSlide(des));
     };
@@ -3688,10 +3698,11 @@ window.MISSA_MODELO = {"tema":"<?xml version=\"1.0\" encoding=\"UTF-8\" standalo
 
   let palcoAtivo = null;
   function abrirModoPalco(opcoesPalco) {
-    opcoesPalco = opcoesPalco || {};
+    opcoesPalco = (opcoesPalco && typeof opcoesPalco === 'object' && !('target' in opcoesPalco)) ? opcoesPalco : {};
     if (remotoAtivo) { remotoAtivo.fechar(); }
     if (palcoAtivo) { palcoAtivo.fechar(); }
     const m = S.missa; if (!m) return;
+    if (S.missaSuja) salvarMissaDepois.agora();
     const montada = C.montarMissa(m.titulo, partesDaMissa(m), estiloDaMissa());
     if (!montada.length) { aviso('Ainda não há slides nesta missa. Escolha as músicas primeiro.', 'erro'); return; }
     S.montada = montada;
@@ -3707,9 +3718,15 @@ window.MISSA_MODELO = {"tema":"<?xml version=\"1.0\" encoding=\"UTF-8\" standalo
       transmitindo: false,
       seguindo: false,
       emissorId: novoId('em'),
+      seqRemoto: 0,
+      inicioTx: 0,
+      enviandoRemoto: false,
+      pendenteRemoto: false,
+      txConfirmadoIdx: -1,
+      txConfirmadoBlk: false,
+      unsubTx: null,
       unsubSeguir: null,
-      ultimoEnvioRemoto: 0,
-      timerEnvioRemoto: 0,
+      remotoDesenho: null,
       ultimoPe: 0,
       parteAtualCifra: '',
       ultimaEstrofeAtiva: -1,
@@ -3744,10 +3761,14 @@ window.MISSA_MODELO = {"tema":"<?xml version=\"1.0\" encoding=\"UTF-8\" standalo
         listaRoteiro.push(reg);
       }
       const reg = vistos[x.parte];
-      if (!x.separador) {
+      if (x.separador) {
+        x.parteIdx = -1;
+      } else {
+        x.parteIdx = reg.count;
         reg.count++;
         if (reg.firstContentIdx < 0) reg.firstContentIdx = i;
       }
+      x.textoNorm = C.normalizar(textoDoDesenho(x.desenho)).slice(0, 80);
     });
 
     const el = h('div', { class: 'palco', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Modo Palco' });
@@ -3854,48 +3875,73 @@ window.MISSA_MODELO = {"tema":"<?xml version=\"1.0\" encoding=\"UTF-8\" standalo
       btTelao.classList.toggle('ativo', aberto);
     };
 
-    const enviarEstadoRemotoAgora = function (ativoFlag) {
-      if (!podeRemoto) return;
+    const atualizarContadorAr = function () {
+      const base = (st.idx + 1) + ' / ' + montada.length;
+      if (st.transmitindo) {
+        const ok = st.txConfirmadoIdx === st.idx && st.txConfirmadoBlk === !!st.blackout;
+        elContAr.textContent = base + (ok ? ' · Telão ✓' : ' · enviando…');
+      } else {
+        elContAr.textContent = base;
+      }
+    };
+
+    const montarPayloadRemoto = function (ativoFlag) {
       const cur = montada[st.idx];
-      const payload = ativoFlag === false
-        ? { ativo: false, blackout: true, emissorId: st.emissorId }
-        : {
-            ativo: true,
-            missaId: m.id,
-            titulo: m.titulo || 'Missa',
-            idx: st.idx,
-            total: montada.length,
-            parte: cur ? cur.parte : '',
-            parteNome: cur ? cur.nome : '',
-            blackout: !!st.blackout,
-            corDestaque: corDestaque() || '',
-            desenho: (st.blackout || !cur) ? { branco: true, pt: 0, formas: [] } : cur.desenho,
-            emissorId: st.emissorId
-          };
-      Dados.enviarTelao('principal', payload).catch(function (e) {
-        console.error('telao remoto', e);
-        if (e && e.code === 'permission-denied') {
-          st.transmitindo = false;
-          atualizarBotoesRemoto();
-          aviso('Falta liberar a coleção "telao" nas Regras do Firestore no painel do Firebase.', 'erro');
+      st.seqRemoto++;
+      if (ativoFlag === false) {
+        return { ativo: false, blackout: true, emissorId: st.emissorId, seq: st.seqRemoto };
+      }
+      return {
+        ativo: true,
+        missaId: m.id,
+        titulo: m.titulo || 'Missa',
+        idx: st.idx,
+        total: montada.length,
+        parte: cur ? cur.parte : '',
+        parteNome: cur ? cur.nome : '',
+        parteIdx: cur && typeof cur.parteIdx === 'number' ? cur.parteIdx : -1,
+        separador: !!(cur && cur.separador),
+        textoNorm: cur ? (cur.textoNorm || '') : '',
+        blackout: !!st.blackout,
+        corDestaque: corDestaque() || '',
+        desenho: (st.blackout || !cur) ? { branco: true, pt: 0, formas: [] } : cur.desenho,
+        emissorId: st.emissorId,
+        seq: st.seqRemoto
+      };
+    };
+
+    // Fila serial: garante que o Firestore sempre receba os slides na ordem exata e termine no st.idx atual
+    const drenarEnvioRemoto = async function () {
+      if (!podeRemoto || st.enviandoRemoto) return;
+      st.enviandoRemoto = true;
+      try {
+        while (st.pendenteRemoto && st.transmitindo) {
+          st.pendenteRemoto = false;
+          const payload = montarPayloadRemoto(true);
+          try {
+            await Dados.enviarTelao('principal', payload);
+          } catch (e) {
+            console.error('telao remoto', e);
+            if (e && e.code === 'permission-denied') {
+              st.transmitindo = false;
+              st.pendenteRemoto = false;
+              atualizarBotoesRemoto();
+              aviso('Falta liberar a coleção "telao" nas Regras do Firestore no painel do Firebase.', 'erro');
+              break;
+            }
+          }
         }
-      });
+      } finally {
+        st.enviandoRemoto = false;
+        if (st.pendenteRemoto && st.transmitindo) drenarEnvioRemoto();
+      }
     };
 
     const agendarEnvioRemoto = function () {
       if (!st.transmitindo) return;
-      const agora = Date.now();
-      const falta = 120 - (agora - st.ultimoEnvioRemoto);
-      clearTimeout(st.timerEnvioRemoto);
-      if (falta <= 0) {
-        st.ultimoEnvioRemoto = agora;
-        enviarEstadoRemotoAgora(true);
-      } else {
-        st.timerEnvioRemoto = setTimeout(function () {
-          st.ultimoEnvioRemoto = Date.now();
-          if (st.transmitindo) enviarEstadoRemotoAgora(true);
-        }, falta);
-      }
+      st.pendenteRemoto = true;
+      atualizarContadorAr();
+      drenarEnvioRemoto();
     };
 
     const atualizarBotoesRemoto = function () {
@@ -3912,6 +3958,12 @@ window.MISSA_MODELO = {"tema":"<?xml version=\"1.0\" encoding=\"UTF-8\" standalo
         const t = $('#p-seg-txt', btSeguir);
         if (t) t.textContent = st.seguindo ? 'Seguindo ao vivo' : 'Seguir ao vivo';
       }
+      atualizarContadorAr();
+    };
+
+    const encerrarOuvinteTx = function () {
+      if (st.unsubTx) { try { st.unsubTx(); } catch (e) { /* ok */ } st.unsubTx = null; }
+      st.txConfirmadoIdx = -1;
     };
 
     const alternarTransmitir = function (forcar) {
@@ -3919,16 +3971,50 @@ window.MISSA_MODELO = {"tema":"<?xml version=\"1.0\" encoding=\"UTF-8\" standalo
       const novo = typeof forcar === 'boolean' ? forcar : !st.transmitindo;
       if (novo && st.seguindo) alternarSeguir(false);
       st.transmitindo = novo;
-      clearTimeout(st.timerEnvioRemoto);
+      st.pendenteRemoto = false;
+      encerrarOuvinteTx();
       atualizarBotoesRemoto();
       if (st.transmitindo) {
-        st.ultimoEnvioRemoto = Date.now();
-        enviarEstadoRemotoAgora(true);
+        st.inicioTx = Date.now();
+        st.unsubTx = Dados.ouvirTelao('principal', function (d) {
+          if (!st.transmitindo || !d) return;
+          if (d.emissorId === st.emissorId) {
+            st.txConfirmadoIdx = Number(d.idx);
+            st.txConfirmadoBlk = !!d.blackout;
+            atualizarContadorAr();
+          } else if (d.ativo && d.emissorId && (d.atualizado || 0) > st.inicioTx + 600) {
+            st.transmitindo = false;
+            st.pendenteRemoto = false;
+            encerrarOuvinteTx();
+            atualizarBotoesRemoto();
+            aviso('Outro aparelho assumiu a transmissão do Telão. Transmissão pausada aqui.', 'erro');
+          }
+        });
+        agendarEnvioRemoto();
         aviso('Transmitindo ao vivo! No projetor, clique em "Telão Remoto" ou abra #telao.');
       } else {
-        enviarEstadoRemotoAgora(false);
+        Dados.enviarTelao('principal', montarPayloadRemoto(false)).catch(function () {});
         aviso('Transmissão para o Telão encerrada.');
       }
+    };
+
+    const encontrarSlideLocalParaRemoto = function (d) {
+      if (!d) return st.idx;
+      if (d.parte) {
+        if (typeof d.parteIdx === 'number') {
+          const exato = montada.findIndex(function (x) {
+            return x.parte === d.parte && !!x.separador === !!d.separador && x.parteIdx === d.parteIdx;
+          });
+          if (exato >= 0) return exato;
+        }
+        if (d.textoNorm) {
+          const porTxt = montada.findIndex(function (x) {
+            return x.parte === d.parte && x.textoNorm && x.textoNorm === d.textoNorm;
+          });
+          if (porTxt >= 0) return porTxt;
+        }
+      }
+      return Math.max(0, Math.min(montada.length - 1, Number(d.idx) || 0));
     };
 
     const alternarSeguir = function (forcar) {
@@ -3936,14 +4022,21 @@ window.MISSA_MODELO = {"tema":"<?xml version=\"1.0\" encoding=\"UTF-8\" standalo
       const novo = typeof forcar === 'boolean' ? forcar : !st.seguindo;
       if (novo && st.transmitindo) alternarTransmitir(false);
       if (st.unsubSeguir) { try { st.unsubSeguir(); } catch (e) { /* ok */ } st.unsubSeguir = null; }
+      st.remotoDesenho = null;
       elAvisoVivo.classList.add('oculto');
       limpa(elAvisoVivo);
       st.seguindo = novo;
       atualizarBotoesRemoto();
-      if (!st.seguindo) { aviso('Modo seguir ao vivo desativado.'); return; }
+      if (!st.seguindo) { atualizarTelaPalco(); aviso('Modo seguir ao vivo desativado.'); return; }
       aviso('Seguindo ao vivo: sua cifra vai acompanhar quem está passando os slides.');
+      let segEmissor = '', segSeq = -1;
       st.unsubSeguir = Dados.ouvirTelao('principal', function (d) {
         if (!st.seguindo || !d || !d.ativo || d.emissorId === st.emissorId) return;
+        if (d.emissorId && typeof d.seq === 'number') {
+          if (d.emissorId === segEmissor && d.seq < segSeq) return;
+          segEmissor = d.emissorId;
+          segSeq = d.seq;
+        }
         if (d.missaId && d.missaId !== m.id) {
           const outra = Dados.missas.get(d.missaId);
           limpa(elAvisoVivo);
@@ -3959,9 +4052,10 @@ window.MISSA_MODELO = {"tema":"<?xml version=\"1.0\" encoding=\"UTF-8\" standalo
           return;
         }
         elAvisoVivo.classList.add('oculto');
-        const novoIdx = Math.max(0, Math.min(montada.length - 1, Number(d.idx) || 0));
+        const novoIdx = encontrarSlideLocalParaRemoto(d);
         const novoBlk = !!d.blackout;
-        if (novoIdx !== st.idx || novoBlk !== st.blackout) {
+        st.remotoDesenho = d.desenho || null;
+        if (novoIdx !== st.idx || novoBlk !== st.blackout || st.remotoDesenho) {
           st.idx = novoIdx;
           st.blackout = novoBlk;
           atualizarTelaPalco();
@@ -4215,11 +4309,12 @@ window.MISSA_MODELO = {"tema":"<?xml version=\"1.0\" encoding=\"UTF-8\" standalo
       const prox = montada[st.idx + 1] || null;
       S.slideSel = st.idx;
 
-      elBadgeAr.textContent = st.blackout ? 'TELA PRETA (B)' : (cur && cur.desenho.branco ? 'SLIDE PRETO' : 'NO AR');
-      elBadgeAr.classList.toggle('preto', st.blackout || (cur && cur.desenho.branco));
-      elContAr.textContent = (st.idx + 1) + ' / ' + montada.length;
+      const desAtual = (st.seguindo && st.remotoDesenho) ? st.remotoDesenho : (cur ? cur.desenho : { branco: true, pt: 0, formas: [] });
+      elBadgeAr.textContent = st.blackout ? 'TELA PRETA (B)' : (desAtual && desAtual.branco ? 'SLIDE PRETO' : 'NO AR');
+      elBadgeAr.classList.toggle('preto', st.blackout || (desAtual && desAtual.branco));
+      atualizarContadorAr();
       elSlideAtualBox.classList.toggle('em-blackout', st.blackout);
-      limpa(elSlideAtualBox).appendChild(elSlide(cur ? cur.desenho : { branco: true, pt: 0, formas: [] }));
+      limpa(elSlideAtualBox).appendChild(elSlide(desAtual));
       btAnt.disabled = st.idx <= 0;
       btProx.disabled = st.idx >= montada.length - 1;
 
@@ -4255,6 +4350,7 @@ window.MISSA_MODELO = {"tema":"<?xml version=\"1.0\" encoding=\"UTF-8\" standalo
     const irSlide = function (novo) {
       const clamped = Math.max(0, Math.min(montada.length - 1, novo));
       if (clamped === st.idx && !st.blackout) return;
+      st.remotoDesenho = null;
       st.idx = clamped;
       atualizarTelaPalco();
     };
@@ -4270,7 +4366,7 @@ window.MISSA_MODELO = {"tema":"<?xml version=\"1.0\" encoding=\"UTF-8\" standalo
     };
 
     const aoTecla = function (e) {
-      if (janelaAtual) return;
+      if (janelaAtual || e.repeat) return;
       const tag = (e.target && e.target.tagName) || '';
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       const k = e.key;
@@ -4291,8 +4387,9 @@ window.MISSA_MODELO = {"tema":"<?xml version=\"1.0\" encoding=\"UTF-8\" standalo
     const fechar = function () {
       pararRolagem();
       clearInterval(st.relogioInt);
-      clearTimeout(st.timerEnvioRemoto);
-      if (st.transmitindo) { st.transmitindo = false; enviarEstadoRemotoAgora(false); }
+      st.pendenteRemoto = false;
+      encerrarOuvinteTx();
+      if (st.transmitindo) { st.transmitindo = false; Dados.enviarTelao('principal', montarPayloadRemoto(false)).catch(function () {}); }
       if (st.unsubSeguir) { try { st.unsubSeguir(); } catch (e) { /* ok */ } st.unsubSeguir = null; }
       document.removeEventListener('keydown', aoTecla, true);
       document.removeEventListener('visibilitychange', aoVis);
