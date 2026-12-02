@@ -289,23 +289,76 @@ input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var
 .aj-ordem { display: flex; gap: 2px; }
 .aj-ordem .bt { min-width: 30px; padding: 3px 6px; }
 
-/* ── Como usar ── */
-.ajuda-tela { display: flex; flex-direction: column; gap: 28px; max-width: 860px; }
-.ajuda-cab { display: flex; align-items: center; gap: 20px; }
-.ajuda-cab .brasao { width: 96px; height: 96px; }
-.ajuda-cab h2 { font-size: 2rem; }
-.ajuda-cab p { max-width: 58ch; margin-top: 4px; }
-.passos { display: flex; flex-direction: column; gap: 0; margin: 0; padding: 0; list-style: none; }
-.passo { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 4px 18px; padding: 18px 0; border-top: 1px solid var(--linha); }
-.passo-n { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; background: var(--cor-forte); color: var(--sobre-cor); box-shadow: 0 0 0 2px var(--cor-borda); font: 700 1.35rem/1 var(--f-titulo); }
-.passo h3 { font: 700 1.3rem/1.25 var(--f-titulo); margin-bottom: 6px; }
-.passo p { max-width: 66ch; }
-.passo p + p { margin-top: 8px; }
-.passo .linha-botoes { margin-top: 12px; }
-.ajuda-tela kbd, .tecla { display: inline-block; padding: 0 7px; border: 1px solid var(--linha-forte); border-radius: 6px; background: var(--folha); font: 500 .92em var(--f-texto); white-space: nowrap; }
-.bom-saber { display: flex; flex-direction: column; gap: 8px; margin: 0; padding-left: 1.2em; max-width: 70ch; }
-.marcas { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; max-width: 60ch; }
+/* ── Como usar (Guia ilustrado passo a passo) ── */
+.ajuda-tela { display: flex; flex-direction: column; gap: 22px; max-width: 1020px; }
+.ajuda-cab { display: flex; align-items: center; gap: 20px; padding: 18px 20px; border: 1px solid var(--linha-forte); border-radius: 12px; background: var(--folha); }
+.ajuda-cab .brasao { width: 82px; height: 82px; }
+.ajuda-cab h2 { font-size: 1.85rem; }
+.ajuda-cab p { max-width: 62ch; margin-top: 4px; }
+.guia-topo-acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.guia-filtros { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 12px; border: 1px solid var(--linha); border-radius: 10px; background: var(--folha); }
+.guia-filtro { padding: 6px 12px; border: 1px solid var(--linha-forte); border-radius: 6px; background: var(--papel); color: var(--tinta); font-size: .92rem; font-weight: 500; cursor: pointer; }
+.guia-filtro:hover { border-color: var(--cor); }
+.guia-filtro.sel { background: var(--cor-forte); border-color: var(--cor-borda); color: var(--sobre-cor); font-weight: 700; }
+
+.guia-lista { display: flex; flex-direction: column; gap: 20px; }
+.guia-passo { display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; border: 1px solid var(--linha-forte); border-radius: 12px; background: var(--folha); }
+.guia-passo-cab { display: flex; align-items: flex-start; gap: 14px; }
+.passo-n { flex: none; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 8px; background: var(--cor-forte); color: var(--sobre-cor); box-shadow: 0 0 0 2px var(--cor-borda); font: 700 1.25rem/1 var(--f-titulo); }
+.guia-passo-tit { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.guia-passo-tit small { font-size: .74rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--cor); }
+.guia-passo-tit h3 { font: 700 1.35rem/1.2 var(--f-titulo); }
+.guia-passo-resumo { color: var(--apagado); margin-top: 2px; }
+
+.guia-fig { position: relative; margin: 0; border: 1px solid var(--linha-forte); border-radius: 10px; overflow: hidden; background: #FBF9E9; cursor: zoom-in; }
+.guia-fig:hover { border-color: var(--cor); box-shadow: 0 6px 18px rgba(0, 0, 0, .08); }
+.guia-fig svg { display: block; width: 100%; height: auto; }
+.guia-fig figcaption { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 12px; background: var(--papel); border-top: 1px solid var(--linha); font-size: .84rem; color: var(--apagado); }
+.guia-zoom-dica { font-weight: 700; color: var(--cor); white-space: nowrap; }
+.guia-zoom-box { background: #FBF9E9; border-radius: 10px; overflow: hidden; border: 1px solid var(--linha); }
+.guia-zoom-box svg { display: block; width: 100%; height: auto; }
+
+.guia-etapas { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.guia-etapas li { display: flex; align-items: baseline; gap: 10px; line-height: 1.48; }
+.guia-bol { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: #D93829; color: #FFFFFF; font-size: .8rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.guia-dica { padding: 10px 14px; border-left: 4px solid var(--cor); border-radius: 0 8px 8px 0; background: var(--cor-suave); font-size: .95rem; }
+.guia-dica.alerta { border-left-color: #C47A00; background: rgba(253, 193, 11, .16); }
+.guia-card-acoes { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px; }
+
+.ajuda-tela kbd, .tecla { display: inline-block; padding: 0 7px; border: 1px solid var(--linha-forte); border-radius: 6px; background: var(--papel); font: 700 .9em var(--f-texto); white-space: nowrap; }
+.bom-saber { display: flex; flex-direction: column; gap: 8px; margin: 0; padding-left: 1.2em; max-width: 72ch; }
+.marcas { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; max-width: 64ch; }
 .marcas dt { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .9rem; white-space: nowrap; }
+
+/* ── Tour guiado interativo na tela ── */
+.tour-bloqueio { position: fixed; inset: 0; z-index: 120; background: transparent; }
+.tour-bloqueio.centro { background: rgba(10, 12, 10, .68); }
+.tour-foco {
+  position: fixed; z-index: 121; pointer-events: none;
+  border: 3px solid #FF6B57; border-radius: 10px;
+  box-shadow: 0 0 0 9999px rgba(10, 12, 10, .66), 0 0 0 6px rgba(255, 107, 87, .35);
+  transition: top .22s ease, left .22s ease, width .22s ease, height .22s ease;
+}
+.tour-card {
+  position: fixed; z-index: 122; width: min(410px, calc(100vw - 24px));
+  padding: 16px 18px; border-radius: 12px;
+  background: var(--folha); color: var(--tinta);
+  border: 2px solid var(--cor-forte); box-shadow: 0 18px 48px rgba(0, 0, 0, .48);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.tour-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tour-prog { font-size: .78rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--cor); }
+.tour-barra { height: 4px; border-radius: 4px; background: var(--linha); overflow: hidden; }
+.tour-barra > i { display: block; height: 100%; background: var(--cor-forte); transition: width .2s ease; }
+.tour-card h3 { font: 700 1.25rem/1.2 var(--f-titulo); }
+.tour-card p { font-size: .96rem; line-height: 1.45; }
+.tour-card .tour-dica { padding: 8px 10px; border-radius: 8px; background: var(--cor-suave); font-size: .88rem; }
+.tour-acoes { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 4px; }
+.tour-acoes-dir { display: flex; gap: 6px; }
+@media (max-width: 720px) {
+  .guia-passo { padding: 14px 12px; }
+  .guia-fig figcaption { flex-direction: column; align-items: flex-start; gap: 3px; }
+}
 
 /* ── avisos ── */
 #avisos { position: fixed; left: 50%; bottom: 18px; z-index: 110; display: flex; flex-direction: column; align-items: center; gap: 8px; width: min(92vw, 560px); transform: translateX(-50%); pointer-events: none; }
@@ -743,8 +796,18 @@ input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var
 @media print {
   @page { size: A4; margin: 14mm 14mm 16mm; }
   body { background: #fff !important; color: #14120E !important; font-family: "Alegreya Sans", Arial, sans-serif; }
-  .topo, #tela, #janelas, #avisos, .palco, .palco-pe-capa { display: none !important; }
+  .topo, #tela, #janelas, #avisos, .palco, .palco-pe-capa, .tour-bloqueio, .tour-foco, .tour-card { display: none !important; }
   #area-impressao { display: block !important; color: #14120E; }
+  body.imprimindo-guia #area-impressao { display: none !important; }
+  body.imprimindo-guia #tela { display: block !important; max-width: none !important; padding: 0 !important; }
+  body.imprimindo-guia .guia-topo-acoes,
+  body.imprimindo-guia .guia-filtros,
+  body.imprimindo-guia .guia-card-acoes,
+  body.imprimindo-guia .guia-zoom-dica { display: none !important; }
+  body.imprimindo-guia .ajuda-tela { max-width: none; gap: 14pt; }
+  body.imprimindo-guia .ajuda-cab,
+  body.imprimindo-guia .guia-passo { break-inside: avoid; page-break-inside: avoid; border-color: #CFC8AE; background: #fff !important; }
+  body.imprimindo-guia .guia-fig { border-color: #CFC8AE; }
   .imp-cab { border-bottom: 2px solid var(--imp-cor, #1B6548); padding-bottom: 8px; margin-bottom: 14px; }
   .imp-cab .imp-par { font-size: 8.5pt; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #555; }
   .imp-cab h1 { font: 700 18pt/1.15 "Alegreya", Georgia, serif; margin: 2px 0; color: #14120E; }
@@ -5883,62 +5946,850 @@ window.MISSA_MODELO = {"tema":"<?xml version=\"1.0\" encoding=\"UTF-8\" standalo
     mostrarAba();
   }
 
-  /* ───────────── aba: Como usar ───────────── */
+  /* ───────────── aba: Como usar (Guia ilustrado passo a passo + Tour na tela) ───────────── */
+  function criarSvgGuia(w, hBox, corpo) {
+    const wrap = document.createElement('div');
+    wrap.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' ' + hBox + '" role="img" aria-hidden="true">' +
+      '<defs><style>.t{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}.s{font-family:Georgia,"Times New Roman",serif}.m{font-family:Consolas,"Courier New",monospace}</style></defs>' +
+      corpo + '</svg>';
+    return wrap.firstChild;
+  }
+  function svgPin(x, y, n) {
+    return '<g><circle cx="' + x + '" cy="' + y + '" r="13" fill="#D93829" stroke="#FFFFFF" stroke-width="2.5"/>' +
+      '<text x="' + x + '" y="' + (y + 4.5) + '" text-anchor="middle" fill="#FFFFFF" class="t" font-size="13" font-weight="700">' + n + '</text></g>';
+  }
+  function svgRing(x, y, w, hBox, r) {
+    return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + hBox + '" rx="' + (r || 7) + '" fill="rgba(217,56,41,0.08)" stroke="#D93829" stroke-width="2.2" stroke-dasharray="6 4"/>';
+  }
+  function svgBtn(x, y, w, hBox, txt, pri) {
+    const bg = pri ? '#1E6B4E' : '#FFFFFF';
+    const bd = pri ? '#1E6B4E' : '#C3B98F';
+    const tc = pri ? '#FFFFFF' : '#14120E';
+    return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + hBox + '" rx="6" fill="' + bg + '" stroke="' + bd + '" stroke-width="1.2"/>' +
+      '<text x="' + (x + w / 2) + '" y="' + (y + hBox / 2 + 4.2) + '" text-anchor="middle" fill="' + tc + '" class="t" font-size="11.5" font-weight="' + (pri ? '700' : '600') + '">' + txt + '</text>';
+  }
+
+  function svgMapaApp() {
+    const c =
+      '<rect width="680" height="270" fill="#FBF9E9"/>' +
+      // Barra do topo
+      '<rect x="0" y="0" width="680" height="6" fill="#1E6B4E"/>' +
+      '<rect x="0" y="6" width="680" height="72" fill="#DAEBE1"/>' +
+      '<line x1="0" y1="78" x2="680" y2="78" stroke="#14120E" stroke-width="2.5"/>' +
+      // Brasao + nome
+      '<circle cx="34" cy="42" r="19" fill="#FDFCE0" stroke="#14120E" stroke-width="1.8"/>' +
+      '<text x="34" y="46" text-anchor="middle" fill="#1E6B4E" class="s" font-size="14" font-weight="700">✝</text>' +
+      '<text x="62" y="38" fill="#14120E" class="s" font-size="16" font-weight="700">Slides da Missa</text>' +
+      '<text x="62" y="53" fill="#645F4C" class="t" font-size="8.5" font-weight="700">PARÓQUIA SAGRADOS CORAÇÕES</text>' +
+      // Abas
+      '<rect x="198" y="25" width="84" height="32" rx="6" fill="#FFFFFF" stroke="#C3B98F" stroke-width="1.4"/>' +
+      '<text x="240" y="45" text-anchor="middle" fill="#14120E" class="t" font-size="11" font-weight="700">Montar missa</text>' +
+      '<text x="307" y="45" text-anchor="middle" fill="#645F4C" class="t" font-size="11" font-weight="600">Banco</text>' +
+      '<rect x="328" y="33" width="22" height="16" rx="4" fill="#FBF9E9" stroke="#C3B98F"/>' +
+      '<text x="339" y="44.5" text-anchor="middle" fill="#14120E" class="t" font-size="9.5" font-weight="700">48</text>' +
+      '<text x="383" y="45" text-anchor="middle" fill="#645F4C" class="t" font-size="11" font-weight="600">Importar</text>' +
+      '<text x="437" y="45" text-anchor="middle" fill="#645F4C" class="t" font-size="11" font-weight="600">Ajustes</text>' +
+      // Botoes direita
+      svgBtn(474, 27, 94, 28, '📺 Telão', false) +
+      svgBtn(573, 27, 28, 28, '↻', false) +
+      svgBtn(606, 27, 64, 28, '🔒 PIN', false) +
+      // Destaques + cartoes explicativos embaixo
+      svgRing(194, 21, 92, 40, 7) +
+      svgRing(288, 21, 66, 40, 7) +
+      svgRing(356, 21, 56, 40, 7) +
+      svgRing(470, 23, 102, 36, 7) +
+      svgRing(602, 23, 72, 36, 7) +
+      // Linhas conectoras
+      '<line x1="240" y1="62" x2="105" y2="122" stroke="#D93829" stroke-width="1.6" stroke-dasharray="4 3"/>' +
+      '<line x1="320" y1="62" x2="265" y2="122" stroke="#D93829" stroke-width="1.6" stroke-dasharray="4 3"/>' +
+      '<line x1="384" y1="62" x2="415" y2="122" stroke="#D93829" stroke-width="1.6" stroke-dasharray="4 3"/>' +
+      '<line x1="520" y1="60" x2="575" y2="122" stroke="#D93829" stroke-width="1.6" stroke-dasharray="4 3"/>' +
+      // 4 cards de resumo
+      '<rect x="20" y="122" width="150" height="126" rx="9" fill="#FFFFFF" stroke="#E7E1C5" stroke-width="1.5"/>' +
+      '<text x="34" y="154" fill="#14120E" class="t" font-size="12.5" font-weight="700">Montar missa</text>' +
+      '<text x="34" y="174" fill="#645F4C" class="t" font-size="10.5">Você passa 90% do</text>' +
+      '<text x="34" y="189" fill="#645F4C" class="t" font-size="10.5">tempo aqui: escolhe</text>' +
+      '<text x="34" y="204" fill="#645F4C" class="t" font-size="10.5">músicas, muda tom</text>' +
+      '<text x="34" y="219" fill="#645F4C" class="t" font-size="10.5">e baixa ou projeta.</text>' +
+
+      '<rect x="184" y="122" width="150" height="126" rx="9" fill="#FFFFFF" stroke="#E7E1C5" stroke-width="1.5"/>' +
+      '<text x="198" y="154" fill="#14120E" class="t" font-size="12.5" font-weight="700">Banco</text>' +
+      '<text x="198" y="174" fill="#645F4C" class="t" font-size="10.5">Onde ficam salvas</text>' +
+      '<text x="198" y="189" fill="#645F4C" class="t" font-size="10.5">todas as músicas,</text>' +
+      '<text x="198" y="204" fill="#645F4C" class="t" font-size="10.5">orações fixas e</text>' +
+      '<text x="198" y="219" fill="#645F4C" class="t" font-size="10.5">cifras da paróquia.</text>' +
+
+      '<rect x="348" y="122" width="150" height="126" rx="9" fill="#FFFFFF" stroke="#E7E1C5" stroke-width="1.5"/>' +
+      '<text x="362" y="154" fill="#14120E" class="t" font-size="12.5" font-weight="700">Importar</text>' +
+      '<text x="362" y="174" fill="#645F4C" class="t" font-size="10.5">Solte arquivos .pptx</text>' +
+      '<text x="362" y="189" fill="#645F4C" class="t" font-size="10.5">antigos aqui para</text>' +
+      '<text x="362" y="204" fill="#645F4C" class="t" font-size="10.5">trazer as músicas</text>' +
+      '<text x="362" y="219" fill="#645F4C" class="t" font-size="10.5">sem redigitar nada.</text>' +
+
+      '<rect x="512" y="122" width="148" height="126" rx="9" fill="#FFFFFF" stroke="#E7E1C5" stroke-width="1.5"/>' +
+      '<text x="526" y="154" fill="#14120E" class="t" font-size="12.5" font-weight="700">Telão &amp; PIN</text>' +
+      '<text x="526" y="174" fill="#645F4C" class="t" font-size="10.5">Telão Remoto abre</text>' +
+      '<text x="526" y="189" fill="#645F4C" class="t" font-size="10.5">no PC do projetor.</text>' +
+      '<text x="526" y="204" fill="#645F4C" class="t" font-size="10.5">🔒 Coordenador é só</text>' +
+      '<text x="526" y="219" fill="#645F4C" class="t" font-size="10.5">para quem gerencia.</text>' +
+      svgPin(240, 88, 1) + svgPin(320, 88, 2) + svgPin(384, 88, 3) + svgPin(520, 88, 4) + svgPin(642, 88, 5);
+    return criarSvgGuia(680, 270, c);
+  }
+
+  function svgCabecalhoMissa() {
+    const c =
+      '<rect width="680" height="275" fill="#FBF9E9"/>' +
+      '<rect x="18" y="16" width="644" height="243" rx="12" fill="#FFFFFF" stroke="#E7E1C5" stroke-width="1.5"/>' +
+      // Labels e campos
+      '<text x="38" y="45" fill="#645F4C" class="t" font-size="10" font-weight="700">CELEBRAÇÃO</text>' +
+      '<rect x="38" y="52" width="290" height="40" rx="7" fill="#FFFFFF" stroke="#C3B98F" stroke-width="1.4"/>' +
+      '<text x="50" y="77" fill="#14120E" class="s" font-size="15.5" font-weight="700">2º Domingo do Advento</text>' +
+
+      '<text x="344" y="45" fill="#645F4C" class="t" font-size="10" font-weight="700">HORÁRIO / MINISTÉRIO</text>' +
+      '<rect x="344" y="52" width="170" height="40" rx="7" fill="#FFFFFF" stroke="#C3B98F" stroke-width="1.4"/>' +
+      '<text x="355" y="76" fill="#645F4C" class="t" font-size="12">Dom 19h · Min. Música</text>' +
+
+      '<text x="528" y="45" fill="#645F4C" class="t" font-size="10" font-weight="700">DATA</text>' +
+      '<rect x="528" y="52" width="114" height="40" rx="7" fill="#FFFFFF" stroke="#C3B98F" stroke-width="1.4"/>' +
+      '<text x="540" y="76" fill="#14120E" class="t" font-size="12">06/12/2026</text>' +
+
+      // Cores liturgicas
+      '<text x="38" y="122" fill="#645F4C" class="t" font-size="10" font-weight="700">COR LITÚRGICA (PINTA O APP E OS TÍTULOS NO PROJETOR)</text>' +
+      '<circle cx="54" cy="144" r="12" fill="#1E6B4E" stroke="#FFFFFF" stroke-width="2"/>' +
+      '<circle cx="88" cy="144" r="12" fill="#5A3A8E" stroke="#14120E" stroke-width="3"/>' +
+      '<circle cx="122" cy="144" r="12" fill="#FDC10B" stroke="#FFFFFF" stroke-width="2"/>' +
+      '<circle cx="156" cy="144" r="12" fill="#B3141A" stroke="#FFFFFF" stroke-width="2"/>' +
+      '<circle cx="190" cy="144" r="12" fill="#D987AC" stroke="#FFFFFF" stroke-width="2"/>' +
+      '<text x="214" y="149" fill="#5A3A8E" class="t" font-size="13" font-weight="700">Roxo · Advento e Quaresma</text>' +
+
+      // Linha de botoes
+      svgBtn(38, 192, 102, 34, 'Nova missa', false) +
+      svgBtn(150, 192, 134, 34, 'Missas anteriores', false) +
+      svgBtn(294, 192, 142, 34, '🔒 Proteger com PIN', false) +
+      '<text x="642" y="213" text-anchor="end" fill="#1F6B4A" class="t" font-size="11.5" font-weight="600">Salva às 19:04 ✓</text>' +
+
+      // Destaques
+      svgRing(33, 47, 300, 50, 8) +
+      svgRing(35, 126, 376, 36, 8) +
+      svgRing(33, 187, 256, 44, 8) +
+      svgRing(289, 187, 152, 44, 8) +
+      svgPin(33, 47, 1) + svgPin(35, 126, 2) + svgPin(148, 240, 3) + svgPin(365, 240, 4);
+    return criarSvgGuia(680, 275, c);
+  }
+
+  function svgEscolherMusica() {
+    const c =
+      '<rect width="680" height="335" fill="#FBF9E9"/>' +
+      // Faixa superior simulando a linha do roteiro
+      '<rect x="16" y="12" width="648" height="46" rx="8" fill="#FFFFFF" stroke="#E7E1C5" stroke-width="1.4"/>' +
+      '<rect x="30" y="26" width="16" height="16" rx="3" fill="#1E6B4E"/>' +
+      '<text x="38" y="38.5" text-anchor="middle" fill="#FFFFFF" class="t" font-size="12" font-weight="700">✓</text>' +
+      '<text x="58" y="39" fill="#14120E" class="t" font-size="13" font-weight="700">Canto de entrada</text>' +
+      '<rect x="200" y="19" width="230" height="32" rx="7" fill="#FBF9E9" stroke="#C3B98F" stroke-width="1.3" stroke-dasharray="5 3"/>' +
+      '<text x="214" y="39" fill="#645F4C" class="t" font-size="12.5">Escolher…</text>' +
+      svgRing(196, 15, 238, 40, 8) +
+      '<text x="454" y="39" fill="#D93829" class="t" font-size="11.5" font-weight="700">← Clique aqui para abrir a janela</text>' +
+
+      // Modal aberto embaixo
+      '<rect x="16" y="72" width="648" height="248" rx="12" fill="#FFFFFF" stroke="#14120E" stroke-width="1.5"/>' +
+      '<rect x="16" y="72" width="648" height="34" rx="12" fill="#DAEBE1"/>' +
+      '<text x="32" y="94" fill="#14120E" class="s" font-size="14" font-weight="700">Canto de entrada</text>' +
+      '<text x="646" y="95" text-anchor="end" fill="#645F4C" class="t" font-size="16">×</text>' +
+      // Barra de busca
+      '<rect x="30" y="114" width="360" height="30" rx="6" fill="#FFFFFF" stroke="#C3B98F"/>' +
+      '<text x="42" y="133" fill="#645F4C" class="t" font-size="11.5">🔍 Buscar por título ou trecho da letra...</text>' +
+      svgRing(26, 110, 368, 38, 7) +
+      '<rect x="404" y="121" width="15" height="15" rx="3" fill="#FFFFFF" stroke="#C3B98F"/>' +
+      '<text x="426" y="133" fill="#14120E" class="t" font-size="11">Mostrar o banco todo</text>' +
+
+      // Coluna esquerda: lista
+      '<rect x="30" y="154" width="295" height="152" rx="7" fill="#FFFFFF" stroke="#E7E1C5"/>' +
+      '<rect x="31" y="155" width="293" height="48" fill="#DAEBE1"/>' +
+      '<text x="42" y="174" fill="#14120E" class="t" font-size="12" font-weight="700">Eis-me aqui, Senhor</text>' +
+      '<text x="42" y="191" fill="#645F4C" class="t" font-size="10">5 slides · sem cifra</text>' +
+      svgBtn(262, 165, 52, 26, 'Usar', false) +
+      '<line x1="31" y1="204" x2="324" y2="204" stroke="#E7E1C5"/>' +
+      '<text x="42" y="224" fill="#14120E" class="t" font-size="12" font-weight="600">Hoje é tempo de louvar</text>' +
+      '<text x="42" y="240" fill="#645F4C" class="t" font-size="10">4 slides · cifra (G) · usada em 22/11</text>' +
+      svgBtn(262, 214, 52, 26, 'Usar', false) +
+      '<line x1="31" y1="252" x2="324" y2="252" stroke="#E7E1C5"/>' +
+      '<text x="42" y="272" fill="#14120E" class="t" font-size="12" font-weight="600">Vem, ó Senhor</text>' +
+      '<text x="42" y="288" fill="#645F4C" class="t" font-size="10">6 slides · cifra (D)</text>' +
+
+      // Coluna direita: previa + colocar cifra na hora
+      '<text x="342" y="170" fill="#14120E" class="t" font-size="12.5" font-weight="700">Eis-me aqui, Senhor</text>' +
+      svgBtn(562, 152, 86, 28, 'Usar esta', true) +
+      svgRing(558, 148, 94, 36, 7) +
+      // Abas Slides / + Cifra
+      svgBtn(342, 184, 58, 24, 'Slides', false) +
+      svgBtn(406, 184, 72, 24, '+ Cifra', true) +
+      svgRing(402, 180, 80, 32, 7) +
+      // Caixa de colar cifra na hora
+      '<rect x="342" y="216" width="306" height="58" rx="6" fill="#FBF9E9" stroke="#C3B98F"/>' +
+      '<text x="352" y="234" fill="#1E6B4E" class="m" font-size="10.5" font-weight="700">G        D/F#      Em7</text>' +
+      '<text x="352" y="249" fill="#14120E" class="m" font-size="10.5">Eis-me aqui, Senhor...</text>' +
+      '<text x="352" y="264" fill="#645F4C" class="t" font-size="9.5">(Cole a cifra aqui se a música não tiver!)</text>' +
+      svgBtn(436, 280, 88, 26, 'Salvar cifra', false) +
+      svgBtn(530, 280, 118, 26, 'Salvar cifra e usar', true) +
+
+      svgPin(202, 22, 1) + svgPin(32, 116, 2) + svgPin(442, 178, 3) + svgPin(605, 146, 4);
+    return criarSvgGuia(680, 335, c);
+  }
+
+  function svgSalmoETom() {
+    const c =
+      '<rect width="680" height="275" fill="#FBF9E9"/>' +
+      '<rect x="16" y="16" width="648" height="243" rx="12" fill="#FFFFFF" stroke="#E7E1C5" stroke-width="1.5"/>' +
+      // Secao 1: Desligar parte
+      '<text x="34" y="42" fill="#1E6B4E" class="t" font-size="10" font-weight="700">RITOS INICIAIS</text>' +
+      '<rect x="34" y="54" width="18" height="18" rx="3" fill="#FFFFFF" stroke="#C3B98F" stroke-width="1.6"/>' +
+      svgRing(29, 49, 28, 28, 6) +
+      '<text x="64" y="68" fill="#645F4C" class="t" font-size="13" text-decoration="line-through">Glória</text>' +
+      '<text x="122" y="68" fill="#D93829" class="t" font-size="11" font-weight="700">← Desmarque a caixinha para pular (ex.: Quaresma)</text>' +
+
+      // Linha divisoria
+      '<line x1="34" y1="88" x2="646" y2="88" stroke="#E7E1C5"/>' +
+
+      // Secao 2: Salmo (texto + cifra)
+      '<text x="34" y="108" fill="#1E6B4E" class="t" font-size="10" font-weight="700">LITURGIA DA PALAVRA</text>' +
+      '<rect x="34" y="122" width="18" height="18" rx="3" fill="#1E6B4E"/>' +
+      '<text x="43" y="135.5" text-anchor="middle" fill="#FFFFFF" class="t" font-size="12" font-weight="700">✓</text>' +
+      '<text x="62" y="136" fill="#14120E" class="t" font-size="13" font-weight="600">Salmo (refrão)</text>' +
+      '<rect x="172" y="114" width="248" height="36" rx="7" fill="#FFFFFF" stroke="#C3B98F" stroke-width="1.3"/>' +
+      '<text x="183" y="136" fill="#14120E" class="t" font-size="12">O Senhor é meu pastor, nada me faltará.</text>' +
+      svgBtn(428, 117, 74, 30, '+ Cifra', false) +
+      svgRing(424, 113, 82, 38, 7) +
+      '<text x="514" y="136" fill="#645F4C" class="t" font-size="11">ou do banco</text>' +
+
+      '<line x1="34" y1="166" x2="646" y2="166" stroke="#E7E1C5"/>' +
+
+      // Secao 3: Canto com seletor de tom + editar cifra
+      '<text x="34" y="186" fill="#1E6B4E" class="t" font-size="10" font-weight="700">LITURGIA EUCARÍSTICA</text>' +
+      '<rect x="34" y="200" width="18" height="18" rx="3" fill="#1E6B4E"/>' +
+      '<text x="43" y="213.5" text-anchor="middle" fill="#FFFFFF" class="t" font-size="12" font-weight="700">✓</text>' +
+      '<text x="62" y="214" fill="#14120E" class="t" font-size="13" font-weight="600">Canto de ofertório</text>' +
+      '<rect x="192" y="192" width="218" height="36" rx="7" fill="#FFFFFF" stroke="#C3B98F" stroke-width="1.3"/>' +
+      '<text x="204" y="214" fill="#14120E" class="t" font-size="12.5" font-weight="600">Sabes, Senhor</text>' +
+      // Seletor de tom [- A +]
+      '<rect x="418" y="192" width="114" height="36" rx="7" fill="#DAEBE1" stroke="#1E6B4E" stroke-width="1.5"/>' +
+      '<text x="434" y="215" text-anchor="middle" fill="#14120E" class="t" font-size="16" font-weight="700">−</text>' +
+      '<text x="475" y="215" text-anchor="middle" fill="#1E6B4E" class="t" font-size="13" font-weight="700">A ▾</text>' +
+      '<text x="516" y="215" text-anchor="middle" fill="#14120E" class="t" font-size="16" font-weight="700">+</text>' +
+      svgRing(414, 188, 122, 44, 8) +
+      // Botao ♪
+      '<rect x="540" y="195" width="34" height="30" rx="6" fill="#DAEBE1" stroke="#1E6B4E" stroke-width="1.3"/>' +
+      '<text x="557" y="215" text-anchor="middle" fill="#1E6B4E" class="t" font-size="14" font-weight="700">♪</text>' +
+      svgRing(536, 191, 42, 38, 7) +
+      '<text x="628" y="215" text-anchor="end" fill="#645F4C" class="t" font-size="12">4</text>' +
+
+      svgPin(43, 45, 1) + svgPin(465, 108, 2) + svgPin(475, 240, 3) + svgPin(557, 240, 4);
+    return criarSvgGuia(680, 275, c);
+  }
+
+  function svgTelaoBaixar() {
+    const c =
+      '<rect width="680" height="305" fill="#FBF9E9"/>' +
+      '<rect x="16" y="14" width="380" height="276" rx="12" fill="#FFFFFF" stroke="#E7E1C5" stroke-width="1.5"/>' +
+      // Slide preto
+      '<rect x="30" y="28" width="352" height="190" rx="6" fill="#000000"/>' +
+      '<text x="206" y="88" text-anchor="middle" fill="#7CF5A8" class="t" font-size="15" font-weight="700">CANTO DE ENTRADA</text>' +
+      '<text x="206" y="130" text-anchor="middle" fill="#FFFFFF" class="t" font-size="18" font-weight="700">HOJE É TEMPO DE LOUVAR A DEUS</text>' +
+      '<text x="206" y="158" text-anchor="middle" fill="#FFFFFF" class="t" font-size="16">EM NÓS AGORA HABITA</text>' +
+      '<text x="206" y="182" text-anchor="middle" fill="#FFFFFF" class="t" font-size="16">O SEU ESPÍRITO</text>' +
+      // Navegacao
+      svgBtn(30, 228, 36, 30, '‹', false) +
+      '<text x="206" y="248" text-anchor="middle" fill="#645F4C" class="t" font-size="12" font-weight="600">2 de 42 · Canto de entrada</text>' +
+      svgBtn(346, 228, 36, 30, '›', false) +
+      svgRing(26, 24, 360, 238, 8) +
+
+      // Coluna direita: os 4 botoes finais
+      '<rect x="412" y="14" width="252" height="276" rx="12" fill="#FFFFFF" stroke="#E7E1C5" stroke-width="1.5"/>' +
+      '<text x="428" y="42" fill="#645F4C" class="t" font-size="10.5" font-weight="700">DEPOIS DE MONTAR, ESCOLHA:</text>' +
+      svgBtn(428, 56, 220, 42, 'Modo Palco (Projetar + Cifra)', true) +
+      svgRing(424, 52, 228, 50, 8) +
+      svgBtn(428, 114, 220, 38, 'Baixar .pptx · 42 slides', false) +
+      svgRing(424, 110, 228, 46, 8) +
+      svgBtn(428, 168, 220, 38, 'Baixar cifras · 8', false) +
+      svgRing(424, 164, 228, 46, 8) +
+      svgBtn(428, 222, 220, 34, 'Copiar roteiro (p/ WhatsApp)', false) +
+      '<text x="538" y="276" text-anchor="middle" fill="#645F4C" class="t" font-size="10.5">Baixar cifras gera Word, PDF, HTML ou TXT</text>' +
+
+      svgPin(34, 28, 1) + svgPin(422, 77, 2) + svgPin(422, 133, 3) + svgPin(422, 187, 4);
+    return criarSvgGuia(680, 305, c);
+  }
+
+  function svgBanco() {
+    const c =
+      '<rect width="680" height="315" fill="#FBF9E9"/>' +
+      // Coluna esquerda: lista independente
+      '<rect x="16" y="16" width="214" height="283" rx="10" fill="#FFFFFF" stroke="#E7E1C5" stroke-width="1.4"/>' +
+      '<rect x="26" y="26" width="194" height="28" rx="6" fill="#FFFFFF" stroke="#C3B98F"/>' +
+      '<text x="36" y="44" fill="#645F4C" class="t" font-size="11">🔍 Buscar no banco...</text>' +
+      '<rect x="26" y="60" width="106" height="28" rx="6" fill="#FFFFFF" stroke="#C3B98F"/>' +
+      '<text x="36" y="78" fill="#14120E" class="t" font-size="10.5">Todas as partes ▾</text>' +
+      svgBtn(138, 60, 82, 28, 'Novo item', true) +
+      svgRing(134, 56, 90, 36, 7) +
+      // Lista rolando
+      '<text x="28" y="108" fill="#1E6B4E" class="t" font-size="9.5" font-weight="700">ENTRADA · 14</text>' +
+      '<rect x="24" y="116" width="198" height="44" fill="#FBF9E9"/>' +
+      '<rect x="24" y="116" width="3.5" height="44" fill="#1E6B4E"/>' +
+      '<text x="35" y="135" fill="#14120E" class="t" font-size="11.5" font-weight="700">Hoje é tempo de louvar</text>' +
+      '<text x="35" y="150" fill="#645F4C" class="t" font-size="9.5">4 slides · cifra (G)</text>' +
+      '<line x1="26" y1="162" x2="220" y2="162" stroke="#E7E1C5"/>' +
+      '<text x="35" y="180" fill="#14120E" class="t" font-size="11.5">Vem, ó Senhor</text>' +
+      '<text x="35" y="195" fill="#645F4C" class="t" font-size="9.5">5 slides · cifra (D)</text>' +
+      '<line x1="26" y1="206" x2="220" y2="206" stroke="#E7E1C5"/>' +
+      '<text x="35" y="224" fill="#14120E" class="t" font-size="11.5">Reunidos aqui</text>' +
+      '<text x="35" y="239" fill="#645F4C" class="t" font-size="9.5">3 slides</text>' +
+      '<rect x="218" y="116" width="6" height="80" rx="3" fill="#C3B98F"/>' +
+      '<text x="122" y="286" text-anchor="middle" fill="#645F4C" class="t" font-size="9.5">↕ Só esta lista rola</text>' +
+
+      // Coluna direita: Editor fixo
+      '<rect x="244" y="16" width="420" height="283" rx="10" fill="#FFFFFF" stroke="#E7E1C5" stroke-width="1.4"/>' +
+      '<text x="260" y="36" fill="#645F4C" class="t" font-size="9.5" font-weight="700">TÍTULO</text>' +
+      '<rect x="260" y="42" width="248" height="32" rx="6" fill="#FFFFFF" stroke="#C3B98F"/>' +
+      '<text x="270" y="62" fill="#14120E" class="s" font-size="13.5" font-weight="700">Hoje é tempo de louvar</text>' +
+      '<text x="518" y="36" fill="#645F4C" class="t" font-size="9.5" font-weight="700">PARTE</text>' +
+      '<rect x="518" y="42" width="132" height="32" rx="6" fill="#FFFFFF" stroke="#C3B98F"/>' +
+      '<text x="528" y="62" fill="#14120E" class="t" font-size="11">Canto de entrada ▾</text>' +
+
+      // Abas Slides / Cifra
+      '<rect x="260" y="84" width="196" height="32" rx="7" fill="#FBF9E9" stroke="#C3B98F"/>' +
+      '<rect x="264" y="88" width="102" height="24" rx="5" fill="#FFFFFF" stroke="#14120E"/>' +
+      '<text x="315" y="104" text-anchor="middle" fill="#14120E" class="t" font-size="11" font-weight="700">Slides (letra)</text>' +
+      '<text x="410" y="104" text-anchor="middle" fill="#1E6B4E" class="t" font-size="11" font-weight="700">Cifra (G)</text>' +
+      svgRing(256, 80, 204, 40, 8) +
+
+      // Botoes de marcacao + texto + previa
+      svgBtn(260, 126, 54, 22, 'Refrão', false) +
+      svgBtn(318, 126, 48, 22, 'Título', false) +
+      svgBtn(370, 126, 48, 22, 'Padre', false) +
+      svgBtn(422, 126, 68, 22, 'Novo slide', false) +
+      '<rect x="260" y="154" width="230" height="92" rx="6" fill="#FFFFFF" stroke="#C3B98F"/>' +
+      '<text x="270" y="172" fill="#14120E" class="t" font-size="11" font-weight="700">*Hoje é tempo de louvar</text>' +
+      '<text x="270" y="188" fill="#14120E" class="t" font-size="11" font-weight="700">*Em nós agora habita</text>' +
+      '<text x="270" y="206" fill="#645F4C" class="t" font-size="9.5">(linha em branco = novo slide)</text>' +
+      '<text x="270" y="224" fill="#14120E" class="t" font-size="11">E então se verá</text>' +
+      // Mini previas
+      '<rect x="502" y="126" width="148" height="82" rx="5" fill="#000000"/>' +
+      '<text x="576" y="162" text-anchor="middle" fill="#FFFFFF" class="t" font-size="10.5" font-weight="700">HOJE É TEMPO</text>' +
+      '<text x="576" y="177" text-anchor="middle" fill="#FFFFFF" class="t" font-size="10.5" font-weight="700">DE LOUVAR</text>' +
+      '<text x="576" y="221" text-anchor="middle" fill="#645F4C" class="t" font-size="9.5">Slide 1 · 48 pt</text>' +
+
+      // Botao Salvar
+      svgBtn(260, 256, 132, 32, 'Guardar no banco', true) +
+      svgRing(256, 252, 140, 40, 8) +
+
+      svgPin(179, 52, 1) + svgPin(360, 78, 2) + svgPin(396, 272, 3);
+    return criarSvgGuia(680, 315, c);
+  }
+
+  function svgModoPalco() {
+    const c =
+      '<rect width="680" height="330" fill="#0E0D0A"/>' +
+      // Topo escuro
+      '<rect x="0" y="0" width="680" height="48" fill="#14120C"/>' +
+      '<line x1="0" y1="48" x2="680" y2="48" stroke="#6FCBA4" stroke-width="2.5"/>' +
+      '<text x="16" y="29" fill="#F5F1DD" class="s" font-size="14" font-weight="700">2º Domingo</text>' +
+      '<rect x="108" y="14" width="44" height="20" rx="10" fill="#211E15" stroke="#322D1D"/>' +
+      '<text x="130" y="28" text-anchor="middle" fill="#ABA48B" class="t" font-size="10" font-weight="700">19:00</text>' +
+      // Botoes do topo do palco
+      '<rect x="166" y="10" width="110" height="28" rx="6" fill="#17362B" stroke="#6FCBA4" stroke-width="1.3"/>' +
+      '<text x="221" y="28" text-anchor="middle" fill="#6FCBA4" class="t" font-size="10.5" font-weight="700">● Transmitir Telão</text>' +
+      '<rect x="282" y="10" width="90" height="28" rx="6" fill="#211E15" stroke="#514A31"/>' +
+      '<text x="327" y="28" text-anchor="middle" fill="#F5F1DD" class="t" font-size="10.5">Seguir ao vivo</text>' +
+      '<rect x="378" y="10" width="84" height="28" rx="6" fill="#211E15" stroke="#514A31"/>' +
+      '<text x="420" y="28" text-anchor="middle" fill="#F5F1DD" class="t" font-size="10.5">Tela preta (B)</text>' +
+      '<rect x="468" y="10" width="94" height="28" rx="6" fill="#211E15" stroke="#514A31"/>' +
+      '<text x="515" y="28" text-anchor="middle" fill="#F5F1DD" class="t" font-size="10.5">Tela 2 (HDMI)</text>' +
+      '<rect x="568" y="10" width="98" height="28" rx="6" fill="#211E15" stroke="#514A31"/>' +
+      '<text x="617" y="28" text-anchor="middle" fill="#F5F1DD" class="t" font-size="10.5">Modo Pedal (M)</text>' +
+
+      svgRing(162, 6, 118, 36, 7) +
+      svgRing(464, 6, 102, 36, 7) +
+      svgRing(564, 6, 106, 36, 7) +
+
+      // Esquerda: Cifra
+      '<rect x="14" y="60" width="386" height="256" rx="10" fill="#191710" stroke="#322D1D"/>' +
+      '<rect x="14" y="60" width="386" height="44" rx="10" fill="#14120C"/>' +
+      '<text x="26" y="76" fill="#6FCBA4" class="t" font-size="9" font-weight="700">CANTO DE ENTRADA</text>' +
+      '<text x="26" y="94" fill="#F5F1DD" class="s" font-size="13.5" font-weight="700">Hoje é tempo de louvar</text>' +
+      '<rect x="206" y="70" width="68" height="24" rx="5" fill="#211E15" stroke="#514A31"/>' +
+      '<text x="240" y="86" text-anchor="middle" fill="#6FCBA4" class="t" font-size="10.5" font-weight="700">−  G ★  +</text>' +
+      '<rect x="280" y="70" width="52" height="24" rx="5" fill="#211E15" stroke="#514A31"/>' +
+      '<text x="306" y="86" text-anchor="middle" fill="#F5F1DD" class="t" font-size="10">A−  A+</text>' +
+      '<rect x="338" y="70" width="52" height="24" rx="5" fill="#211E15" stroke="#514A31"/>' +
+      '<text x="364" y="86" text-anchor="middle" fill="#F5F1DD" class="t" font-size="10">▶ Rolar</text>' +
+      // Estrofe ativa
+      '<rect x="24" y="114" width="366" height="68" rx="6" fill="rgba(255,255,255,0.06)"/>' +
+      '<rect x="24" y="114" width="4" height="68" rx="2" fill="#6FCBA4"/>' +
+      '<text x="38" y="134" fill="#6FCBA4" class="m" font-size="11.5" font-weight="700">G          D/F#        Em7</text>' +
+      '<text x="38" y="150" fill="#F5F1DD" class="m" font-size="11.5">  Hoje é tempo de louvar a Deus</text>' +
+      '<text x="38" y="168" fill="#6FCBA4" class="m" font-size="11.5" font-weight="700">C9          Am7       D7</text>' +
+      '<text x="38" y="198" fill="#ABA48B" class="m" font-size="11">  Em nós agora habita o seu Espírito...</text>' +
+      '<text x="38" y="232" fill="#6FCBA4" class="m" font-size="11" font-weight="700">G        C9      D7</text>' +
+      '<text x="38" y="248" fill="#ABA48B" class="m" font-size="11">  E então se verá que o Senhor...</text>' +
+      '<text x="206" y="298" text-anchor="middle" fill="#ABA48B" class="t" font-size="10">A estrofe atual fica acesa sozinha conforme você passa o slide</text>' +
+
+      // Direita: Slide NO AR + Botoes grandes
+      '<rect x="412" y="60" width="254" height="256" rx="10" fill="#191710" stroke="#322D1D"/>' +
+      '<rect x="424" y="70" width="54" height="18" rx="9" fill="#3B1815"/>' +
+      '<text x="451" y="82.5" text-anchor="middle" fill="#FF8E85" class="t" font-size="9.5" font-weight="700">NO AR</text>' +
+      '<text x="654" y="83" text-anchor="end" fill="#ABA48B" class="t" font-size="10">2 / 42 · Telão ✓</text>' +
+      '<rect x="424" y="96" width="230" height="114" rx="6" fill="#000000" stroke="#6FCBA4" stroke-width="2"/>' +
+      '<text x="539" y="144" text-anchor="middle" fill="#FFFFFF" class="t" font-size="12" font-weight="700">HOJE É TEMPO DE</text>' +
+      '<text x="539" y="164" text-anchor="middle" fill="#FFFFFF" class="t" font-size="12" font-weight="700">LOUVAR A DEUS</text>' +
+      // Botoes Anterior / Proximo
+      '<rect x="424" y="220" width="98" height="36" rx="6" fill="#211E15" stroke="#514A31"/>' +
+      '<text x="473" y="242" text-anchor="middle" fill="#F5F1DD" class="t" font-size="12" font-weight="700">‹ Anterior</text>' +
+      '<rect x="530" y="220" width="124" height="36" rx="6" fill="#6FCBA4"/>' +
+      '<text x="592" y="242" text-anchor="middle" fill="#0F1410" class="t" font-size="12.5" font-weight="700">Próximo ›</text>' +
+      svgRing(420, 216, 238, 44, 8) +
+      '<text x="539" y="280" text-anchor="middle" fill="#ABA48B" class="t" font-size="10">Teclado: → ou Espaço passa · ← volta</text>' +
+      '<text x="539" y="296" text-anchor="middle" fill="#ABA48B" class="t" font-size="10">Tablet/Celular: deslize o dedo no slide</text>' +
+
+      svgPin(221, 52, 1) + svgPin(515, 52, 2) + svgPin(617, 52, 3) + svgPin(539, 268, 4);
+    return criarSvgGuia(680, 330, c);
+  }
+
+  function svgImportarEPin() {
+    const c =
+      '<rect width="680" height="270" fill="#FBF9E9"/>' +
+      // Esquerda: Importar PPTX
+      '<rect x="16" y="16" width="318" height="238" rx="12" fill="#FFFFFF" stroke="#E7E1C5" stroke-width="1.5"/>' +
+      '<text x="32" y="40" fill="#1E6B4E" class="t" font-size="10.5" font-weight="700">IMPORTAR SLIDES ANTIGOS (.PPTX)</text>' +
+      '<rect x="32" y="50" width="286" height="68" rx="9" fill="#FBF9E9" stroke="#C3B98F" stroke-width="1.8" stroke-dasharray="6 4"/>' +
+      '<text x="175" y="78" text-anchor="middle" fill="#14120E" class="t" font-size="12" font-weight="700">Arraste seu .pptx aqui</text>' +
+      svgBtn(104, 86, 142, 24, 'Escolher arquivos .pptx', true) +
+      // Linhas detectadas
+      '<text x="32" y="140" fill="#14120E" class="t" font-size="11" font-weight="700">☑ Entrada · Hoje é tempo...</text>' +
+      '<text x="314" y="140" text-anchor="end" fill="#1F6B4A" class="t" font-size="9.5" font-weight="700">NOVO</text>' +
+      '<line x1="32" y1="149" x2="314" y2="149" stroke="#E7E1C5"/>' +
+      '<text x="32" y="167" fill="#14120E" class="t" font-size="11">☑ Creio · Creio em Deus Pai</text>' +
+      '<text x="314" y="167" text-anchor="end" fill="#645F4C" class="t" font-size="9.5" font-weight="700">JÁ EXISTE</text>' +
+      '<line x1="32" y1="176" x2="314" y2="176" stroke="#E7E1C5"/>' +
+      '<text x="32" y="194" fill="#14120E" class="t" font-size="11" font-weight="700">☑ Ofertório · Sabes, Senhor</text>' +
+      '<text x="314" y="194" text-anchor="end" fill="#1F6B4A" class="t" font-size="9.5" font-weight="700">NOVO</text>' +
+      svgBtn(180, 210, 138, 30, 'Guardar no banco', true) +
+      svgRing(176, 206, 146, 38, 7) +
+
+      // Direita: Grupo & PIN
+      '<rect x="348" y="16" width="316" height="238" rx="12" fill="#FFFFFF" stroke="#E7E1C5" stroke-width="1.5"/>' +
+      '<text x="364" y="40" fill="#1E6B4E" class="t" font-size="10.5" font-weight="700">USO EM GRUPO NA PARÓQUIA (PIN)</text>' +
+      '<rect x="364" y="52" width="284" height="92" rx="9" fill="#DAEBE1" stroke="#1E6B4E" stroke-width="1.3"/>' +
+      '<text x="378" y="74" fill="#14120E" class="t" font-size="12" font-weight="700">🔒 Missa protegida por PIN</text>' +
+      '<text x="378" y="92" fill="#14120E" class="t" font-size="10.5">Você pode ver, baixar e usar no Palco.</text>' +
+      '<text x="378" y="106" fill="#14120E" class="t" font-size="10.5">Para editar, use o PIN ou duplique:</text>' +
+      svgBtn(378, 114, 124, 24, 'Destravar com PIN', true) +
+      svgBtn(510, 114, 124, 24, 'Duplicar para mim', false) +
+      svgRing(506, 110, 132, 32, 7) +
+
+      '<rect x="364" y="160" width="284" height="78" rx="9" fill="#FBF9E9" stroke="#E7E1C5"/>' +
+      '<text x="378" y="182" fill="#14120E" class="t" font-size="11.5" font-weight="700">★ Itens oficiais &amp; Coordenador</text>' +
+      '<text x="378" y="200" fill="#645F4C" class="t" font-size="10.5">Músicas com selo ★ só o Coordenador</text>' +
+      '<text x="378" y="215" fill="#645F4C" class="t" font-size="10.5">altera — evitando alguém apagar sem</text>' +
+      '<text x="378" y="230" fill="#645F4C" class="t" font-size="10.5">querer o banco da paróquia.</text>' +
+
+      svgPin(32, 54, 1) + svgPin(178, 224, 2) + svgPin(572, 108, 3);
+    return criarSvgGuia(680, 270, c);
+  }
+
+  function abrirZoomImagem(titulo, svgEl) {
+    abrirJanela(titulo, h('div', { class: 'guia-zoom-box' }, svgEl.cloneNode(true)), { extra: true });
+  }
+
+  /* ── Tour guiado interativo (destaca os botões reais na tela passo a passo) ── */
+  let tourAtivo = null;
+  function iniciarTourGuiado() {
+    if (tourAtivo) tourAtivo.fechar();
+    if (palcoAtivo) palcoAtivo.fechar();
+    if (remotoAtivo) remotoAtivo.fechar();
+    fecharJanela();
+
+    const passosTour = [
+      {
+        aba: 'montar', sel: null,
+        titulo: 'Bem-vindo ao Slides da Missa!',
+        texto: 'Em 1 minuto você vai aprender onde clicar para montar a missa, escolher o tom das cifras e projetar no telão. Nada aqui estraga o banco de músicas.',
+        dica: 'Use os botões Próximo / Voltar abaixo (ou as setas ← → do teclado).'
+      },
+      {
+        aba: 'montar', sel: '#abas',
+        titulo: 'As áreas do aplicativo',
+        texto: 'Aqui em cima você troca de tela: "Montar missa" é onde você escolhe os cantos do dia; "Banco" guarda todas as músicas e cifras; "Importar" lê arquivos .pptx antigos.',
+        dica: 'Na dúvida, volte sempre para "Montar missa" (o primeiro botão).'
+      },
+      {
+        aba: 'montar', sel: '.cab-missa',
+        titulo: '1. Nome da missa, data e cor litúrgica',
+        texto: 'Escreva o nome da celebração (ex.: 2º Domingo do Advento), o horário/ministério e clique na bolinha da cor litúrgica do dia.',
+        dica: 'A cor escolhida também muda a cor dos títulos e falas no telão — já calibrada para projetor.'
+      },
+      {
+        aba: 'montar', sel: '.col-roteiro > .linha-botoes',
+        titulo: '2. Começar nova, reutilizar ou travar com PIN',
+        texto: '"Nova missa" limpa o roteiro para começar do zero. "Missas anteriores" permite reabrir ou clicar em "Usar de base" para aproveitar músicas parecidas. E "Proteger com PIN" evita que outro ministério altere sua missa.',
+        dica: 'Tudo o que você muda é salvo sozinho depois de 1 segundo.'
+      },
+      {
+        aba: 'montar', sel: '#roteiro',
+        titulo: '3. Escolher as músicas e ajustar os tons',
+        texto: 'Cada linha é uma parte da missa. Desmarque a caixinha à esquerda para pular uma parte (como o Glória na Quaresma). Clique em "Escolher…" para pegar uma música do banco.',
+        dica: 'Se a música não tiver cifra, você já pode colar e salvar na aba "+ Cifra" ali mesmo! Quando tem cifra, aparece o seletor − [Tom] + na linha.'
+      },
+      {
+        aba: 'montar', sel: '#telao',
+        titulo: '4. Conferir como vai ficar no projetor',
+        texto: 'Este quadro preto mostra o slide exatamente como vai aparecer na parede da igreja. Clique nas setas ‹ › ou nas miniaturas logo abaixo para conferir tudo.',
+        dica: 'O tamanho da letra começa em 48 pt e reduz sozinho se a estrofe for longa.'
+      },
+      {
+        aba: 'montar', sel: '.telao-acoes',
+        titulo: '5. Projetar ou baixar tudo pronto',
+        texto: '"Modo Palco" abre a cifra + controle do telão para tocar e passar slides sozinho. "Baixar .pptx" gera o PowerPoint pronto. "Baixar cifras" monta o caderno já no tom escolhido (Word, PDF, HTML ou TXT).',
+        dica: '"Copiar roteiro" já deixa a listinha de músicas copiada para colar no WhatsApp.'
+      },
+      {
+        aba: 'banco', sel: '.banco-filtros',
+        titulo: '6. Buscar ou cadastrar música no Banco',
+        texto: 'Na aba Banco, busque pelo título ou por qualquer frase da letra. A lista de músicas rola sozinha aqui na esquerda enquanto o editor fica parado na direita.',
+        dica: 'Para cadastrar uma música que ainda não existe, clique em "Novo item".'
+      },
+      {
+        aba: 'banco', sel: '#b-editor',
+        titulo: '7. Letra dos slides + Cifra no mesmo lugar',
+        texto: 'Aqui na direita você edita a letra dos slides (uma linha em branco = novo slide) e, clicando na aba "Cifra", cola a cifra no tom original (pode copiar direto do CifraClub).',
+        dica: 'Se você colar só a cifra, existe o botão "Extrair letra para os slides" para não ter que digitar duas vezes!'
+      },
+      {
+        aba: 'importar', sel: '.zona',
+        titulo: '8. Trazer slides antigos (.pptx)',
+        texto: 'Se você já tem arquivos PowerPoint de missas passadas, arraste-os para esta área. O app separa cada música automaticamente e avisa o que já existe no banco.',
+        dica: 'Você pode soltar vários arquivos .pptx de uma vez só.'
+      },
+      {
+        aba: 'montar', sel: '#topo-dir',
+        titulo: '9. Telão Remoto e Coordenador',
+        texto: 'No PC ou TV ligado ao projetor, clique em "📺 Telão Remoto" para receber os slides ao vivo do tablet/celular (sem fio!). O botão "↻" força atualização e "🔒 Coordenador" é para editar itens oficiais.',
+        dica: 'Pronto! Sempre que precisar rever com imagens, clique na aba "Como usar".'
+      }
+    ];
+
+    let idx = 0;
+    const bloq = h('div', { class: 'tour-bloqueio', onclick: function (e) { e.stopPropagation(); } });
+    const foco = h('div', { class: 'tour-foco oculto' });
+    const card = h('div', { class: 'tour-card', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Tour guiado' });
+    document.body.appendChild(bloq);
+    document.body.appendChild(foco);
+    document.body.appendChild(card);
+
+    const posicionar = function () {
+      const p = passosTour[idx];
+      const alvo = p.sel ? document.querySelector(p.sel) : null;
+      const vw = window.innerWidth, vh = window.innerHeight;
+      const cw = Math.min(410, vw - 24);
+      card.style.width = cw + 'px';
+      const ch = card.offsetHeight || 220;
+
+      if (!alvo || alvo.offsetWidth === 0 || alvo.offsetHeight === 0) {
+        foco.classList.add('oculto');
+        bloq.classList.add('centro');
+        card.style.left = Math.max(12, Math.round((vw - cw) / 2)) + 'px';
+        card.style.top = Math.max(16, Math.round((vh - ch) / 2)) + 'px';
+        return;
+      }
+
+      bloq.classList.remove('centro');
+      foco.classList.remove('oculto');
+      const r = alvo.getBoundingClientRect();
+      const pad = 6;
+      const fx = Math.max(4, r.left - pad);
+      const fy = Math.max(4, r.top - pad);
+      const fw = Math.min(vw - fx - 4, r.width + pad * 2);
+      const fh = Math.min(vh - fy - 4, Math.min(r.height + pad * 2, vh * 0.62));
+      foco.style.left = Math.round(fx) + 'px';
+      foco.style.top = Math.round(fy) + 'px';
+      foco.style.width = Math.round(Math.max(24, fw)) + 'px';
+      foco.style.height = Math.round(Math.max(24, fh)) + 'px';
+
+      let top = fy + fh + 14;
+      if (top + ch > vh - 12) top = fy - ch - 14;
+      if (top < 12) top = Math.max(12, vh - ch - 14);
+      let left = fx;
+      if (left + cw > vw - 12) left = vw - cw - 12;
+      if (left < 12) left = 12;
+      card.style.left = Math.round(left) + 'px';
+      card.style.top = Math.round(top) + 'px';
+    };
+
+    const desenharCard = function () {
+      const p = passosTour[idx];
+      limpa(card);
+      card.appendChild(h('div', { class: 'tour-card-top' },
+        h('span', { class: 'tour-prog' }, 'Tour guiado · Passo ' + (idx + 1) + ' de ' + passosTour.length),
+        h('button', { class: 'bt quieto mini', type: 'button', onclick: fechar }, 'Sair (Esc)')));
+      card.appendChild(h('div', { class: 'tour-barra' }, h('i', { style: 'width:' + Math.round(((idx + 1) / passosTour.length) * 100) + '%' })));
+      card.appendChild(h('h3', null, p.titulo));
+      card.appendChild(h('p', null, p.texto));
+      if (p.dica) card.appendChild(h('div', { class: 'tour-dica' }, '💡 ', p.dica));
+      card.appendChild(h('div', { class: 'tour-acoes' },
+        h('button', { class: 'bt mini', type: 'button', disabled: idx === 0, onclick: function () { irPasso(idx - 1); } }, '‹ Voltar'),
+        h('div', { class: 'tour-acoes-dir' },
+          h('button', { class: 'bt primario mini', type: 'button', onclick: function () { if (idx >= passosTour.length - 1) fechar(); else irPasso(idx + 1); } },
+            idx >= passosTour.length - 1 ? 'Concluir ✓' : 'Próximo ›'))));
+    };
+
+    const irPasso = function (novo) {
+      idx = Math.max(0, Math.min(passosTour.length - 1, novo));
+      const p = passosTour[idx];
+      if (p.aba && S.aba !== p.aba) {
+        S.aba = p.aba;
+        try { if (location.hash !== '#' + p.aba) history.replaceState(null, '', '#' + p.aba); } catch (e) { /* ok */ }
+        mostrarAba();
+      }
+      desenharCard();
+      setTimeout(function () {
+        if (!tourAtivo) return;
+        const alvo = p.sel ? document.querySelector(p.sel) : null;
+        if (alvo && alvo.scrollIntoView) {
+          try { alvo.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { alvo.scrollIntoView(); }
+        }
+        setTimeout(function () { if (tourAtivo) posicionar(); }, 180);
+      }, 60);
+    };
+
+    const aoTecla = function (e) {
+      if (e.key === 'Escape') { e.preventDefault(); fechar(); }
+      else if (e.key === 'ArrowRight' || e.key === 'Enter') { e.preventDefault(); if (idx >= passosTour.length - 1) fechar(); else irPasso(idx + 1); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); if (idx > 0) irPasso(idx - 1); }
+    };
+    const aoMover = adia(function () { if (tourAtivo) posicionar(); }, 60);
+    window.addEventListener('resize', aoMover);
+    window.addEventListener('scroll', aoMover, true);
+    document.addEventListener('keydown', aoTecla, true);
+
+    const fechar = function () {
+      window.removeEventListener('resize', aoMover);
+      window.removeEventListener('scroll', aoMover, true);
+      document.removeEventListener('keydown', aoTecla, true);
+      bloq.remove(); foco.remove(); card.remove();
+      tourAtivo = null;
+    };
+
+    tourAtivo = { fechar: fechar };
+    irPasso(0);
+  }
+
+  function imprimirGuiaPassoAPasso() {
+    document.body.classList.add('imprimindo-guia');
+    const titOrig = document.title;
+    document.title = 'Guia Passo a Passo - Slides da Missa';
+    const limpar = function () {
+      document.body.classList.remove('imprimindo-guia');
+      document.title = titOrig;
+      window.removeEventListener('afterprint', limpar);
+    };
+    window.addEventListener('afterprint', limpar);
+    window.print();
+  }
+
   function telaAjuda() {
     const tecla = function (t) { return h('span', { class: 'tecla' }, t); };
-    const passo = function (n, titulo) {
-      const corpo = h('div', null, h('h3', null, titulo));
-      for (let i = 2; i < arguments.length; i++) acrescenta(corpo, arguments[i]);
-      return h('li', { class: 'passo' }, h('span', { class: 'passo-n', 'aria-hidden': 'true' }, String(n)), corpo);
-    };
+    const bol = function (n) { return h('span', { class: 'guia-bol', 'aria-hidden': 'true' }, String(n)); };
     const brasao = $('#brasao');
+
+    const TRILHAS = [
+      { k: 'tudo', nome: 'Guia completo (do zero)' },
+      { k: 'missa', nome: '1. Montar missa' },
+      { k: 'cifras', nome: '2. Cifras e tons' },
+      { k: 'banco', nome: '3. Banco de músicas' },
+      { k: 'palco', nome: '4. Projetar (Modo Palco)' },
+      { k: 'grupo', nome: '5. Importar & Grupo (PIN)' }
+    ];
+    let trilhaSel = 'tudo';
+
+    const PASSOS_GUIA = [
+      {
+        n: 1, trilha: ['missa'], secao: 'Visão geral',
+        titulo: 'Entendendo a tela em 10 segundos',
+        resumo: 'O app tem só 4 botões principais lá em cima. Você não precisa mexer em tudo de uma vez.',
+        img: svgMapaApp, legenda: 'Mapa da barra superior do aplicativo',
+        etapas: [
+          [bol(1), h('span', null, tecla('Montar missa'), ' — É a tela principal. É aqui que você escolhe os cantos da missa de hoje, muda os tons e baixa ou projeta.')],
+          [bol(2), h('span', null, tecla('Banco'), ' — É a "biblioteca" de músicas, orações fixas e cifras. Uma música cadastrada aqui serve para sempre.')],
+          [bol(3), h('span', null, tecla('Importar'), ' — Serve para puxar músicas de arquivos ', tecla('.pptx'), ' antigos sem precisar digitar tudo de novo.')],
+          [bol(4), h('span', null, tecla('📺 Telão Remoto'), ' — Abre a tela preta limpa no computador/TV do projetor para receber slides ao vivo do seu tablet ou celular.')],
+          [bol(5), h('span', null, tecla('🔒 Coordenador'), ' — Só para coordenadores alterarem músicas oficiais (★) ou o roteiro padrão da paróquia.')]
+        ],
+        dica: 'Se você só vai montar a missa de domingo, fique tranquilo: quase tudo acontece só na primeira aba (Montar missa).',
+        acao: { txt: 'Abrir Montar missa', fn: function () { irPara('montar'); } }
+      },
+      {
+        n: 2, trilha: ['missa'], secao: 'Montar missa',
+        titulo: 'Começar a missa e escolher a cor litúrgica',
+        resumo: 'Dê um nome para a celebração, escolha a cor do tempo litúrgico e, se quiser, reutilize uma missa passada.',
+        img: svgCabecalhoMissa, legenda: 'Cabeçalho da tela Montar missa',
+        etapas: [
+          [bol(1), h('span', null, 'Digite o nome em ', tecla('Celebração'), ' (ex.: "2º Domingo do Advento") — esse texto vira automaticamente o primeiro slide da missa! Preencha o horário/ministério e a data.')],
+          [bol(2), h('span', null, 'Clique na bolinha da ', tecla('Cor litúrgica'), ' (Verde, Roxo, Branco/Ouro, Vermelho ou Rosa). Além de pintar o app, ela muda a cor dos títulos nos slides já otimizada para projetor.')],
+          [bol(3), h('span', null, 'Clique em ', tecla('Nova missa'), ' para limpar tudo e começar do zero, ou em ', tecla('Missas anteriores'), ' → ', tecla('Usar de base'), ' para copiar uma missa parecida e trocar só o que mudou.')],
+          [bol(4), h('span', null, 'Quer evitar que alguém mexa na sua missa por engano? Clique em ', tecla('🔒 Proteger com PIN'), ' e escolha 4 números.')]
+        ],
+        dica: 'Você não precisa procurar botão "Salvar" na missa: o app salva sozinho a cada mudança e avisa "Salva às ..." no canto direito.'
+      },
+      {
+        n: 3, trilha: ['missa', 'cifras'], secao: 'Escolher cantos',
+        titulo: 'Escolher uma música (e colocar cifra na hora se não tiver)',
+        resumo: 'Busque pelo nome ou por qualquer pedaço da letra — e se a música ainda estiver sem cifra, você cola e salva ali mesmo.',
+        img: svgEscolherMusica, legenda: 'Janela de escolha de músicas com aba + Cifra integrada',
+        etapas: [
+          [bol(1), h('span', null, 'Na linha da parte desejada (ex.: Canto de entrada), clique em ', tecla('Escolher…'), '.')],
+          [bol(2), h('span', null, 'Digite o nome da música ou um pedaço da letra na barra de busca. Não achou naquela parte? Marque ', tecla('Mostrar o banco todo'), ' para procurar em todas as partes.')],
+          [bol(3), h('span', null, 'Clique na música para ver a prévia à direita. Se ela estiver sem cifra, clique na aba ', tecla('+ Cifra'), ', cole a cifra (pode vir direto do CifraClub) e clique em ', tecla('Salvar cifra e usar'), ' — ela já fica salva no banco para sempre!')],
+          [bol(4), h('span', null, 'Se a música já está certinha, clique em ', tecla('Usar esta'), ' (ou dê dois cliques no nome dela).')]
+        ],
+        alerta: 'A música não existe no banco ainda? Clique em "Criar item novo" lá embaixo na janela, ou em "Digitar só para esta missa" se for algo único do dia.'
+      },
+      {
+        n: 4, trilha: ['missa', 'cifras'], secao: 'Salmo, partes fixas e tom',
+        titulo: 'Pular partes, preencher o Salmo e mudar o tom das cifras',
+        resumo: 'Desligue o que não vai ter na missa, digite o refrão do Salmo e suba ou desça o tom de qualquer canto com um clique.',
+        img: svgSalmoETom, legenda: 'Controles de cada linha do roteiro: caixinha, Salmo + Cifra e seletor de tom',
+        etapas: [
+          [bol(1), h('span', null, 'Não vai ter Glória (Quaresma/Advento) ou Pós-comunhão? É só ', tecla('desmarcar a caixinha'), ' do lado esquerdo. A parte fica riscada e não entra nos slides.')],
+          [bol(2), h('span', null, 'Em ', tecla('Salmo (refrão)'), ', ', tecla('Aclamação'), ' e ', tecla('Preces'), ', digite a resposta do povo direto na caixinha. Para os músicos terem a cifra completa do Salmo só nesta missa, clique em ', tecla('+ Cifra'), ' ao lado.')],
+          [bol(3), h('span', null, 'Toda música com cifra ganha um seletor de tom ', tecla('−  G ★  +'), '. Clique em ', tecla('−'), ' ou ', tecla('+'), ' para descer/subir meio tom (a estrelinha ★ mostra qual é o tom original).')],
+          [bol(4), h('span', null, 'Quer ajustar algum acorde da música ou adicionar cifra depois de já ter escolhido? Clique no botão ', tecla('♪'), ' (ou ', tecla('+ Cifra'), ') do lado do tom.')]
+        ],
+        dica: 'As partes fixas (Oração vocacional, Creio, Prefácio, Oração Eucarística, Pai-Nosso, Consagração) já vêm preenchidas automaticamente para poupar seu tempo!'
+      },
+      {
+        n: 5, trilha: ['missa', 'cifras'], secao: 'Conferir e baixar',
+        titulo: 'Conferir os slides e baixar PowerPoint ou Caderno de Cifras',
+        resumo: 'Revise cada slide no telão da direita antes da missa e baixe o arquivo pronto no formato que preferir.',
+        img: svgTelaoBaixar, legenda: 'Painel direito com prévia do slide e botões de saída',
+        etapas: [
+          [bol(1), h('span', null, 'Veja o slide grande à direita e clique nas setas ', tecla('‹'), ' ', tecla('›'), ' (ou nas miniaturas logo abaixo) para checar se todas as letras estão certas. O app já coloca um slide preto automático entre cada parte.')],
+          [bol(2), h('span', null, 'Vai projetar direto pelo app (com cifra na sua tela)? Clique no botão principal ', tecla('Modo Palco'), '.')],
+          [bol(3), h('span', null, 'Prefere levar num pendrive ou abrir no PowerPoint / Google Slides? Clique em ', tecla('Baixar .pptx'), '.')],
+          [bol(4), h('span', null, 'Clique em ', tecla('Baixar cifras'), ' para ver todas as cifras da missa já transpostas no tom que você escolheu e baixar em ', tecla('.docx (Word)'), ', ', tecla('PDF'), ', ', tecla('.html'), ' (interativo no tablet/celular) ou ', tecla('.txt'), '.')]
+        ],
+        dica: 'O botão "Copiar roteiro" gera uma listinha arrumada com todas as músicas da missa pronta para colar no grupo do WhatsApp do ministério.'
+      },
+      {
+        n: 6, trilha: ['banco', 'cifras'], secao: 'Banco de músicas',
+        titulo: 'Cadastrar música nova e colar cifra no Banco',
+        resumo: 'Na aba Banco a lista rola independente à esquerda e o editor fica fixo à direita — ótimo para ir cadastrando várias músicas seguidas.',
+        img: svgBanco, legenda: 'Aba Banco com lista à esquerda e editor de Slides + Cifra à direita',
+        etapas: [
+          [bol(1), h('span', null, 'Clique em ', tecla('Novo item'), ' (ou clique em qualquer música da lista à esquerda para editar).')],
+          [bol(2), h('span', null, 'Preencha o ', tecla('Título'), ', escolha a ', tecla('Parte da missa'), ' e alterne entre ', tecla('Slides (letra)'), ' e ', tecla('Cifra'), '.')],
+          [bol(3), h('span', null, 'Na aba ', tecla('Slides (letra)'), ', pule uma linha em branco toda vez que quiser começar um novo slide. Use os botõezinhos ', tecla('Refrão'), ' (negrito), ', tecla('Título'), ' e ', tecla('Padre'), ' para formatar sem decorar símbolos.')],
+          [bol(4), h('span', null, 'Na aba ', tecla('Cifra'), ', cole a cifra (ex.: do CifraClub). O app detecta o tom sozinho! Se você ainda não colou a letra nos slides, clique em ', tecla('Extrair letra para os slides'), ' que ele limpa os acordes para você. No fim, clique em ', tecla('Guardar no banco'), '.')]
+        ],
+        dica: 'Dica de ouro: colou a cifra primeiro? Clique em "Extrair letra para os slides" e depois só revise onde quebrar os slides. Economiza metade do trabalho!',
+        acao: { txt: 'Ir para o Banco', fn: function () { irPara('banco'); } }
+      },
+      {
+        n: 7, trilha: ['palco'], secao: 'Na hora da missa',
+        titulo: 'Projetar na igreja (Modo Palco, Telão Remoto e Modo Pedal)',
+        resumo: 'Um único músico consegue ver a cifra (já no tom certo) e passar os slides da assembleia ao mesmo tempo — com cabo HDMI ou sem fio pelo tablet.',
+        img: svgModoPalco, legenda: 'Tela escura do Modo Palco: cifra à esquerda e controle do telão à direita',
+        etapas: [
+          [bol(1), h('span', null, 'SEM FIO (tablet/celular → projetor): No computador ou TV Box ligado ao projetor, abra o site e clique em ', tecla('📺 Telão Remoto'), ' (lá no topo) e depois em ', tecla('Tela cheia'), '. No seu tablet/celular, entre no ', tecla('Modo Palco'), ' e ligue ', tecla('Transmitir Telão'), '. Pronto — tudo sincroniza ao vivo!')],
+          [bol(2), h('span', null, 'COM CABO HDMI (no notebook): Dentro do Modo Palco, clique em ', tecla('Tela 2 (HDMI)'), ', arraste a janela preta que abrir para a tela do projetor e dê dois cliques nela para ficar em tela cheia.')],
+          [bol(3), h('span', null, 'TOCAR COM AS MÃOS OCUPADAS: Ligue o ', tecla('Modo Pedal (M)'), ' para usar um mouse no chão ou pedal: clique esquerdo avança o slide, direito volta e o botão do meio deixa a tela preta. Outros músicos podem abrir o Modo Palco no celular deles e clicar em ', tecla('Seguir ao vivo'), ' para a cifra deles mudar sozinha!')],
+          [bol(4), h('span', null, 'Passar os slides: use os botões ', tecla('‹ Anterior'), ' / ', tecla('Próximo ›'), ', as setas ', tecla('←'), ' ', tecla('→'), ' / ', tecla('Espaço'), ' do teclado ou deslize o dedo sobre o slide no tablet. A tecla ', tecla('B'), ' deixa o telão preto na hora (bom para homilia e avisos).')]
+        ],
+        alerta: 'Antes da missa começar, teste passar 2 slides no Modo Palco para confirmar que apareceu "Telão ✓" lá em cima. Se o celular bloquear a tela, o app tenta mantê-la acesa sozinho.',
+        acao: { txt: 'Abrir Modo Palco desta missa', fn: function () { irPara('montar'); setTimeout(function () { abrirModoPalco(); }, 80); } }
+      },
+      {
+        n: 8, trilha: ['grupo'], secao: 'Importar & Equipe',
+        titulo: 'Importar slides antigos (.pptx) e trabalhar em grupo sem bagunça',
+        resumo: 'Traga todo o acervo antigo de PowerPoint em segundos e use o PIN para ninguém sobrescrever a missa do outro ministério.',
+        img: svgImportarEPin, legenda: 'Importação automática de .pptx (esquerda) e proteção por PIN em grupo (direita)',
+        etapas: [
+          [bol(1), h('span', null, 'Na aba ', tecla('Importar'), ', arraste os arquivos ', tecla('.pptx'), ' de missas antigas para a caixa tracejada (ou clique para escolher). O app separa cada música e oração sozinho.')],
+          [bol(2), h('span', null, 'O que já existe no banco aparece como "JÁ EXISTE" (desmarcado) para não duplicar. Confira os nomes novos e clique em ', tecla('Guardar no banco'), '.')],
+          [bol(3), h('span', null, 'Se outro ministério travou a missa deles com PIN, você ainda consegue ver os slides, baixar e usar no Palco. Se quiser montar a sua missa a partir daquela, clique em ', tecla('Duplicar para mim'), ' que o app cria uma cópia livre para você!')],
+          [bol(4), h('span', null, 'Coordenadores: cliquem em ', tecla('🔒 Coordenador'), ' no topo para marcar músicas como ', tecla('★ Oficial'), ', editar a ordem das partes em Ajustes ou recuperar algo apagado na ', tecla('Lixeira'), '.')]
+        ],
+        dica: 'Em Ajustes você também pode baixar uma cópia de segurança do banco inteiro (.json) de vez em quando.',
+        acao: { txt: 'Ir para Importar', fn: function () { irPara('importar'); } }
+      }
+    ];
+
+    const listaEl = h('div', { class: 'guia-lista' });
+    const filtrosEl = h('div', { class: 'guia-filtros', role: 'tablist', 'aria-label': 'Filtrar assuntos do guia' });
+
+    const desenharGuia = function () {
+      limpa(filtrosEl);
+      TRILHAS.forEach(function (tr) {
+        filtrosEl.appendChild(h('button', {
+          type: 'button', role: 'tab',
+          class: 'guia-filtro' + (trilhaSel === tr.k ? ' sel' : ''),
+          'aria-selected': trilhaSel === tr.k ? 'true' : 'false',
+          onclick: function () { trilhaSel = tr.k; desenharGuia(); }
+        }, tr.nome));
+      });
+
+      limpa(listaEl);
+      const visiveis = PASSOS_GUIA.filter(function (p) { return trilhaSel === 'tudo' || p.trilha.indexOf(trilhaSel) >= 0; });
+      visiveis.forEach(function (p) {
+        const svgEl = p.img();
+        const fig = h('figure', { class: 'guia-fig', title: 'Clique para ampliar a imagem', onclick: function () { abrirZoomImagem('Passo ' + p.n + ' · ' + p.titulo, svgEl); } },
+          svgEl,
+          h('figcaption', null,
+            h('span', null, p.legenda),
+            h('span', { class: 'guia-zoom-dica' }, '🔍 Clique para ampliar')));
+
+        const ul = h('ul', { class: 'guia-etapas' },
+          p.etapas.map(function (itens) { return h('li', null, itens); }));
+
+        const card = h('article', { class: 'guia-passo' },
+          h('div', { class: 'guia-passo-cab' },
+            h('span', { class: 'passo-n', 'aria-hidden': 'true' }, String(p.n)),
+            h('div', { class: 'guia-passo-tit' },
+              h('small', null, p.secao),
+              h('h3', null, p.titulo),
+              h('p', { class: 'guia-passo-resumo' }, p.resumo))),
+          fig,
+          ul,
+          p.dica ? h('div', { class: 'guia-dica' }, h('strong', null, '💡 Dica: '), p.dica) : null,
+          p.alerta ? h('div', { class: 'guia-dica alerta' }, h('strong', null, '⚠️ Importante: '), p.alerta) : null,
+          p.acao ? h('div', { class: 'guia-card-acoes' },
+            h('button', { class: 'bt mini', type: 'button', onclick: p.acao.fn }, p.acao.txt + ' →')) : null);
+        listaEl.appendChild(card);
+      });
+    };
+
+    desenharGuia();
+
     return h('section', { class: 'ajuda-tela' },
       h('div', { class: 'ajuda-cab' },
-        brasao ? h('img', { class: 'brasao', src: brasao.src, alt: '', width: '96', height: '96' }) : null,
-        h('div', null, h('h2', null, 'Como usar'),
-          h('p', { class: 'apagado' }, 'O banco de músicas você monta uma vez, a partir dos slides que já fez. Depois, cada missa é escolher as músicas e baixar o arquivo.'))),
-      h('ol', { class: 'passos' },
-        passo(1, 'Traga os slides que você já fez',
-          h('p', null, 'Na aba ', tecla('Importar'), ', solte os arquivos .pptx das missas anteriores. O app separa cada música e cada parte fixa (Creio, orações, respostas) e mostra a lista do que encontrou.'),
-          h('p', null, 'Confira a parte e o nome de cada linha, desmarque o que não quiser e clique em ', tecla('Guardar no banco'), '. O que já está no banco aparece avisado e não é guardado de novo, então dá para importar vários arquivos sem medo de repetir.'),
-          h('div', { class: 'linha-botoes' }, h('button', { class: 'bt primario', type: 'button', onclick: function () { irPara('importar'); } }, 'Ir para Importar'))),
-        passo(2, 'Monte a missa',
-          h('p', null, 'Na aba ', tecla('Montar missa'), ', escreva a celebração (por exemplo, 16º Domingo do Tempo Comum) e a data. Em cada parte, clique em ', tecla('Escolher…'), ' e pegue a música no banco: dá para buscar pelo título ou por um trecho da letra.'),
-          h('p', null, 'Salmo, aclamação e resposta das preces você digita ali mesmo. As partes fixas já vêm preenchidas; a Oração Eucarística você troca com um clique. Desligue a caixinha das partes que não entram naquela missa, como o Glória na Quaresma.')),
-        passo(3, 'Confira no telão e baixe',
-          h('p', null, 'À direita ficam todos os slides na ordem, com um slide preto entre as partes. Clique em qualquer um para ver grande e use as setas para passar.'),
-          h('p', null, 'Quando estiver certo, clique em ', tecla('Baixar .pptx'), '. O arquivo abre no PowerPoint. Para usar no Google Slides, envie o arquivo para o Drive e abra com o Slides.')),
-        passo(4, 'Música nova e cifra no banco',
-          h('p', null, 'Na aba ', tecla('Banco'), ', clique em ', tecla('Novo item'), ' (ou abra uma música já cadastrada). Na aba ', tecla('Slides (letra)'), ' fica a letra que vai para o telão; na aba ', tecla('Cifra'), ' você cola a cifra no tom que tiver — o app reconhece os acordes e detecta o tom original.'),
-          h('p', null, 'Se você colar só a cifra, o botão ', tecla('Extrair letra para os slides'), ' já puxa a letra limpa para os slides.')),
-        passo(5, 'Escolha o tom e baixe as cifras',
-          h('p', null, 'Em ', tecla('Montar missa'), ', toda música que tem cifra ganha um seletor de tom ao lado do nome (com botões ', tecla('−'), ' e ', tecla('+'), ' para subir ou descer meio tom). Em partes do dia como o ', tecla('Salmo'), ' e a ', tecla('Aclamação'), ', use o botão ', tecla('+ Cifra'), ' ao lado da caixa de texto para colar a cifra completa só daquela missa.'),
-          h('p', null, 'Clique em ', tecla('Baixar cifras'), ' para conferir todas as cifras já transpostas e baixar em ', tecla('.docx (Word)'), ', ', tecla('PDF / Imprimir'), ', ', tecla('.html'), ' (caderno interativo para tablet/celular) ou ', tecla('.txt'), '.')),
-        passo(6, 'Tocar sozinho e passar os slides (Modo Palco)',
-          h('p', null, 'Em ', tecla('Montar missa'), ', clique em ', tecla('Modo Palco'), ' para abrir a tela do músico com a cifra da música atual (já no tom certo e com destaque automático da estrofe) ao lado do slide no ar e do próximo slide.'),
-          h('p', null, 'No computador com projetor via cabo HDMI, clique em ', tecla('Tela 2 (HDMI)'), ' e arraste a janela preta para o projetor. No tablet ou sem fio, abra ', tecla('📺 Telão Remoto'), ' (ou o endereço ', tecla('#telao'), ') no aparelho ligado ao projetor e clique em ', tecla('Transmitir Telão'), ' no Modo Palco do seu tablet.'),
-          h('p', null, 'Outros músicos tocando juntos podem abrir o Modo Palco e ligar ', tecla('Seguir ao vivo'), ' para a cifra acompanhar os slides automaticamente. Você também pode passar os slides pelo teclado, deslizando o dedo no slide, por pedal Bluetooth ou usando o ', tecla('Modo Pedal'), ' (mouse ou pedal).')),
-        passo(7, 'Usar em grupo na paróquia (PIN do Coordenador e PIN da Missa)',
-          h('p', null, 'Quando conectado ao banco online (Firebase), todos os músicos acessam as mesmas músicas e missas sem precisar criar senha. Quem monta uma missa pode clicar em ', tecla('🔒 Proteger com PIN'), ' e definir 4 dígitos para ninguém alterar por engano — outros músicos ainda conseguem abrir, usar no Modo Palco, baixar ou clicar em ', tecla('Duplicar para mim'), '.'),
-          h('p', null, 'No topo da tela, o botão ', tecla('🔒 Coordenador'), ' libera marcar músicas como ', tecla('★ Oficial'), ', editar ajustes da paróquia, restaurar itens da ', tecla('Lixeira'), ' e destravar qualquer missa.'))),
-      h('div', { class: 'bloco' }, h('h2', null, 'Bom saber'),
-        h('ul', { class: 'bom-saber' },
-          h('li', null, 'A letra começa em 48 pt e diminui sozinha quando o slide tem muito texto, como você fazia à mão.'),
-          h('li', null, tecla('Missas anteriores'), ' guarda cada missa montada. ', tecla('Usar de base'), ' abre uma missa nova com as mesmas músicas, para trocar só o que muda.'),
-          h('li', null, tecla('Copiar roteiro'), ' copia a lista das músicas da missa, pronta para colar no grupo.'),
-          h('li', null, 'Em ', tecla('Ajustes'), ' você muda a ordem das partes, define quais entram em toda missa e baixa uma cópia de segurança do banco.'),
-          h('li', null, 'A cor litúrgica que você escolhe pinta o app inteiro (cabeçalho, títulos, botão) e fica anotada na missa. Os slides continuam no seu padrão: fundo preto e letra branca.'),
-          h('li', null, 'No celular, abra o link com a sua conta do Claude aberta. Se o aparelho não deixar baixar o arquivo, a missa fica guardada: abra no computador em ', tecla('Missas anteriores'), ' e baixe por lá.'))),
-      h('div', { class: 'bloco' }, h('h2', null, 'Marcas no texto'),
-        h('p', { class: 'apagado' }, 'Os botões do editor colocam estas marcas para você. Elas não aparecem no slide.'),
+        brasao ? h('img', { class: 'brasao', src: brasao.src, alt: '', width: '82', height: '82' }) : null,
+        h('div', null,
+          h('h2', null, 'Guia passo a passo (sem mistério)'),
+          h('p', { class: 'apagado' }, 'Nunca usou o app? Siga as imagens numeradas abaixo ou clique no Tour Guiado para o app mostrar na própria tela exatamente onde clicar.'),
+          h('div', { class: 'guia-topo-acoes' },
+            h('button', { class: 'bt primario', type: 'button', onclick: iniciarTourGuiado }, '▶ Iniciar Tour Guiado na tela'),
+            h('button', { class: 'bt', type: 'button', onclick: function () {
+              if (trilhaSel !== 'tudo') { trilhaSel = 'tudo'; desenharGuia(); }
+              setTimeout(imprimirGuiaPassoAPasso, 60);
+            } }, '🖨️ Salvar guia em PDF / Imprimir')))),
+      filtrosEl,
+      listaEl,
+      h('div', { class: 'bloco' }, h('h2', null, 'Colinha de marcações no texto dos slides'),
+        h('p', { class: 'apagado' }, 'Os botões do editor colocam essas marcas sozinhos — mas se quiser digitar no teclado, funciona assim (elas não aparecem no telão):'),
         h('dl', { class: 'marcas' },
           h('dt', null, 'linha em branco'), h('dd', null, 'começa um novo slide'),
-          h('dt', null, '*linha'), h('dd', null, 'negrito: refrão e respostas do povo'),
-          h('dt', null, '# linha'), h('dd', null, 'título em azul'),
-          h('dt', null, '> linha'), h('dd', null, 'fala do padre ou orientação, em azul itálico'),
-          h('dt', null, '{trecho}'), h('dd', null, 'trecho em azul no meio da linha, como {TODOS:}'),
-          h('dt', null, '_'), h('dd', null, 'linha vazia dentro do slide'),
-          h('dt', null, '---'), h('dd', null, 'slide preto'))));
+          h('dt', null, '*linha'), h('dd', null, 'negrito (refrão e respostas do povo)'),
+          h('dt', null, '# linha'), h('dd', null, 'título colorido no topo do slide'),
+          h('dt', null, '> linha'), h('dd', null, 'fala do padre ou orientação, em itálico colorido'),
+          h('dt', null, '{trecho}'), h('dd', null, 'trecho colorido no meio da frase, como {TODOS:}'),
+          h('dt', null, '_'), h('dd', null, 'linha vazia dentro do mesmo slide'),
+          h('dt', null, '---'), h('dd', null, 'slide todo preto (pausa)'))));
   }
 
   /* ───────────── casca: abas, cor litúrgica, estado ───────────── */
@@ -5989,6 +6840,7 @@ window.MISSA_MODELO = {"tema":"<?xml version=\"1.0\" encoding=\"UTF-8\" standalo
       }
       est.title = Dados.modo === 'local' ? 'Conecte ao Firebase em Ajustes para compartilhar o banco com os músicos.' : '';
       dir.appendChild(est);
+      dir.appendChild(h('button', { type: 'button', class: 'bt bt-coord', title: 'Mostra passo a passo na tela onde clicar em cada função do app', onclick: iniciarTourGuiado }, '🎓 Tour guiado'));
       if (Dados.modo === 'firebase') {
         dir.appendChild(h('button', { type: 'button', class: 'bt bt-coord', title: 'Abre esta tela como receptor do projetor (recebe slides enviados pelo tablet/PC no Modo Palco)', onclick: function () { abrirTelaoRemoto('principal'); } }, '📺 Telão Remoto'));
         dir.appendChild(h('button', { type: 'button', class: 'bt bt-sync', title: 'Atualizar músicas e missas agora', 'aria-label': 'Atualizar agora', onclick: async function () { const ok = await Dados.sincronizar(true); aviso(ok ? 'Banco atualizado.' : 'Sem conexão agora. Tente novamente.', ok ? '' : 'erro'); } }, '↻'));
