@@ -4314,7 +4314,7 @@ window.MISSA_MODELO = {"tema":"<?xml version=\"1.0\" encoding=\"UTF-8\" standalo
     const podeRemoto = Dados.modo === 'firebase' && !!Dados.fb;
     const elDotTx = h('span', { class: 'palco-dot' });
     const btTx = podeRemoto ? h('button', { class: 'bt', type: 'button', title: 'Envia os slides ao vivo pela internet para o Telão Remoto do projetor (ideal para tablet)', onclick: function (e) { e.currentTarget.blur(); alternarTransmitir(); } }, elDotTx, h('span', { id: 'p-tx-txt' }, 'Transmitir Telão')) : null;
-    const btLinkTx = podeRemoto ? h('button', { class: 'bt mini oculto', type: 'button', title: 'Copiar link do Telão Remoto para abrir no projetor', onclick: async function (e) {
+    const btLinkTx = podeRemoto ? h('button', { class: 'bt oculto', type: 'button', title: 'Copiar link do Telão Remoto para abrir no projetor', onclick: async function (e) {
       e.currentTarget.blur();
       const url = linkTelaoRemoto('principal');
       try { await navigator.clipboard.writeText(url); aviso('Link do Telão copiado: abra no PC/TV do projetor.'); }
