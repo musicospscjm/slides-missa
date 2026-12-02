@@ -257,7 +257,7 @@ input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var
 .missa-info span { font-size: .88rem; color: var(--apagado); }
 
 /* ── Banco ── */
-#tela[data-aba="banco"] { padding-bottom: 20px; }
+#tela[data-aba="banco"] { padding-bottom: 48px; }
 .banco { display: grid; grid-template-columns: minmax(260px, 350px) minmax(0, 1fr); gap: 28px; align-items: start; }
 .banco-lista { position: sticky; top: calc(var(--topo-h, 84px) + 14px); display: flex; flex-direction: column; max-height: calc(100vh - var(--topo-h, 84px) - 32px); max-height: calc(100dvh - var(--topo-h, 84px) - 32px); min-height: 0; }
 .banco-filtros { flex: none; display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-bottom: 10px; }
@@ -270,7 +270,7 @@ input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var
 .item:hover { background: var(--folha); }
 .item.sel { background: var(--folha); border-left-color: var(--cor); }
 .item span { font-size: .85rem; color: var(--apagado); }
-.banco-editor { position: sticky; top: calc(var(--topo-h, 84px) + 14px); min-width: 0; display: flex; flex-direction: column; gap: 14px; max-height: calc(100vh - var(--topo-h, 84px) - 32px); max-height: calc(100dvh - var(--topo-h, 84px) - 32px); overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
+.banco-editor { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
 .ed-vazio { display: flex; flex-direction: column; gap: 10px; padding: 28px; border: 1px dashed var(--linha-forte); border-radius: 12px; max-width: 62ch; }
 .ed-cab { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; }
 .ed-cab #ed-titulo { font: 700 1.25rem/1.2 var(--f-titulo); min-height: 46px; }
@@ -278,13 +278,52 @@ input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var
 .ed-corpo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
 .ed-texto { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .ferramentas { display: flex; flex-wrap: wrap; gap: 6px; }
-#ed-texto { min-height: 400px; }
+#ed-texto { min-height: 340px; }
 .ajuda { font-size: .92rem; color: var(--apagado); }
 .ajuda summary { cursor: pointer; font-weight: 500; color: var(--tinta); }
 .ajuda dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; margin-top: 8px; }
 .ajuda dt { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .85rem; color: var(--tinta); white-space: nowrap; }
 .ed-previa { max-height: 640px; overflow-y: auto; padding: 2px; }
 .ed-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding-top: 12px; border-top: 1px solid var(--linha); }
+@media (min-width: 981px) and (min-height: 580px) {
+  body.aba-banco { overflow: hidden; }
+  body.aba-banco #tela[data-aba="banco"] {
+    height: calc(100vh - var(--topo-h, 84px));
+    height: calc(100dvh - var(--topo-h, 84px));
+    padding: 10px clamp(16px, 3vw, 36px) 10px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  body.aba-banco #tela[data-aba="banco"] > .faixa-aviso { flex: none; margin-bottom: 8px; }
+  body.aba-banco .banco { flex: 1 1 auto; min-height: 0; height: 100%; align-items: stretch; }
+  body.aba-banco .banco-lista { position: static; max-height: none; height: 100%; min-height: 0; }
+  body.aba-banco .banco-filtros { gap: 6px; margin-bottom: 8px; }
+  body.aba-banco .banco-editor { height: 100%; min-height: 0; overflow: hidden; gap: 8px; }
+  body.aba-banco .banco-editor .faixa-trava { flex: none; padding: 7px 12px; gap: 6px 12px; }
+  body.aba-banco .banco-editor .faixa-trava > div:first-child { font-size: .88rem; }
+  body.aba-banco .ed-cab { flex: none; gap: 8px 14px; }
+  body.aba-banco .ed-cab #ed-titulo { min-height: 40px; font-size: 1.18rem; }
+  body.aba-banco .ed-tempos { flex: none; gap: 4px; }
+  body.aba-banco .ed-tempos-chips { gap: 5px; }
+  body.aba-banco .ed-tempos .tempo-chip { padding: 3px 9px; font-size: .8rem; }
+  body.aba-banco .ed-abas { flex: none; padding: 2px; }
+  body.aba-banco .ed-aba { padding: 4px 12px; font-size: .92rem; }
+  body.aba-banco .cifra-barra { flex: none; padding: 7px 11px; gap: 8px 12px; }
+  body.aba-banco .ed-corpo { flex: 1 1 auto; min-height: 0; align-items: stretch; gap: 16px; }
+  body.aba-banco .ed-texto { height: 100%; min-height: 0; gap: 7px; }
+  body.aba-banco .ferramentas { flex: none; }
+  body.aba-banco #ed-texto,
+  body.aba-banco #ed-cifra { flex: 1 1 auto; min-height: 96px; height: 0; resize: none; }
+  body.aba-banco .ed-texto .ajuda { flex: none; font-size: .86rem; }
+  body.aba-banco .ed-texto .ajuda[open] dl { max-height: 105px; overflow-y: auto; }
+  body.aba-banco .ed-texto label.campo { flex: none; }
+  body.aba-banco .ed-texto #ed-obs { min-height: 36px; padding: 5px 10px; }
+  body.aba-banco .ed-previa,
+  body.aba-banco .cifra-previa-box { height: 100%; max-height: none; min-height: 0; overflow-y: auto; }
+  body.aba-banco .ed-acoes { flex: none; padding-top: 8px; }
+  body.aba-banco .ed-acoes .bt { min-height: 36px; padding: 5px 14px; }
+}
 
 /* ── Importar ── */
 .importar { display: flex; flex-direction: column; gap: 22px; }
@@ -463,7 +502,7 @@ input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var
   .fita { max-height: 260px; }
   #tela[data-aba="banco"] { padding-bottom: 96px; }
   .banco { grid-template-columns: minmax(0, 1fr); }
-  .banco-lista, .banco-editor { position: static; max-height: none; overflow: visible; padding-right: 0; }
+  .banco-lista { position: static; max-height: none; overflow: visible; padding-right: 0; }
   .banco-lista .lista { overflow: visible; padding-right: 0; }
   .banco.editando .banco-lista { display: none; }
   .banco:not(.editando) .banco-editor { display: none; }
@@ -589,7 +628,7 @@ input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var
 .cifra-teste select { width: auto; min-width: 78px; min-height: 38px; font-weight: 700; }
 .cifra-teste .bt.mini { min-height: 38px; padding: 4px 10px; }
 
-#ed-cifra { min-height: 400px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; font-size: 14px; line-height: 1.48; white-space: pre; overflow-x: auto; tab-size: 4; }
+#ed-cifra { min-height: 340px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; font-size: 14px; line-height: 1.48; white-space: pre; overflow-x: auto; tab-size: 4; }
 .cifra-previa-box { padding: 14px 16px; border: 1px solid var(--linha); border-radius: 10px; background: var(--folha); max-height: 640px; overflow: auto; }
 .cifra-previa-cab { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px; margin-bottom: 10px; border-bottom: 1px solid var(--linha); }
 .cifra-previa-cab strong { font: 700 1.05rem var(--f-titulo); }
@@ -885,7 +924,7 @@ input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var
 #area-impressao { display: none; }
 @media print {
   @page { size: A4; margin: 14mm 14mm 16mm; }
-  body { background: #fff !important; color: #14120E !important; font-family: "Alegreya Sans", Arial, sans-serif; }
+  body { background: #fff !important; color: #14120E !important; font-family: "Alegreya Sans", Arial, sans-serif; overflow: visible !important; }
   .topo, #tela, #janelas, #avisos, .palco, .palco-pe-capa, .tour-bloqueio, .tour-foco, .tour-card { display: none !important; }
   #area-impressao { display: block !important; color: #14120E; }
   body.imprimindo-guia #area-impressao { display: none !important; }
@@ -3106,6 +3145,7 @@ window.MISSA_MODELO = {"tema":"<?xml version=\"1.0\" encoding=\"UTF-8\" standalo
         wrap.appendChild(h('button', {
           type: 'button',
           class: 'tempo-chip' + (ativo ? ' sel' : ''),
+          title: t.nome,
           'aria-pressed': ativo ? 'true' : 'false',
           disabled: !!desabilitado,
           onclick: function () {
@@ -3114,7 +3154,7 @@ window.MISSA_MODELO = {"tema":"<?xml version=\"1.0\" encoding=\"UTF-8\" standalo
             desenhar();
             aoMudar(sel.slice());
           }
-        }, h('i', { class: 'tempo-dot', style: 'background:' + t.cor, 'aria-hidden': 'true' }), t.nome));
+        }, h('i', { class: 'tempo-dot', style: 'background:' + t.cor, 'aria-hidden': 'true' }), t.curto));
       });
     };
     desenhar();
@@ -5533,8 +5573,7 @@ window.MISSA_MODELO = {"tema":"<?xml version=\"1.0\" encoding=\"UTF-8\" standalo
       desenharListaBanco();
     }
     desenharEditor();
-    const ed = $('#b-editor'); if (ed) ed.scrollTop = 0;
-    if (window.innerWidth <= 980) window.scrollTo(0, 0);
+    if (window.scrollY > 40 || window.innerWidth <= 980) window.scrollTo(0, 0);
     const t = $('#ed-titulo'); if (t && !id) { try { t.focus({ preventScroll: true }); } catch (e) { t.focus(); } }
   }
   function fecharEditor() { S.banco.sel = ''; S.banco.rascunho = null; S.banco.sujo = false; const sec = $('.banco'); if (sec) sec.classList.remove('editando'); desenharListaBanco(); desenharEditor(); }
@@ -7582,6 +7621,7 @@ window.MISSA_MODELO = {"tema":"<?xml version=\"1.0\" encoding=\"UTF-8\" standalo
         dir.appendChild(h('button', { type: 'button', class: 'bt bt-coord' + (S.coordPin ? ' ativo' : ''), onclick: function () { abrirModalCoordenador(); } }, S.coordPin ? '🔓 Coordenador' : '🔒 Coordenador'));
       }
     }
+    medirTopo();
   }
   async function irPara(k) {
     if (S.aba === 'banco' && k !== 'banco' && S.banco.sujo) {
@@ -7600,6 +7640,9 @@ window.MISSA_MODELO = {"tema":"<?xml version=\"1.0\" encoding=\"UTF-8\" standalo
     else if (Dados.modo === 'local' && Dados.dentroDoClaude) tela.appendChild(h('div', { class: 'faixa-aviso', role: 'note' }, h('strong', null, 'Entre na sua conta do Claude para ver o banco desta página. '), 'Sem entrar, o que você fizer aqui fica só neste navegador.'));
     tela.appendChild(aba.tela());
     tela.setAttribute('data-aba', aba.k);
+    document.body.classList.toggle('aba-banco', aba.k === 'banco');
+    if (aba.k === 'banco') window.scrollTo(0, 0);
+    medirTopo();
   }
   /** chegou mudança do banco (deste ou de outro aparelho): refaz só o que depende do que mudou */
   const pendentes = {};
