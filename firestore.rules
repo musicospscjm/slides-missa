@@ -1,0 +1,58 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function logado() { return request.auth != null; }
+    function temPerfil() { return logado() && exists(/databases/$(database)/documents/usuarios/$(request.auth.uid)); }
+    function perfil() { return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data; }
+    function aprovado() { return temPerfil() && perfil().ativo == true && perfil().papel != 'pendente'; }
+    function ehCoord() { return aprovado() && perfil().papel in ['coordenador', 'admin']; }
+    function ehAdmin() { return aprovado() && perfil().papel == 'admin'; }
+
+    // Perfis de usuários (novo cadastro nasce pendente; só Admin aprova/promove)
+    match /usuarios/{uid} {
+      allow read: if logado() && (request.auth.uid == uid || ehAdmin());
+      allow create: if logado() && request.auth.uid == uid
+                    && request.resource.data.papel == 'pendente'
+                    && request.resource.data.ativo == false;
+      allow update, delete: if ehAdmin();
+    }
+
+    // Banco de músicas: músico aprovado cria/edita não-oficiais; oficial só Coordenador/Admin
+    match /itens/{id} {
+      allow read: if aprovado();
+      allow create: if aprovado() && (request.resource.data.oficial == false || ehCoord());
+      allow update, delete: if ehCoord()
+                            || (aprovado() && resource.data.oficial == false && request.resource.data.oficial == false);
+    }
+
+    // Missas: músico edita a que criou; Coordenador/Admin edita qualquer uma
+    match /missas/{id} {
+      allow read: if aprovado();
+      allow create: if aprovado() && request.resource.data.criadoPor == request.auth.uid;
+      allow update, delete: if ehCoord()
+                            || (aprovado() && resource.data.criadoPor == request.auth.uid);
+    }
+
+    // Imagens dos slides
+    match /imagens/{id} {
+      allow read: if true;
+      allow write: if aprovado();
+    }
+
+    // Configurações gerais e salas da paróquia
+    match /config/{doc} {
+      allow read: if aprovado() || doc == 'geral';
+      allow write: if ehCoord();
+    }
+
+    // Telão remoto por sala: projetor/TV Box lê sem precisar de conta admin;
+    // músicos aprovados transmitem; telão ocioso pode publicar apenas o código de pareamento
+    match /telao/{sala} {
+      allow read: if true;
+      allow create, update: if aprovado()
+                            || (request.resource.data.keys().hasOnly(['codigoPareamento', 'telaOnlineEm', 'ativo'])
+                                && request.resource.data.ativo == false);
+      allow delete: if ehCoord();
+    }
+  }
+}

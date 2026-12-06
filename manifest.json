@@ -1,0 +1,10 @@
+{
+  "name": "Slides da Missa — Paróquia Sagrados Corações",
+  "short_name": "Slides da Missa",
+  "description": "Montagem de slides litúrgicos, cifras transpostas, Modo Palco e Telão Remoto.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#15130C",
+  "theme_color": "#1E6B4E",
+  "lang": "pt-BR"
+}
