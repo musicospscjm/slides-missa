@@ -1585,3 +1585,52 @@ body.modo-mobile .aj-tabs {
 }
 body.modo-mobile .aj-tabs::-webkit-scrollbar { display: none; }
 body.modo-mobile .aj-painel { padding: 14px 12px; }
+
+
+/* ── Correção V5: campo de data no celular (evita cortar a borda direita no iOS/Android) ── */
+input[type="date"] {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  -webkit-appearance: none;
+  appearance: none;
+  text-align: left;
+  overflow: hidden;
+}
+input[type="date"]::-webkit-date-and-time-value {
+  text-align: left;
+}
+body.modo-mobile .cab-missa {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  width: 100%;
+}
+body.modo-mobile .cab-missa .campo {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  flex: none !important;
+}
+body.modo-mobile .cab-missa input[type="date"],
+body.modo-mobile .cab-missa input[type="text"] {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+@media (max-width: 768px) {
+  .cab-missa {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    width: 100%;
+  }
+  .cab-missa .campo {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    flex: none !important;
+  }
+}

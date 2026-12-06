@@ -8,13 +8,31 @@ service cloud.firestore {
     function ehCoord() { return aprovado() && perfil().papel in ['coordenador', 'admin']; }
     function ehAdmin() { return aprovado() && perfil().papel == 'admin'; }
 
-    // Perfis de usuários (privado: cada um lê só o seu; só Admin lista, aprova e promove)
+    // Valida promoção a Administrador via PIN do Coordenador (hash SHA-256)
+    function pinCoordValido() {
+      return request.resource.data.get('coordPinHash', '') != ''
+             && (
+               (exists(/databases/$(database)/documents/config/seguranca)
+                && request.resource.data.coordPinHash == get(/databases/$(database)/documents/config/seguranca).data.coordPinHash)
+               || (!exists(/databases/$(database)/documents/config/seguranca)
+                   && request.resource.data.coordPinHash == '03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4')
+             );
+    }
+
+    // Perfis de usuários:
+    // - Novo cadastro nasce pendente;
+    // - Promoção a Admin funciona com PIN do Coordenador válido (sem precisar editar no Console);
+    // - Gestão dos demais usuários somente por Admin.
     match /usuarios/{uid} {
       allow read: if logado() && (request.auth.uid == uid || ehAdmin());
       allow create: if logado() && request.auth.uid == uid
-                    && request.resource.data.papel == 'pendente'
-                    && request.resource.data.ativo == false;
-      allow update, delete: if ehAdmin();
+                    && (
+                      (request.resource.data.papel == 'pendente' && request.resource.data.ativo == false)
+                      || pinCoordValido()
+                    );
+      allow update: if ehAdmin()
+                    || (logado() && request.auth.uid == uid && pinCoordValido());
+      allow delete: if ehAdmin();
     }
 
     // Banco de músicas: leitura pública (funciona em guia anônima);
@@ -42,14 +60,14 @@ service cloud.firestore {
     }
 
     // Configurações gerais (leitura pública p/ roteiro e salas; escrita só Coord/Admin)
-    // Segurança (PIN legado): leitura só logado; escrita só Admin
+    // Segurança (PIN legado): leitura só logado; escrita Coord/Admin
     match /config/geral {
       allow read: if true;
       allow write: if ehCoord();
     }
     match /config/seguranca {
       allow read: if logado();
-      allow write: if ehAdmin();
+      allow write: if ehCoord();
     }
 
     // Telão remoto por sala:
