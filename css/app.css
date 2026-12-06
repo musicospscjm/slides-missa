@@ -1064,75 +1064,6 @@ input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var
   .telao-acoes { grid-template-columns: 1fr 1fr; }
 }
 
-/* ── 3) Faixa de Próximas Missas ── */
-.prox-missas {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px 14px;
-  border: 1px solid var(--linha-forte);
-  border-radius: 12px;
-  background: var(--folha);
-}
-.prox-missas-cab {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.prox-missas-cab strong {
-  font-size: .78rem;
-  letter-spacing: .12em;
-  text-transform: uppercase;
-  color: var(--cor);
-}
-.prox-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
-  gap: 8px;
-}
-.prox-card {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 9px 11px;
-  border: 1px solid var(--linha);
-  border-left: 4px solid var(--cor);
-  border-radius: 8px;
-  background: var(--papel);
-  text-align: left;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-.prox-card:hover { border-color: var(--cor); background: var(--cor-suave); }
-.prox-card.atual { border-color: var(--cor); box-shadow: 0 0 0 1px var(--cor); }
-.prox-card-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  font-size: .74rem;
-  font-weight: 700;
-  color: var(--apagado);
-}
-.prox-card strong {
-  font: 700 .98rem/1.2 var(--f-titulo);
-  color: var(--tinta);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.prox-card small {
-  font-size: .8rem;
-  color: var(--apagado);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.prox-st { font-size: .72rem; font-weight: 700; }
-.prox-st.ok { color: var(--certo); }
-.prox-st.pend { color: var(--atencao); }
-
 /* ── 4) Salas de Telão, Pareamento, Espera e Alerta Lower-Third ── */
 .sala-lista { display: flex; flex-direction: column; gap: 10px; }
 .sala-card {
@@ -1346,3 +1277,311 @@ input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var
   border-color: #60a5fa;
   color: #93c5fd;
 }
+
+
+/* ============================================================================
+   ATUALIZAÇÃO V3: Ajustes em Abas, Filtro de Missas por Usuário e Layout Mobile
+   ============================================================================ */
+
+/* ── Abas internas da tela de Ajustes ── */
+.aj-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--linha-forte);
+  border-radius: 12px;
+  background: var(--folha);
+}
+.aj-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--apagado);
+  font-weight: 600;
+  font-size: .94rem;
+  cursor: pointer;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+.aj-tab:hover { color: var(--tinta); background: var(--papel); }
+.aj-tab.sel {
+  background: var(--cor-forte);
+  border-color: var(--cor-borda);
+  color: var(--sobre-cor);
+  font-weight: 700;
+}
+.aj-tab .conta {
+  background: rgba(255, 255, 255, .22);
+  color: inherit;
+  box-shadow: none;
+}
+.aj-painel {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 20px 22px;
+  border: 1px solid var(--linha-forte);
+  border-radius: 12px;
+  background: var(--folha);
+}
+
+/* ── Filtro Minhas Missas / Todas + Badge de dono ── */
+.missas-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 12px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--linha);
+}
+.seg-ctrl {
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--linha-forte);
+  border-radius: 10px;
+  background: var(--papel);
+}
+.seg-ctrl button {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--apagado);
+  font-size: .88rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+.seg-ctrl button.sel {
+  background: var(--cor-forte);
+  color: var(--sobre-cor);
+  font-weight: 700;
+}
+.etiqueta.dono {
+  background: var(--papel);
+  border: 1px solid var(--linha-forte);
+  color: var(--apagado);
+}
+.etiqueta.sua {
+  background: var(--cor-suave);
+  border: 1px solid var(--cor);
+  color: var(--cor);
+}
+.faixa-migracao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--cor);
+  border-radius: 10px;
+  background: var(--cor-suave);
+  margin-bottom: 10px;
+}
+
+/* ── Navegação inferior mobile (oculta no desktop) ── */
+.nav-mobile { display: none; }
+.mob-montar-tabs { display: none; }
+
+/* ── LAYOUT DEDICADO MOBILE (body.modo-mobile) ── */
+body.modo-mobile {
+  font-size: 16px;
+  padding-bottom: calc(66px + env(safe-area-inset-bottom, 0px));
+}
+body.modo-mobile .topo {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  flex-wrap: nowrap;
+  gap: 8px;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) 12px 8px;
+}
+body.modo-mobile .topo::before { height: 4px; }
+body.modo-mobile .marca { flex: 1 1 auto; min-width: 0; gap: 8px; }
+body.modo-mobile .brasao { width: 34px; height: 34px; }
+body.modo-mobile .marca-txt strong {
+  font-size: 1.08rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body.modo-mobile .paroquia { display: none; }
+body.modo-mobile .abas { display: none !important; }
+body.modo-mobile .topo-dir {
+  order: 0;
+  width: auto;
+  flex: none;
+  flex-wrap: nowrap;
+  margin-left: auto;
+  gap: 5px;
+}
+body.modo-mobile .topo-dir .estado {
+  font-size: .74rem;
+  margin-right: 0;
+}
+body.modo-mobile .topo-dir .estado.online {
+  font-size: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 6px rgba(34, 197, 94, .7);
+  flex: none;
+}
+body.modo-mobile .topo-dir .bt-coord {
+  min-height: 32px;
+  padding: 4px 9px;
+  font-size: .8rem;
+  white-space: nowrap;
+}
+body.modo-mobile .topo-dir .bt-sync { display: none; }
+
+body.modo-mobile .nav-mobile {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  display: flex;
+  align-items: stretch;
+  justify-content: space-around;
+  padding: 5px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+  background: var(--folha);
+  border-top: 2px solid var(--linha-forte);
+  box-shadow: 0 -6px 24px rgba(0, 0, 0, .16);
+}
+body.modo-mobile .nav-mob-bt {
+  position: relative;
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 48px;
+  padding: 4px 2px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--apagado);
+  font-size: .72rem;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+body.modo-mobile .nav-mob-bt .ico {
+  font-size: 1.2rem;
+  line-height: 1.1;
+}
+body.modo-mobile .nav-mob-bt.sel {
+  color: var(--cor);
+  background: var(--cor-suave);
+  font-weight: 700;
+}
+body.modo-mobile .nav-mob-bt .mob-badge {
+  position: absolute;
+  top: 2px;
+  right: 12%;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--cor-forte);
+  color: var(--sobre-cor);
+  font-size: .64rem;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+
+/* Alternador Roteiro / Prévia em Montar Missa no mobile */
+body.modo-mobile .mob-montar-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  border: 1px solid var(--linha-forte);
+  border-radius: 12px;
+  background: var(--folha);
+  margin-bottom: 12px;
+}
+body.modo-mobile .mob-montar-tabs button {
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--apagado);
+  font-weight: 600;
+  font-size: .92rem;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+body.modo-mobile .mob-montar-tabs button.sel {
+  background: var(--cor-forte);
+  color: var(--sobre-cor);
+  font-weight: 700;
+}
+body.modo-mobile .montar.mob-v-roteiro .col-telao { display: none; }
+body.modo-mobile .montar.mob-v-previa .col-roteiro { display: none; }
+body.modo-mobile .montar {
+  display: block;
+}
+body.modo-mobile .col-telao {
+  position: static;
+  max-height: none;
+}
+body.modo-mobile .telao-acoes {
+  grid-template-columns: 1fr 1fr;
+}
+body.modo-mobile .telao-acoes .primario {
+  display: inline-flex;
+  grid-column: 1 / -1;
+}
+
+/* Barra de ações rápidas flutuando acima da nav inferior na aba Montar */
+body.modo-mobile .barra-fixa {
+  bottom: calc(60px + env(safe-area-inset-bottom, 0px));
+  padding: 7px 10px;
+  z-index: 35;
+  border-top: 1px solid var(--linha-forte);
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, .12);
+}
+body.modo-mobile #tela {
+  padding: 12px 12px calc(130px + env(safe-area-inset-bottom, 0px));
+}
+body.modo-mobile #tela[data-aba="montar"] {
+  padding-bottom: calc(146px + env(safe-area-inset-bottom, 0px));
+}
+body.modo-mobile #avisos {
+  bottom: calc(128px + env(safe-area-inset-bottom, 0px));
+}
+
+/* Cartões confortáveis para toque no celular */
+body.modo-mobile .parte {
+  padding: 10px 10px;
+  margin-bottom: 6px;
+  border: 1px solid var(--linha);
+  border-radius: 10px;
+  background: var(--folha);
+}
+body.modo-mobile .parte-escolha { padding-left: 0; margin-top: 4px; }
+body.modo-mobile .escolher { min-height: 44px; }
+body.modo-mobile .aj-tabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+body.modo-mobile .aj-tabs::-webkit-scrollbar { display: none; }
+body.modo-mobile .aj-painel { padding: 14px 12px; }

@@ -215,16 +215,17 @@
       return false;
     }
     try {
-      const r = await Promise.all([
+      const reqs = [
         Dados.fb.collection('itens').get(),
         Dados.fb.collection('missas').get(),
-        Dados.fb.doc('config/geral').get(),
-        Dados.fb.doc('config/seguranca').get()
-      ]);
+        Dados.fb.doc('config/geral').get()
+      ];
+      if (Dados.usuario) reqs.push(Dados.fb.doc('config/seguranca').get().catch(function () { return null; }));
+      const r = await Promise.all(reqs);
       aplicarSnapItensFb(r[0]);
       aplicarSnapMissasFb(r[1]);
       if (r[2].exists) { Dados.config = JSON.parse(JSON.stringify(r[2].data())); gravarLocal('cache_config', Dados.config); Dados._avisa('config'); }
-      if (r[3].exists && r[3].data().coordPinHash) { Dados._coordPinHash = r[3].data().coordPinHash; Dados._segExiste = true; }
+      if (r[3] && r[3].exists && r[3].data().coordPinHash) { Dados._coordPinHash = r[3].data().coordPinHash; Dados._segExiste = true; }
       if (Dados.desatualizado) { Dados.desatualizado = false; Dados._avisa('estado'); }
       return true;
     } catch (e) {
@@ -558,17 +559,51 @@
         try {
           Dados.fb.enablePersistence({ synchronizeTabs: true }).catch(function () {});
         } catch (ePers) { /* ok */ }
+        Dados.modo = 'firebase';
+        let conectou = false;
+        const primeira = function () { let ok; const p = new Promise(function (r) { ok = r; }); return { p: p, ok: ok }; };
+        const a = primeira(), b = primeira(), c = primeira();
+        const marcarOnline = function () {
+          conectou = true;
+          if (Dados.desatualizado) { Dados.desatualizado = false; Dados._avisa('estado'); }
+        };
+        let unsubItens = null, unsubMissas = null, unsubGeral = null, unsubSeg = null;
+        const anexarOuvintesPrincipais = function (silencioso) {
+          if (unsubItens) { try { unsubItens(); } catch (e) {} }
+          if (unsubMissas) { try { unsubMissas(); } catch (e) {} }
+          if (unsubGeral) { try { unsubGeral(); } catch (e) {} }
+          const falha = function (quem) {
+            return function (e) {
+              console.error('firestore', e);
+              quem.ok();
+              if (!silencioso && e && e.code === 'permission-denied' && Dados.usuario) aviso(mensagemErro(e), 'erro');
+            };
+          };
+          unsubItens = Dados.fb.collection('itens').onSnapshot(function (s) { aplicarSnapItensFb(s); a.ok(); marcarOnline(); }, falha(a));
+          unsubMissas = Dados.fb.collection('missas').onSnapshot(function (s) { aplicarSnapMissasFb(s); b.ok(); marcarOnline(); }, falha(b));
+          unsubGeral = Dados.fb.doc('config/geral').onSnapshot(function (s) {
+            if (s.exists) { Dados.config = JSON.parse(JSON.stringify(s.data())); gravarLocal('cache_config', Dados.config); }
+            c.ok(); marcarOnline(); Dados._avisa('config');
+          }, falha(c));
+        };
+        anexarOuvintesPrincipais(true);
+
         // Autenticação (Firebase Auth)
         if (typeof appFb.auth === 'function') {
           try {
             Dados.auth = appFb.auth();
             Dados.auth.onAuthStateChanged(function (userFb) {
+              const mudou = (Dados.usuario ? Dados.usuario.uid : '') !== (userFb ? userFb.uid : '');
               Dados.usuario = userFb || null;
               if (Dados._unsubPerfil) { try { Dados._unsubPerfil(); } catch (e) {} Dados._unsubPerfil = null; }
               if (Dados._unsubUsuarios) { try { Dados._unsubUsuarios(); } catch (e) {} Dados._unsubUsuarios = null; }
+              if (unsubSeg) { try { unsubSeg(); } catch (e) {} unsubSeg = null; }
               Dados.perfil = null;
               Dados.usuarios = new Map();
               if (userFb) {
+                unsubSeg = Dados.fb.doc('config/seguranca').onSnapshot(function (s) {
+                  if (s.exists && s.data().coordPinHash) { Dados._coordPinHash = s.data().coordPinHash; Dados._segExiste = true; }
+                }, function () {});
                 const refP = Dados.fb.doc('usuarios/' + userFb.uid);
                 Dados._unsubPerfil = refP.onSnapshot(function (snap) {
                   if (snap.exists) {
@@ -580,6 +615,9 @@
                         Dados.usuarios = mp;
                         Dados._avisa('usuarios');
                       }, function () {});
+                    }
+                    if (Dados.perfil.ativo && (Dados.itens.size === 0 || Dados.missas.size === 0)) {
+                      anexarOuvintesPrincipais(false);
                     }
                   } else {
                     const novoPerf = {
@@ -595,31 +633,13 @@
                   Dados._avisa('auth');
                 }, function () { Dados._avisa('auth'); });
               }
+              if (mudou) anexarOuvintesPrincipais(true);
               Dados._avisa('auth');
             });
           } catch (eAuth) { console.warn('Firebase Auth indisponível:', eAuth); }
         }
-        Dados.modo = 'firebase';
-        let conectou = false;
-        const primeira = function () { let ok; const p = new Promise(function (r) { ok = r; }); return { p: p, ok: ok }; };
-        const a = primeira(), b = primeira(), c = primeira(), d = primeira();
-        const marcarOnline = function () {
-          conectou = true;
-          if (Dados.desatualizado) { Dados.desatualizado = false; Dados._avisa('estado'); }
-        };
-        const falhaFb = function (quem) { return function (e) { console.error('firestore', e); quem.ok(); if (e && e.code === 'permission-denied') aviso(mensagemErro(e), 'erro'); }; };
-        Dados.fb.collection('itens').onSnapshot(function (s) { aplicarSnapItensFb(s); a.ok(); marcarOnline(); }, falhaFb(a));
-        Dados.fb.collection('missas').onSnapshot(function (s) { aplicarSnapMissasFb(s); b.ok(); marcarOnline(); }, falhaFb(b));
-        Dados.fb.doc('config/geral').onSnapshot(function (s) {
-          if (s.exists) { Dados.config = JSON.parse(JSON.stringify(s.data())); gravarLocal('cache_config', Dados.config); }
-          c.ok(); marcarOnline(); Dados._avisa('config');
-        }, falhaFb(c));
-        Dados.fb.doc('config/seguranca').onSnapshot(function (s) {
-          if (s.exists && s.data().coordPinHash) { Dados._coordPinHash = s.data().coordPinHash; Dados._segExiste = true; }
-          d.ok(); marcarOnline();
-        }, falhaFb(d));
 
-        const snapOk = Promise.all([a.p, b.p, c.p, d.p]).then(function () { return 'snap'; });
+        const snapOk = Promise.all([a.p, b.p, c.p]).then(function () { return 'snap'; });
         // Se o stream em tempo real demorar (comum ao acordar o app no iPhone), busca direto via get()
         const fallbackGet = espera(3200).then(async function () {
           if (conectou) return 'snap';
@@ -769,7 +789,8 @@
   }
 
   const S = {
-    aba: 'montar', missa: null, missaSuja: false, mudancas: 0, slideSel: 0, montada: [],
+    aba: 'montar', ajustesAba: 'slides', mobileMontarVista: 'roteiro',
+    missa: null, missaSuja: false, mudancas: 0, slideSel: 0, montada: [],
     coordPin: lerSessao('coordPin', '') || '',
     pinsMissa: lerSessao('pinsMissa', {}) || {},
     banco: { busca: '', parte: '', tempo: '', sel: '', rascunho: null, sujo: false, modo: 'slides', tomTeste: '' },
@@ -777,6 +798,20 @@
     palcoOp: Object.assign({ fs: 16, colunas: 1, vel: 2, seguir: true }, lerLocal('palcoOp', null) || {}),
     importar: { arquivos: [] }
   };
+
+  function ehCelular() {
+    const uaMob = /Android|iPhone|iPod|Windows Phone|Mobile/i.test(navigator.userAgent || '');
+    return window.innerWidth <= 768 || (uaMob && Math.min(window.innerWidth, window.innerHeight) <= 768);
+  }
+  function atualizarModoMobile() {
+    const mob = ehCelular();
+    const mudou = document.body.classList.contains('modo-mobile') !== mob;
+    document.body.classList.toggle('modo-mobile', mob);
+    if (mudou) {
+      desenharAbas();
+      medirTopo();
+    }
+  }
 
   const SALAS_PADRAO = [
     { id: 'matriz', nome: 'Igreja Matriz' },
@@ -825,19 +860,59 @@
     if (Dados.perfil && Dados.perfil.ativo && (Dados.perfil.papel === 'coordenador' || Dados.perfil.papel === 'admin')) return true;
     return !!S.coordPin;
   }
+  function ehUsuarioAprovado() {
+    if (Dados.modo !== 'firebase') return true;
+    if (Dados.perfil && Dados.perfil.ativo && Dados.perfil.papel && Dados.perfil.papel !== 'pendente') return true;
+    return !!S.coordPin;
+  }
+  function missaEhMinha(m) {
+    if (!m || !Dados.usuario) return false;
+    return !!m.criadoPor && m.criadoPor === Dados.usuario.uid;
+  }
   function podeEditarMissa(m) {
     if (!m || Dados.somenteLeitura) return false;
     if (Dados.modo !== 'firebase') return true;
+    if (!ehUsuarioAprovado()) return false;
     if (ehCoordenador()) return true;
-    if (Dados.usuario && m.criadoPor && m.criadoPor === Dados.usuario.uid) return true;
+    if (m.criadoPor) return missaEhMinha(m);
     if (!m.temPin) return true;
     return !!(S.pinsMissa && S.pinsMissa[m.id]);
   }
   function podeEditarItem(it) {
     if (Dados.somenteLeitura) return false;
-    if (!it || !it.id) return true;
     if (Dados.modo !== 'firebase') return true;
+    if (!ehUsuarioAprovado()) return false;
+    if (!it || !it.id) return true;
     return !it.oficial || ehCoordenador();
+  }
+  function missasSemDono() {
+    return Array.from(Dados.missas.values()).filter(function (m) { return m && !m.criadoPor; });
+  }
+  async function vincularMissasAntigasAoUsuarioAtual() {
+    if (Dados.modo !== 'firebase' || !Dados.usuario || !ehAdmin()) {
+      aviso('Apenas Administradores logados podem vincular missas antigas.', 'erro');
+      return 0;
+    }
+    const lista = missasSemDono();
+    if (!lista.length) {
+      aviso('Todas as missas já estão vinculadas a um usuário.');
+      return 0;
+    }
+    const uid = Dados.usuario.uid;
+    const nome = nomeUsuarioAtual() || Dados.usuario.email || 'Administrador';
+    let ok = 0;
+    for (const ms of lista) {
+      try {
+        await Dados.fb.doc('missas/' + ms.id).set({ criadoPor: uid, criadoPorNome: nome }, { merge: true });
+        ms.criadoPor = uid;
+        ms.criadoPorNome = nome;
+        if (S.missa && S.missa.id === ms.id) { S.missa.criadoPor = uid; S.missa.criadoPorNome = nome; }
+        ok++;
+      } catch (e) { console.error('vincular missa', ms.id, e); }
+    }
+    Dados._avisa('missas');
+    aviso(plural(ok, 'missa vinculada', 'missas vinculadas') + ' à sua conta (' + nome + ')!');
+    return ok;
   }
   function dataHoraCurta(ts) {
     if (!ts) return '';
@@ -876,7 +951,7 @@
         } }, '★ Promover minha conta a Administrador') : null,
         h('div', { class: 'linha-botoes fim' },
           !ehCoordenador() ? h('button', { class: 'bt', type: 'button', style: 'margin-right:auto', onclick: function () { fecharJanela(); abrirModalCoordenador(function () { abrirModalConta(); }); } }, 'Destravar com PIN Coord.') : null,
-          ehAdmin() ? h('button', { class: 'bt', type: 'button', onclick: function () { fecharJanela(); irPara('ajustes'); } }, 'Gerenciar usuários') : null,
+          ehAdmin() ? h('button', { class: 'bt', type: 'button', onclick: function () { fecharJanela(); irParaAjustes('usuarios'); } }, 'Gerenciar usuários') : null,
           ehCoordenador() ? h('button', { class: 'bt', type: 'button', onclick: function () { fecharJanela(); abrirTrocarPinCoord(); } }, 'PIN Coord.') : null,
           h('button', { class: 'bt perigo', type: 'button', onclick: async function () {
             try { if (auth) await auth.signOut(); } catch (e) {}
@@ -983,16 +1058,23 @@
     gravarSessao('pinsMissa', S.pinsMissa);
   }
   function duplicarMissaParaMim(m) {
+    if (Dados.modo === 'firebase' && !ehUsuarioAprovado()) {
+      aviso('Entre na sua conta aprovada para duplicar e salvar sua própria missa.', 'erro');
+      abrirModalConta();
+      return;
+    }
     const c = JSON.parse(JSON.stringify(m));
     c.id = novoId('m');
     c.criado = Date.now();
+    c.criadoPor = Dados.usuario ? Dados.usuario.uid : '';
+    c.criadoPorNome = nomeUsuarioAtual() || '';
     c.temPin = false;
     c.pinHash = '';
     delete c.atualizado;
     c.titulo = (c.titulo || 'Missa') + ' (cópia)';
     abrirMissa(c);
     missaMudou();
-    aviso('Cópia criada para você! Edite à vontade e proteja com o seu PIN se quiser.');
+    aviso('Cópia criada e vinculada à sua conta!');
   }
 
   function abrirModalCoordenador(aoDestravar) {
@@ -1151,7 +1233,14 @@
     const r = []; Dados.itens.forEach(function (it) { if (it.parte === k) r.push(it); });
     return r.sort(function (a, b) { return compara(a.titulo || '', b.titulo || ''); });
   }
-  function novaMissa() { return { id: novoId('m'), titulo: '', ministerio: '', data: hojeISO(), cor: 'verde', ativos: {}, escolhas: {}, tons: {}, temPin: false, criado: Date.now() }; }
+  function novaMissa() {
+    return {
+      id: novoId('m'), titulo: '', ministerio: '', data: hojeISO(), cor: 'verde',
+      ativos: {}, escolhas: {}, tons: {}, temPin: false, criado: Date.now(),
+      criadoPor: Dados.usuario ? Dados.usuario.uid : '',
+      criadoPorNome: nomeUsuarioAtual() || ''
+    };
+  }
   /** última data em que cada item foi usado (fora a missa aberta) */
   function usoDosItens() {
     const uso = new Map();
@@ -2461,9 +2550,17 @@
       }
 
       const tentarIniciarTx = function (item) {
+        if (!ehUsuarioAprovado()) {
+          aviso('Entre com uma conta aprovada para transmitir ao vivo para o Telão.', 'erro');
+          fecharJanela();
+          abrirModalConta();
+          return;
+        }
         const d = item.dado;
         const sl = item.sala;
         const ocupada = salaEstaAoVivo(d) && d.emissorId !== st.emissorId;
+        const mesmoOperador = !!(ocupada && d && d.operadorUid && Dados.usuario && d.operadorUid === Dados.usuario.uid);
+        const podeAssumir = ehAdmin() || mesmoOperador;
         const pinTela = (!ocupada && d && d.codigoPareamento && d.telaOnlineEm && (Date.now() - d.telaOnlineEm < 150000)) ? String(d.codigoPareamento) : '';
         const precisaPin = estilo().exigirPareamento !== false && !!pinTela && st.codigosPareados[sl.id] !== pinTela;
 
@@ -2482,10 +2579,13 @@
             h('strong', null, sl.nome),
             d.titulo ? (' (' + d.titulo + ')') : '',
             '.'));
-          box.appendChild(h('p', { class: 'apagado' }, 'Se você está tocando na mesma missa, use "Acompanhar ao vivo" para sua cifra seguir o telão sem derrubar quem está passando os slides.'));
+          box.appendChild(h('p', { class: 'apagado' }, podeAssumir
+            ? 'Se você está tocando na mesma missa, use "Acompanhar ao vivo". Como Administrador (ou mesmo operador), você também pode assumir o controle.'
+            : 'Para não derrubar a projeção ao vivo, apenas um Administrador pode assumir uma sala em uso. Use "Acompanhar ao vivo" para seguir os slides com sua cifra.'));
           box.appendChild(h('div', { class: 'linha-botoes fim' },
+            h('button', { class: 'bt', type: 'button', onclick: fecharJanela }, 'Fechar'),
             h('button', { class: 'bt primario', type: 'button', onclick: function () { fecharJanela(); alternarSeguir(true, sl.id); } }, 'Acompanhar ao vivo (Seguidor)'),
-            h('button', { class: 'bt perigo', type: 'button', onclick: function () { fecharJanela(); alternarTransmitir(true, sl.id); } }, 'Assumir controle')));
+            podeAssumir ? h('button', { class: 'bt perigo', type: 'button', onclick: function () { fecharJanela(); alternarTransmitir(true, sl.id); } }, mesmoOperador ? 'Retomar controle' : 'Assumir controle (Admin)') : null));
           abrirJanela('Telão já em uso · ' + sl.nome, box);
           return;
         }
@@ -2529,9 +2629,12 @@
           : (telaPronta ? 'Exibindo código de pareamento na tela' : 'Nenhum projetor conectado agora (pode iniciar antes)');
         const acoes = h('div', { class: 'linha-botoes' });
         if (intencao === 'transmitir') {
+          const mesmoOp = !!(ocupada && d && d.operadorUid && Dados.usuario && d.operadorUid === Dados.usuario.uid);
           if (ocupada) {
             acoes.appendChild(h('button', { class: 'bt mini primario', type: 'button', onclick: function () { fecharJanela(); alternarSeguir(true, sl.id); } }, 'Acompanhar'));
-            acoes.appendChild(h('button', { class: 'bt mini quieto perigo', type: 'button', onclick: function () { tentarIniciarTx(item); } }, 'Assumir'));
+            if (ehAdmin() || mesmoOp) {
+              acoes.appendChild(h('button', { class: 'bt mini quieto perigo', type: 'button', onclick: function () { tentarIniciarTx(item); } }, mesmoOp ? 'Retomar' : 'Assumir (Admin)'));
+            }
           } else {
             acoes.appendChild(h('button', { class: 'bt mini primario', type: 'button', onclick: function () { tentarIniciarTx(item); } }, 'Transmitir aqui'));
           }
@@ -3049,50 +3152,50 @@
   /* ───────────── aba: Montar missa ───────────── */
   function telaMontar() {
     const m = S.missa;
-    const raiz = h('section', { class: 'montar' });
+    const vistaMob = S.mobileMontarVista === 'previa' ? 'previa' : 'roteiro';
+    const raiz = h('section', { class: 'montar mob-v-' + vistaMob });
     const vazioBanco = Dados.itens.size === 0;
     const travada = !podeEditarMissa(m);
-    const hoje = hojeISO();
-    const proxLista = Array.from(Dados.missas.values())
-      .filter(function (x) { return x && x.data && x.data >= hoje; })
-      .sort(function (a, b) { return (a.data || '').localeCompare(b.data || '') || (a.criado || 0) - (b.criado || 0); })
-      .slice(0, 4);
-    const usoResumo = usoDosItens();
-    const resumoProntidao = function (ms) {
-      let faltam = 0;
-      roteiro().forEach(function (p) { const r = resolver(p, ms, usoResumo); if (r.ativo && !String(r.texto).trim()) faltam++; });
-      return faltam;
-    };
-    const faixaProx = proxLista.length ? h('div', { class: 'prox-missas' },
-      h('div', { class: 'prox-missas-cab' },
-        h('strong', null, 'Próximas missas'),
-        h('button', { class: 'link', type: 'button', onclick: abrirMissasAnteriores }, 'Ver todas (' + Dados.missas.size + ')')),
-      h('div', { class: 'prox-grid' }, proxLista.map(function (pm) {
-        const falt = resumoProntidao(pm);
-        const corB = COR_TEMA_BAR[pm.cor] || '#1E6B4E';
-        return h('button', { type: 'button', class: 'prox-card' + (pm.id === m.id ? ' atual' : ''), style: 'border-left-color:' + corB, onclick: function () { abrirMissa(pm); } },
-          h('div', { class: 'prox-card-top' },
-            h('span', null, dataCurta(pm.data) + (pm.temPin ? ' · 🔒' : '')),
-            h('span', { class: 'prox-st ' + (falt === 0 ? 'ok' : 'pend') }, falt === 0 ? '✓ Pronta' : ('Faltam ' + falt))),
-          h('strong', null, pm.titulo || 'Sem título'),
-          h('small', null, pm.ministerio || 'Sem ministério definido'));
-      }))) : null;
+    const visitante = Dados.modo === 'firebase' && !Dados.usuario && !S.coordPin;
+    const pendente = Dados.modo === 'firebase' && Dados.usuario && (!Dados.perfil || !Dados.perfil.ativo);
+    const deOutroUsuario = !visitante && !pendente && travada && !!m.criadoPor && (!Dados.usuario || m.criadoPor !== Dados.usuario.uid);
 
-    const pendenteAviso = (Dados.modo === 'firebase' && Dados.usuario && Dados.perfil && !Dados.perfil.ativo)
+    const avisoAcesso = visitante
       ? h('div', { class: 'faixa-trava', role: 'note' },
-          h('div', null, h('strong', null, '⏳ Conta aguardando aprovação.'), ' Peça a um Administrador para ativar seu acesso em Ajustes → Usuários (ou clique em Minha Conta para se promover usando o PIN do Coordenador).'),
-          h('button', { class: 'bt primario mini', type: 'button', onclick: abrirModalConta }, 'Minha conta'))
-      : null;
+          h('div', null, h('strong', null, '👁 Modo visualização.'), ' Você pode consultar as missas, baixar slides/cifras e abrir o Modo Palco. Entre na sua conta para criar ou editar.'),
+          h('button', { class: 'bt primario mini', type: 'button', onclick: abrirModalConta }, 'Entrar'))
+      : (pendente
+          ? h('div', { class: 'faixa-trava', role: 'note' },
+              h('div', null, h('strong', null, '⏳ Conta aguardando aprovação.'), ' Peça a um Administrador para ativar seu acesso em Ajustes → Usuários.'),
+              h('button', { class: 'bt primario mini', type: 'button', onclick: abrirModalConta }, 'Minha conta'))
+          : null);
+
+    const mobTabs = h('div', { class: 'mob-montar-tabs', role: 'tablist', 'aria-label': 'Alternar visualização' },
+      h('button', { type: 'button', role: 'tab', class: vistaMob === 'roteiro' ? 'sel' : '', 'aria-selected': vistaMob === 'roteiro' ? 'true' : 'false', onclick: function () {
+        S.mobileMontarVista = 'roteiro';
+        raiz.classList.add('mob-v-roteiro'); raiz.classList.remove('mob-v-previa');
+        mobTabs.children[0].classList.add('sel'); mobTabs.children[1].classList.remove('sel');
+      } }, '📋 Roteiro'),
+      h('button', { type: 'button', role: 'tab', id: 'mob-tab-previa', class: vistaMob === 'previa' ? 'sel' : '', 'aria-selected': vistaMob === 'previa' ? 'true' : 'false', onclick: function () {
+        S.mobileMontarVista = 'previa';
+        raiz.classList.add('mob-v-previa'); raiz.classList.remove('mob-v-roteiro');
+        mobTabs.children[1].classList.add('sel'); mobTabs.children[0].classList.remove('sel');
+        desenharTelao();
+      } }, '📺 Prévia'));
+    raiz.appendChild(mobTabs);
 
     const esquerda = h('div', { class: 'col-roteiro' },
-      pendenteAviso,
-      faixaProx,
+      avisoAcesso,
       vazioBanco ? h('div', { class: 'chamada' },
         h('div', null, h('strong', null, 'Seu banco ainda está vazio.'), ' Importe os slides que você já fez: cada música e cada parte fixa vira um item, pronto para escolher aqui.'),
         h('div', { class: 'linha-botoes' },
           h('button', { class: 'bt primario', type: 'button', onclick: function () { irPara('importar'); } }, 'Importar slides antigos'),
           h('button', { class: 'bt', type: 'button', onclick: function () { irPara('ajuda'); } }, 'Como usar'))) : null,
-      (travada && m.temPin) ? h('div', { class: 'faixa-trava', role: 'note' },
+      deOutroUsuario ? h('div', { class: 'faixa-trava', role: 'note' },
+        h('div', null, h('strong', null, '🔒 Missa de ' + (m.criadoPorNome || 'outro músico')), m.ministerio ? (' (' + m.ministerio + ')') : '', '. Você pode visualizar, usar no Modo Palco e baixar tudo. Para criar a sua versão editável, duplique para você.'),
+        h('div', { class: 'linha-botoes' },
+          h('button', { class: 'bt primario mini', type: 'button', onclick: function () { duplicarMissaParaMim(m); } }, 'Duplicar para mim'))) : null,
+      (!deOutroUsuario && !visitante && !pendente && travada && m.temPin) ? h('div', { class: 'faixa-trava', role: 'note' },
         h('div', null, h('strong', null, '🔒 Missa protegida por PIN'), m.ministerio ? (' (' + m.ministerio + ')') : '', '. Você pode ver os slides, usar o Modo Palco e baixar tudo. Para alterar, destrave com o PIN ou duplique para você.'),
         h('div', { class: 'linha-botoes' },
           h('button', { class: 'bt primario mini', type: 'button', onclick: function () { abrirDestravarMissa(m); } }, 'Destravar com PIN'),
@@ -3122,10 +3225,22 @@
         h('span', { class: 'salvo', id: 'm-salvo', 'aria-live': 'polite' }, estadoSalvo.texto)),
       h('div', { id: 'roteiro' }));
     const direita = h('aside', { class: 'col-telao', 'aria-label': 'Prévia dos slides' },
-      h('div', { class: 'telao', id: 'telao', tabindex: '0', 'aria-label': 'Slide selecionado. Use as setas para passar.', onkeydown: function (e) {
-        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); selecionarSlide(S.slideSel + 1); }
-        if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); selecionarSlide(S.slideSel - 1); }
-      } }),
+      (function () {
+        let tx0 = 0, ty0 = 0;
+        return h('div', { class: 'telao', id: 'telao', tabindex: '0', 'aria-label': 'Slide selecionado. Use as setas ou deslize para passar.',
+          ontouchstart: function (e) { if (e.touches && e.touches.length === 1) { tx0 = e.touches[0].clientX; ty0 = e.touches[0].clientY; } },
+          ontouchend: function (e) {
+            if (!e.changedTouches || !e.changedTouches.length) return;
+            const dx = e.changedTouches[0].clientX - tx0, dy = e.changedTouches[0].clientY - ty0;
+            if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+              if (dx < 0) selecionarSlide(S.slideSel + 1); else selecionarSlide(S.slideSel - 1);
+            }
+          },
+          onkeydown: function (e) {
+            if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); selecionarSlide(S.slideSel + 1); }
+            if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); selecionarSlide(S.slideSel - 1); }
+          } });
+      })(),
       h('div', { class: 'telao-nav' },
         h('button', { class: 'bt quieto', type: 'button', 'aria-label': 'Slide anterior', onclick: function () { selecionarSlide(S.slideSel - 1); } }, '‹'),
         h('span', { id: 'telao-pos' }),
@@ -3260,6 +3375,8 @@
     });
     const rotulo = S.montada.length ? 'Baixar .pptx · ' + plural(S.montada.length, 'slide', 'slides') : 'Baixar .pptx';
     document.querySelectorAll('#bt-baixar, #bt-baixar-fixo').forEach(function (b) { b.textContent = rotulo; });
+    const mtp = $('#mob-tab-previa');
+    if (mtp) mtp.textContent = S.montada.length ? ('📺 Prévia (' + S.montada.length + ')') : '📺 Prévia';
     const nCif = musicasParaCifras(m, false).musicas.length;
     const btC = $('#bt-cifras'); if (btC) btC.textContent = nCif ? 'Baixar cifras · ' + nCif : 'Baixar cifras';
     const btCF = $('#bt-cifras-fixo'); if (btCF) btCF.textContent = nCif ? 'Cifras (' + nCif + ')' : 'Cifras';
@@ -3313,40 +3430,78 @@
     try { localStorage.setItem(CHAVE + 'aberta', m.id); } catch (e) { /* ok */ }
     aplicarCor(); S.aba = 'montar'; mostrarAba();
   }
-  function abrirMissasAnteriores() {
-    const lista = Array.from(Dados.missas.values()).sort(function (a, b) { return (b.data || '').localeCompare(a.data || '') || (b.atualizado || 0) - (a.atualizado || 0); });
-    const corpo = h('div', { class: 'lista-missas' });
-    if (!lista.length) corpo.appendChild(h('p', { class: 'vazio' }, 'Nenhuma missa guardada ainda. Cada missa que você montar fica guardada aqui, para reabrir ou usar de base.'));
-    lista.forEach(function (m) {
-      const n = Object.keys(m.escolhas || {}).filter(function (k) { return m.escolhas[k] && m.escolhas[k].m === 'item'; }).length;
-      corpo.appendChild(h('div', { class: 'missa-item' + (S.missa && S.missa.id === m.id ? ' atual' : '') },
-        h('div', { class: 'missa-info' },
+  function abrirMissasAnteriores(filtroInicial) {
+    const todas = Array.from(Dados.missas.values()).sort(function (a, b) { return (b.data || '').localeCompare(a.data || '') || (b.atualizado || 0) - (a.atualizado || 0); });
+    const minhas = Dados.usuario ? todas.filter(missaEhMinha) : [];
+    let filtro = filtroInicial || (Dados.usuario && minhas.length > 0 ? 'minhas' : 'todas');
+    const wrap = h('div', null);
+
+    const desenhar = function () {
+      limpa(wrap);
+      const semDono = missasSemDono();
+      if (Dados.modo === 'firebase' && ehAdmin() && semDono.length > 0) {
+        wrap.appendChild(h('div', { class: 'faixa-migracao' },
+          h('span', null, h('strong', null, plural(semDono.length, 'missa antiga', 'missas antigas') + ' sem usuário vinculado.'), ' Clique ao lado para vincular à sua conta.'),
+          h('button', { class: 'bt mini primario', type: 'button', onclick: async function () {
+            await vincularMissasAntigasAoUsuarioAtual();
+            abrirMissasAnteriores('minhas');
+          } }, 'Vincular à minha conta')));
+      }
+      if (Dados.modo === 'firebase' && Dados.usuario) {
+        wrap.appendChild(h('div', { class: 'missas-filtros' },
+          h('div', { class: 'seg-ctrl', role: 'tablist', 'aria-label': 'Filtrar missas' },
+            h('button', { type: 'button', role: 'tab', class: filtro === 'minhas' ? 'sel' : '', onclick: function () { filtro = 'minhas'; desenhar(); } }, 'Minhas missas (' + minhas.length + ')'),
+            h('button', { type: 'button', role: 'tab', class: filtro === 'todas' ? 'sel' : '', onclick: function () { filtro = 'todas'; desenhar(); } }, 'Todas da paróquia (' + todas.length + ')')),
+          h('span', { class: 'apagado', style: 'font-size:.86rem' }, 'Cada missa fica vinculada a quem criou')));
+      }
+      const lista = filtro === 'minhas' ? minhas : todas;
+      const corpo = h('div', { class: 'lista-missas' });
+      if (!lista.length) {
+        corpo.appendChild(h('p', { class: 'vazio' }, filtro === 'minhas'
+          ? 'Você ainda não tem missas vinculadas à sua conta. Crie uma "Nova missa" ou clique em "Todas da paróquia".'
+          : 'Nenhuma missa guardada ainda. Cada missa que você montar fica guardada aqui, para reabrir ou usar de base.'));
+      }
+      lista.forEach(function (m) {
+        const n = Object.keys(m.escolhas || {}).filter(function (k) { return m.escolhas[k] && m.escolhas[k].m === 'item'; }).length;
+        const sua = missaEhMinha(m);
+        const podeApagar = podeEditarMissa(m);
+        corpo.appendChild(h('div', { class: 'missa-item' + (S.missa && S.missa.id === m.id ? ' atual' : '') },
+          h('div', { class: 'missa-info' },
+            h('div', { class: 'linha-botoes' },
+              h('strong', null, m.titulo || 'Sem título'),
+              sua ? h('span', { class: 'etiqueta sua' }, 'Sua') : (m.criadoPorNome ? h('span', { class: 'etiqueta dono' }, '👤 ' + m.criadoPorNome) : null),
+              m.temPin ? h('span', { class: 'etiqueta pin', title: 'Protegida por PIN' }, '🔒 PIN') : null),
+            h('span', null, (m.ministerio ? m.ministerio + ' · ' : '') + dataBR(m.data) + ' · ' + plural(n, 'item do banco', 'itens do banco') + (m.editadoPorNome && m.editadoPorNome !== m.criadoPorNome ? (' · editado por ' + m.editadoPorNome) : ''))),
           h('div', { class: 'linha-botoes' },
-            h('strong', null, m.titulo || 'Sem título'),
-            m.temPin ? h('span', { class: 'etiqueta pin', title: 'Protegida por PIN' }, '🔒 PIN') : null),
-          h('span', null, (m.ministerio ? m.ministerio + ' · ' : '') + dataBR(m.data) + ' · ' + plural(n, 'item do banco', 'itens do banco') + (m.editadoPorNome ? (' · editado por ' + m.editadoPorNome) : ''))),
-        h('div', { class: 'linha-botoes' },
-          h('button', { class: 'bt', type: 'button', onclick: function () { fecharJanela(); abrirMissa(m); } }, 'Abrir'),
-          h('button', { class: 'bt', type: 'button', title: 'Cria uma missa nova com as mesmas escolhas (sem o PIN)', onclick: function () {
-            const c = JSON.parse(JSON.stringify(m)); c.id = novoId('m'); c.data = hojeISO(); c.titulo = ''; c.ministerio = ''; c.temPin = false; c.pinHash = ''; c.criado = Date.now(); delete c.atualizado;
-            ['salmo', 'aclamacao', 'preces'].forEach(function (k) { if (c.escolhas && c.escolhas[k] && c.escolhas[k].m === 'texto') { delete c.escolhas[k]; if (c.tons) delete c.tons[k]; } });
-            fecharJanela(); abrirMissa(c); missaMudou(); aviso('Missa nova com as mesmas músicas. Troque o que mudar.');
-          } }, 'Usar de base'),
-          h('button', { class: 'bt quieto perigo', type: 'button', onclick: async function () {
-            const executarApagar = async function (pinExtra) {
-              if (!(await confirmar('Apagar missa', 'Apagar "' + (m.titulo || 'Sem título') + '" de ' + dataBR(m.data) + '? As músicas continuam no banco.', 'Apagar', true))) { abrirMissasAnteriores(); return; }
-              try {
-                await Dados.apagarMissa(m.id, pinExtra);
-                if (S.missa && S.missa.id === m.id) { S.missa = novaMissa(); S.missaSuja = false; mostrarAba(); }
-                aviso('Missa apagada.');
-              } catch (e) { aviso(mensagemErro(e), 'erro'); }
-              abrirMissasAnteriores();
-            };
-            if (m.temPin && !podeEditarMissa(m)) abrirDestravarMissa(m, executarApagar);
-            else executarApagar();
-          } }, 'Apagar'))));
-    });
-    abrirJanela('Missas anteriores', corpo, { larga: true });
+            h('button', { class: 'bt', type: 'button', onclick: function () { fecharJanela(); abrirMissa(m); } }, 'Abrir'),
+            ehUsuarioAprovado() ? h('button', { class: 'bt', type: 'button', title: 'Cria uma missa nova sua com as mesmas escolhas', onclick: function () {
+              const c = JSON.parse(JSON.stringify(m));
+              c.id = novoId('m'); c.data = hojeISO(); c.titulo = ''; c.ministerio = '';
+              c.temPin = false; c.pinHash = ''; c.criado = Date.now();
+              c.criadoPor = Dados.usuario ? Dados.usuario.uid : '';
+              c.criadoPorNome = nomeUsuarioAtual() || '';
+              delete c.atualizado;
+              ['salmo', 'aclamacao', 'preces'].forEach(function (k) { if (c.escolhas && c.escolhas[k] && c.escolhas[k].m === 'texto') { delete c.escolhas[k]; if (c.tons) delete c.tons[k]; } });
+              fecharJanela(); abrirMissa(c); missaMudou(); aviso('Missa nova criada na sua conta com as mesmas músicas.');
+            } }, 'Usar de base') : null,
+            podeApagar ? h('button', { class: 'bt quieto perigo', type: 'button', onclick: async function () {
+              const executarApagar = async function (pinExtra) {
+                if (!(await confirmar('Apagar missa', 'Apagar "' + (m.titulo || 'Sem título') + '" de ' + dataBR(m.data) + '? As músicas continuam no banco.', 'Apagar', true))) { abrirMissasAnteriores(filtro); return; }
+                try {
+                  await Dados.apagarMissa(m.id, pinExtra);
+                  if (S.missa && S.missa.id === m.id) { S.missa = novaMissa(); S.missaSuja = false; mostrarAba(); }
+                  aviso('Missa apagada.');
+                } catch (e) { aviso(mensagemErro(e), 'erro'); }
+                abrirMissasAnteriores(filtro);
+              };
+              if (m.temPin && !podeEditarMissa(m)) abrirDestravarMissa(m, executarApagar);
+              else executarApagar();
+            } }, 'Apagar') : null)));
+      });
+      wrap.appendChild(corpo);
+    };
+    desenhar();
+    abrirJanela('Missas anteriores', wrap, { larga: true });
   }
 
   /* ───────────── escolher um item para uma parte ───────────── */
@@ -4059,155 +4214,164 @@
     if (reg.abrir) { aplicarCor(); irPara('montar'); } else desenharImportados();
   }
 
-  /* ───────────── aba: Ajustes ───────────── */
+  /* ───────────── aba: Ajustes (organizada em abas internas, restrita a Coordenadores/Admins) ───────────── */
   function configAtual() { return { roteiro: JSON.parse(JSON.stringify(roteiro())), estilo: estilo(), salas: JSON.parse(JSON.stringify(salasTelao())) }; }
   async function salvarAjustes(cfg) {
     try { await Dados.salvarConfig(cfg); } catch (e) { aviso(mensagemErro(e), 'erro'); }
   }
+  function irParaAjustes(subAba) {
+    S.ajustesAba = subAba || 'slides';
+    S.aba = 'ajustes';
+    try {
+      const hAlvo = '#ajustes/' + S.ajustesAba;
+      if (location.hash !== hAlvo) history.replaceState(null, '', hAlvo);
+    } catch (e) { /* ok */ }
+    mostrarAba();
+  }
   function telaAjustes() {
     const raiz = h('section', { class: 'ajustes' });
-    const cfg = configAtual();
-    const grava = adia(function () { salvarAjustes(cfg); }, 500);
-    // estilo
-    const est = cfg.estilo;
-    raiz.appendChild(h('div', { class: 'bloco' }, h('h2', null, 'Como os slides saem'),
-      h('div', { class: 'grade-opcoes' },
-        h('label', { class: 'campo', for: 'aj-max' }, h('span', null, 'Tamanho máximo da letra'),
-          h('select', { id: 'aj-max', onchange: function (e) { est.max = +e.target.value; grava(); } }, [48, 44, 40, 36].map(function (t) { return h('option', { value: String(t), selected: est.max === t }, t + ' pt'); }))),
-        h('label', { class: 'marca', for: 'aj-mai' }, h('input', { type: 'checkbox', id: 'aj-mai', checked: est.maiusc, onchange: function (e) { est.maiusc = e.target.checked; grava(); } }), 'Texto sempre em MAIÚSCULAS'),
-        h('label', { class: 'marca', for: 'aj-queb' }, h('input', { type: 'checkbox', id: 'aj-queb', checked: est.evitarQuebra > 0, onchange: function (e) { est.evitarQuebra = e.target.checked ? 2 : 0; grava(); } }), 'Preferir o verso inteiro numa linha (a letra pode ficar um pouco menor)'),
-        h('label', { class: 'marca', for: 'aj-entre' }, h('input', { type: 'checkbox', id: 'aj-entre', checked: est.pretoEntre, onchange: function (e) { est.pretoEntre = e.target.checked; grava(); } }), 'Slide preto entre as partes'),
-        h('label', { class: 'marca', for: 'aj-fim' }, h('input', { type: 'checkbox', id: 'aj-fim', checked: est.pretoNoFim, onchange: function (e) { est.pretoNoFim = e.target.checked; grava(); } }), 'Slide preto no fim'),
-        h('label', { class: 'marca', for: 'aj-cor' }, h('input', { type: 'checkbox', id: 'aj-cor', checked: est.corNosSlides !== false, onchange: function (e) { est.corNosSlides = e.target.checked; grava(); setTimeout(aplicarCor, 700); } }), 'Títulos e falas do padre na cor litúrgica da missa (desmarcado: azul)')),
-      h('p', { class: 'apagado' }, 'A letra começa no tamanho máximo e diminui sozinha quando o slide tem texto demais. O arquivo usa o mesmo modelo dos seus slides: fundo preto, Arial branca, 16:9.')));
-    // roteiro
-    const lista = h('div', { class: 'aj-roteiro' });
-    const desenha = function () {
-      limpa(lista);
-      cfg.roteiro.forEach(function (p, i) {
-        const itens = itensDaParte(p.k);
-        lista.appendChild(h('div', { class: 'aj-parte' },
-          h('div', { class: 'aj-ordem' },
-            h('button', { class: 'bt quieto mini', type: 'button', disabled: i === 0, 'aria-label': 'Subir ' + p.nome, onclick: function () { cfg.roteiro.splice(i - 1, 0, cfg.roteiro.splice(i, 1)[0]); desenha(); grava(); } }, '↑'),
-            h('button', { class: 'bt quieto mini', type: 'button', disabled: i === cfg.roteiro.length - 1, 'aria-label': 'Descer ' + p.nome, onclick: function () { cfg.roteiro.splice(i + 1, 0, cfg.roteiro.splice(i, 1)[0]); desenha(); grava(); } }, '↓')),
-          h('input', { type: 'text', value: p.nome, 'aria-label': 'Nome da parte', oninput: function (e) { p.nome = e.target.value; if (!/^x/.test(p.k)) { /* mantém o nome curto original */ } else p.curto = e.target.value; grava(); } }),
-          h('label', { class: 'marca', for: 'aj-at-' + p.k }, h('input', { type: 'checkbox', id: 'aj-at-' + p.k, checked: p.ativo !== false, onchange: function (e) {
-            p.ativo = e.target.checked; grava();
-            // a missa aberta acompanha a nova regra (tira o liga/desliga que ela tinha guardado para esta parte)
-            if (S.missa && S.missa.ativos && p.k in S.missa.ativos) { delete S.missa.ativos[p.k]; missaMudou(); }
-          } }), 'entra em toda missa'),
-          h('select', { 'aria-label': 'Como preencher ' + p.nome, onchange: function (e) {
-            const v = e.target.value; p.modo = v === 'texto' ? 'texto' : 'banco'; p.fixo = v === 'fixo'; if (v !== 'fixo') p.padrao = ''; desenha(); grava();
-          } },
-            h('option', { value: 'banco', selected: p.modo !== 'texto' && !p.fixo }, 'escolho a cada missa'),
-            h('option', { value: 'fixo', selected: p.modo !== 'texto' && !!p.fixo }, 'sempre o mesmo'),
-            h('option', { value: 'texto', selected: p.modo === 'texto' }, 'digito a cada missa')),
-          (p.modo !== 'texto' && p.fixo) ? h('select', { 'aria-label': 'Item usado sempre em ' + p.nome, onchange: function (e) { p.padrao = e.target.value; grava(); } },
-            h('option', { value: '' }, itens.length > 1 ? 'o último usado' : (itens.length ? itens[0].titulo : 'nenhum item no banco')),
-            itens.length > 1 ? itens.map(function (it) { return h('option', { value: it.id, selected: p.padrao === it.id }, it.titulo); }) : null) : h('span', { class: 'aj-vago' }),
-          /^x/.test(p.k) ? h('button', { class: 'bt quieto mini perigo', type: 'button', 'aria-label': 'Tirar ' + p.nome + ' do roteiro', onclick: function () { cfg.roteiro.splice(i, 1); desenha(); grava(); } }, '×') : h('span', { class: 'aj-vago' })));
-      });
-    };
-    desenha();
-    raiz.appendChild(h('div', { class: 'bloco' }, h('h2', null, 'Roteiro da missa'),
-      h('p', { class: 'apagado' }, 'A ordem das partes, quais entram em toda missa e como cada uma é preenchida. Em cada missa você ainda pode ligar ou desligar qualquer parte.'),
-      lista,
-      h('div', { class: 'linha-botoes' },
-        h('button', { class: 'bt', type: 'button', onclick: function () { cfg.roteiro.push({ k: novoId('x'), nome: 'Nova parte', curto: 'Nova parte', secao: '', modo: 'banco', fixo: false, negrito: false, ativo: true, padrao: '' }); desenha(); grava(); } }, 'Acrescentar parte'),
-        h('button', { class: 'bt quieto', type: 'button', onclick: async function () { if (await confirmar('Voltar ao roteiro original', 'Volta a ordem e os nomes das partes ao padrão. O banco não muda.', 'Voltar ao original')) { cfg.roteiro = C.roteiroPadrao(); desenha(); grava(); } } }, 'Voltar ao roteiro original'))));
-    // aviso se Ajustes está travado no Firebase
     if (Dados.modo === 'firebase' && !ehCoordenador()) {
-      raiz.insertBefore(h('div', { class: 'faixa-trava', role: 'note' },
-        h('div', null, h('strong', null, '🔒 Ajustes da paróquia.'), ' Para salvar mudanças no estilo dos slides ou na ordem das partes para todos os músicos, entre como Coordenador.'),
-        h('button', { class: 'bt primario mini', type: 'button', onclick: function () { abrirModalCoordenador(); } }, 'Entrar como Coordenador')), raiz.firstChild);
+      raiz.appendChild(h('div', { class: 'ed-vazio' },
+        h('h2', null, 'Área restrita'),
+        h('p', null, 'Os Ajustes da paróquia (padrão dos slides, roteiro, salas de telão, usuários e backups) são acessíveis apenas para Coordenadores e Administradores.'),
+        h('div', { class: 'linha-botoes' },
+          h('button', { class: 'bt primario', type: 'button', onclick: abrirModalConta }, Dados.usuario ? 'Ver minha conta' : 'Entrar'),
+          h('button', { class: 'bt', type: 'button', onclick: function () { irPara('montar'); } }, 'Voltar para Montar missa'))));
+      return raiz;
     }
 
-    // Banco compartilhado (Firebase Firestore) e Lixeira
-    const credAtual = obterCredenciaisFirebase();
-    const textoCredAtual = credAtual ? JSON.stringify({
-      apiKey: credAtual.apiKey || '',
-      authDomain: credAtual.authDomain || '',
-      projectId: credAtual.projectId || '',
-      storageBucket: credAtual.storageBucket || '',
-      messagingSenderId: credAtual.messagingSenderId || '',
-      appId: credAtual.appId || ''
-    }, null, 2) : '';
-    const taFb = h('textarea', { class: 'fb-paste', spellcheck: 'false', disabled: !!(credAtual && credAtual.origem === 'html'),
-      placeholder: 'Cole aqui o bloco firebaseConfig direto do console do Firebase:\n\nconst firebaseConfig = {\n  apiKey: "AIza...",\n  authDomain: "seu-projeto.firebaseapp.com",\n  projectId: "seu-projeto",\n  ...\n};' });
-    taFb.value = textoCredAtual;
-    const nLixo = Dados.lixeiraItens.size + Dados.lixeiraMissas.size;
-    const itensLocais = lerLocal('itens', {});
-    const nLocais = Object.keys(itensLocais || {}).length;
+    const cfg = configAtual();
+    const est = cfg.estilo;
+    const grava = adia(function () { salvarAjustes(cfg); }, 500);
+    const pendCount = ehAdmin() ? Array.from(Dados.usuarios.values()).filter(function (u) { return !u.ativo || u.papel === 'pendente'; }).length : 0;
+    const semDonoLista = missasSemDono();
 
-    raiz.appendChild(h('div', { class: 'bloco' }, h('h2', null, 'Banco online da paróquia (Firebase)'),
-      h('p', null, Dados.modo === 'firebase'
-        ? (credAtual && credAtual.origem === 'html'
-            ? 'Conectado em tempo real ao Firebase (' + credAtual.projectId + '). Todos os músicos veem o mesmo banco de músicas e missas.'
-            : 'Conectado ao Firebase (' + (credAtual ? credAtual.projectId : '') + ') neste navegador. Para publicar para todos os músicos, cole esse firebaseConfig em window.MISSA_FIREBASE no começo do index.html.')
-        : 'Conecte ao Firebase Firestore (gratuito) para que todos os músicos acessem e atualizem o mesmo banco em tempo real, com PIN do Coordenador (padrão inicial: 1234) e PIN por missa.'),
-      h('label', { class: 'campo' }, h('span', null, 'Configuração do Firebase (firebaseConfig)'), taFb),
-      h('div', { class: 'linha-botoes' },
-        !(credAtual && credAtual.origem === 'html') ? h('button', { class: 'bt primario', type: 'button', onclick: function () {
-          const parsed = parseFirebaseConfigTexto(taFb.value);
-          if (!parsed) { aviso('Não encontrei apiKey e projectId no texto colado. Copie o bloco firebaseConfig inteiro do painel do Firebase.', 'erro'); return; }
-          gravarLocal('firebase', parsed);
-          aviso('Conectando ao Firebase…');
-          location.reload();
-        } }, Dados.modo === 'firebase' ? 'Atualizar conexão' : 'Conectar ao Firebase') : null,
-        (credAtual && credAtual.origem === 'local') ? h('button', { class: 'bt quieto perigo', type: 'button', onclick: function () {
-          localStorage.removeItem(CHAVE + 'firebase');
-          aviso('Desconectado. Voltando ao modo local…');
-          location.reload();
-        } }, 'Desconectar') : null,
-        Dados.modo === 'firebase' ? h('button', { class: 'bt', type: 'button', onclick: function () { abrirModalCoordenador(); } }, ehCoordenador() ? '🔓 Coordenador (ativo)' : '🔒 Entrar como Coordenador') : null,
-        (Dados.modo === 'firebase' && ehCoordenador()) ? h('button', { class: 'bt', type: 'button', onclick: abrirTrocarPinCoord }, 'Trocar PIN do Coordenador') : null,
-        (Dados.modo === 'firebase' && ehCoordenador()) ? h('button', { class: 'bt', type: 'button', onclick: abrirLixeira }, 'Lixeira' + (nLixo ? ' (' + nLixo + ')' : '')) : null,
-        (Dados.modo === 'firebase' && nLocais > 0) ? h('button', { class: 'bt', type: 'button', title: 'Envia as músicas e missas que já estavam salvas neste navegador para o Firebase', onclick: enviarLocalParaNuvem }, 'Enviar banco local p/ nuvem (' + nLocais + ')') : null)));
-
-    // Salas de Telão (Projetores / TV Box)
+    const SUB_ABAS = [
+      { k: 'slides', nome: '🎨 Slides' },
+      { k: 'roteiro', nome: '📋 Roteiro' }
+    ];
     if (Dados.modo === 'firebase') {
-      const salasBox = h('div', { class: 'aj-roteiro' });
-      const desenharSalas = function () {
-        limpa(salasBox);
-        cfg.salas.forEach(function (sl, idx) {
-          salasBox.appendChild(h('div', { class: 'aj-sala-row' },
-            h('input', { type: 'text', value: sl.id, disabled: !ehCoordenador(), 'aria-label': 'Identificador da sala', placeholder: 'matriz', oninput: function (e) { sl.id = normalizarSalaId(e.target.value) || sl.id; grava(); } }),
-            h('input', { type: 'text', value: sl.nome, disabled: !ehCoordenador(), 'aria-label': 'Nome da sala', placeholder: 'Igreja Matriz', oninput: function (e) { sl.nome = e.target.value; grava(); } }),
-            h('button', { class: 'bt mini', type: 'button', onclick: async function () {
-              const url = linkTelaoRemoto(sl.id);
-              try { await navigator.clipboard.writeText(url); aviso('Link de ' + sl.nome + ' copiado.'); }
-              catch (err) { aviso('Link: ' + url); }
-            } }, 'Copiar link'),
-            h('button', { class: 'bt mini', type: 'button', onclick: function () { abrirTelaoRemoto(sl.id); } }, 'Abrir Telão'),
-            cfg.salas.length > 1 && ehCoordenador()
-              ? h('button', { class: 'bt quieto mini perigo', type: 'button', 'aria-label': 'Remover ' + sl.nome, onclick: function () { cfg.salas.splice(idx, 1); desenharSalas(); grava(); } }, '×')
-              : h('span')));
-        });
-      };
-      desenharSalas();
-      raiz.appendChild(h('div', { class: 'bloco' }, h('h2', null, 'Salas de Telão (Projetores / TV Box)'),
-        h('p', { class: 'apagado' }, 'Crie uma sala para cada igreja, capela ou projetor. Cada sala tem seu próprio link e funciona de forma independente, sem conflito entre operadores.'),
-        salasBox,
-        h('div', { class: 'grade-opcoes' },
-          h('label', { class: 'marca', for: 'aj-par' }, h('input', { type: 'checkbox', id: 'aj-par', disabled: !ehCoordenador(), checked: est.exigirPareamento !== false, onchange: function (e) { est.exigirPareamento = e.target.checked; grava(); } }), 'Exigir código de 4 dígitos exibido no projetor para iniciar transmissão (evita atropelo por engano)'),
-          h('label', { class: 'campo', style: 'width:100%;max-width:520px', for: 'aj-esp' }, h('span', null, 'Texto da Tela de Espera (exibida com o brasão)'),
-            h('input', { id: 'aj-esp', type: 'text', disabled: !ehCoordenador(), value: est.msgEspera || 'Paróquia Sagrados Corações de Jesus e Maria', oninput: function (e) { est.msgEspera = e.target.value; grava(); } }))),
-        ehCoordenador() ? h('div', { class: 'linha-botoes' },
-          h('button', { class: 'bt', type: 'button', onclick: function () {
-            const n = cfg.salas.length + 1;
-            cfg.salas.push({ id: 'sala-' + n, nome: 'Comunidade ' + n });
-            desenharSalas(); grava();
-          } }, '+ Nova sala de telão')) : null));
+      SUB_ABAS.push({ k: 'salas', nome: '📺 Telão e Salas' });
+      if (ehAdmin()) SUB_ABAS.push({ k: 'usuarios', nome: '👥 Usuários', badge: pendCount });
+    }
+    SUB_ABAS.push({ k: 'sistema', nome: '💾 Backup e Sistema' });
 
-      // Gestão de Usuários e Permissões (RBAC)
-      const blocoUsers = h('div', { class: 'bloco' }, h('h2', null, 'Usuários e permissões'));
-      if (ehAdmin()) {
+    if (!SUB_ABAS.some(function (t) { return t.k === S.ajustesAba; })) S.ajustesAba = SUB_ABAS[0].k;
+
+    const barra = h('div', { class: 'aj-tabs', role: 'tablist', 'aria-label': 'Seções de Ajustes' });
+    const painel = h('div', { class: 'aj-painel' });
+
+    const desenharSubAba = function () {
+      limpa(barra);
+      SUB_ABAS.forEach(function (t) {
+        barra.appendChild(h('button', {
+          type: 'button', role: 'tab',
+          class: 'aj-tab' + (S.ajustesAba === t.k ? ' sel' : ''),
+          'aria-selected': S.ajustesAba === t.k ? 'true' : 'false',
+          onclick: function () {
+            S.ajustesAba = t.k;
+            try { history.replaceState(null, '', '#ajustes/' + t.k); } catch (e) { /* ok */ }
+            desenharSubAba();
+          }
+        }, t.nome, t.badge ? h('span', { class: 'conta' }, String(t.badge)) : null));
+      });
+
+      limpa(painel);
+      if (S.ajustesAba === 'slides') {
+        painel.appendChild(h('div', { class: 'bloco' }, h('h2', null, 'Como os slides saem'),
+          h('div', { class: 'grade-opcoes' },
+            h('label', { class: 'campo', for: 'aj-max' }, h('span', null, 'Tamanho máximo da letra'),
+              h('select', { id: 'aj-max', onchange: function (e) { est.max = +e.target.value; grava(); } }, [48, 44, 40, 36].map(function (t) { return h('option', { value: String(t), selected: est.max === t }, t + ' pt'); }))),
+            h('label', { class: 'marca', for: 'aj-mai' }, h('input', { type: 'checkbox', id: 'aj-mai', checked: est.maiusc, onchange: function (e) { est.maiusc = e.target.checked; grava(); } }), 'Texto sempre em MAIÚSCULAS'),
+            h('label', { class: 'marca', for: 'aj-queb' }, h('input', { type: 'checkbox', id: 'aj-queb', checked: est.evitarQuebra > 0, onchange: function (e) { est.evitarQuebra = e.target.checked ? 2 : 0; grava(); } }), 'Preferir o verso inteiro numa linha (a letra pode ficar um pouco menor)'),
+            h('label', { class: 'marca', for: 'aj-entre' }, h('input', { type: 'checkbox', id: 'aj-entre', checked: est.pretoEntre, onchange: function (e) { est.pretoEntre = e.target.checked; grava(); } }), 'Slide preto entre as partes'),
+            h('label', { class: 'marca', for: 'aj-fim' }, h('input', { type: 'checkbox', id: 'aj-fim', checked: est.pretoNoFim, onchange: function (e) { est.pretoNoFim = e.target.checked; grava(); } }), 'Slide preto no fim'),
+            h('label', { class: 'marca', for: 'aj-cor' }, h('input', { type: 'checkbox', id: 'aj-cor', checked: est.corNosSlides !== false, onchange: function (e) { est.corNosSlides = e.target.checked; grava(); setTimeout(aplicarCor, 700); } }), 'Títulos e falas do padre na cor litúrgica da missa (desmarcado: azul)')),
+          h('p', { class: 'apagado' }, 'A letra começa no tamanho máximo e diminui sozinha quando o slide tem texto demais. Padrão: fundo preto, Arial branca, 16:9.')));
+      } else if (S.ajustesAba === 'roteiro') {
+        const lista = h('div', { class: 'aj-roteiro' });
+        const desenha = function () {
+          limpa(lista);
+          cfg.roteiro.forEach(function (p, i) {
+            const itens = itensDaParte(p.k);
+            lista.appendChild(h('div', { class: 'aj-parte' },
+              h('div', { class: 'aj-ordem' },
+                h('button', { class: 'bt quieto mini', type: 'button', disabled: i === 0, 'aria-label': 'Subir ' + p.nome, onclick: function () { cfg.roteiro.splice(i - 1, 0, cfg.roteiro.splice(i, 1)[0]); desenha(); grava(); } }, '↑'),
+                h('button', { class: 'bt quieto mini', type: 'button', disabled: i === cfg.roteiro.length - 1, 'aria-label': 'Descer ' + p.nome, onclick: function () { cfg.roteiro.splice(i + 1, 0, cfg.roteiro.splice(i, 1)[0]); desenha(); grava(); } }, '↓')),
+              h('input', { type: 'text', value: p.nome, 'aria-label': 'Nome da parte', oninput: function (e) { p.nome = e.target.value; if (/^x/.test(p.k)) p.curto = e.target.value; grava(); } }),
+              h('label', { class: 'marca', for: 'aj-at-' + p.k }, h('input', { type: 'checkbox', id: 'aj-at-' + p.k, checked: p.ativo !== false, onchange: function (e) {
+                p.ativo = e.target.checked; grava();
+                if (S.missa && S.missa.ativos && p.k in S.missa.ativos) { delete S.missa.ativos[p.k]; missaMudou(); }
+              } }), 'entra em toda missa'),
+              h('select', { 'aria-label': 'Como preencher ' + p.nome, onchange: function (e) {
+                const v = e.target.value; p.modo = v === 'texto' ? 'texto' : 'banco'; p.fixo = v === 'fixo'; if (v !== 'fixo') p.padrao = ''; desenha(); grava();
+              } },
+                h('option', { value: 'banco', selected: p.modo !== 'texto' && !p.fixo }, 'escolho a cada missa'),
+                h('option', { value: 'fixo', selected: p.modo !== 'texto' && !!p.fixo }, 'sempre o mesmo'),
+                h('option', { value: 'texto', selected: p.modo === 'texto' }, 'digito a cada missa')),
+              (p.modo !== 'texto' && p.fixo) ? h('select', { 'aria-label': 'Item usado sempre em ' + p.nome, onchange: function (e) { p.padrao = e.target.value; grava(); } },
+                h('option', { value: '' }, itens.length > 1 ? 'o último usado' : (itens.length ? itens[0].titulo : 'nenhum item no banco')),
+                itens.length > 1 ? itens.map(function (it) { return h('option', { value: it.id, selected: p.padrao === it.id }, it.titulo); }) : null) : h('span', { class: 'aj-vago' }),
+              /^x/.test(p.k) ? h('button', { class: 'bt quieto mini perigo', type: 'button', 'aria-label': 'Tirar ' + p.nome + ' do roteiro', onclick: function () { cfg.roteiro.splice(i, 1); desenha(); grava(); } }, '×') : h('span', { class: 'aj-vago' })));
+          });
+        };
+        desenha();
+        painel.appendChild(h('div', { class: 'bloco' }, h('h2', null, 'Roteiro padrão da missa'),
+          h('p', { class: 'apagado' }, 'Ordem das partes, quais entram automaticamente e como cada uma é preenchida.'),
+          lista,
+          h('div', { class: 'linha-botoes' },
+            h('button', { class: 'bt', type: 'button', onclick: function () { cfg.roteiro.push({ k: novoId('x'), nome: 'Nova parte', curto: 'Nova parte', secao: '', modo: 'banco', fixo: false, negrito: false, ativo: true, padrao: '' }); desenha(); grava(); } }, '+ Acrescentar parte'),
+            h('button', { class: 'bt quieto', type: 'button', onclick: async function () { if (await confirmar('Voltar ao roteiro original', 'Volta a ordem e os nomes das partes ao padrão. O banco não muda.', 'Voltar ao original')) { cfg.roteiro = C.roteiroPadrao(); desenha(); grava(); } } }, 'Voltar ao roteiro original'))));
+      } else if (S.ajustesAba === 'salas') {
+        const salasBox = h('div', { class: 'aj-roteiro' });
+        const desenharSalas = function () {
+          limpa(salasBox);
+          cfg.salas.forEach(function (sl, idx) {
+            salasBox.appendChild(h('div', { class: 'aj-sala-row' },
+              h('input', { type: 'text', value: sl.id, 'aria-label': 'Identificador da sala', placeholder: 'matriz', oninput: function (e) { sl.id = normalizarSalaId(e.target.value) || sl.id; grava(); } }),
+              h('input', { type: 'text', value: sl.nome, 'aria-label': 'Nome da sala', placeholder: 'Igreja Matriz', oninput: function (e) { sl.nome = e.target.value; grava(); } }),
+              h('button', { class: 'bt mini', type: 'button', onclick: async function () {
+                const url = linkTelaoRemoto(sl.id);
+                try { await navigator.clipboard.writeText(url); aviso('Link de ' + sl.nome + ' copiado.'); }
+                catch (err) { aviso('Link: ' + url); }
+              } }, 'Copiar link'),
+              h('button', { class: 'bt mini', type: 'button', onclick: function () { abrirTelaoRemoto(sl.id); } }, 'Abrir Telão'),
+              cfg.salas.length > 1
+                ? h('button', { class: 'bt quieto mini perigo', type: 'button', 'aria-label': 'Remover ' + sl.nome, onclick: function () { cfg.salas.splice(idx, 1); desenharSalas(); grava(); } }, '×')
+                : h('span')));
+          });
+        };
+        desenharSalas();
+        painel.appendChild(h('div', { class: 'bloco' }, h('h2', null, 'Salas de Telão (Projetores / TV Box)'),
+          h('p', { class: 'apagado' }, 'Cada sala possui seu próprio link independente. Enquanto uma pessoa projeta, apenas Administradores podem assumir a sala; os demais músicos acompanham pelo Modo Seguidor.'),
+          salasBox,
+          h('div', { class: 'grade-opcoes' },
+            h('label', { class: 'marca', for: 'aj-par' }, h('input', { type: 'checkbox', id: 'aj-par', checked: est.exigirPareamento !== false, onchange: function (e) { est.exigirPareamento = e.target.checked; grava(); } }), 'Exigir código de 4 dígitos exibido no projetor para iniciar transmissão'),
+            h('label', { class: 'campo', style: 'width:100%;max-width:520px', for: 'aj-esp' }, h('span', null, 'Texto da Tela de Espera (exibida com o brasão)'),
+              h('input', { id: 'aj-esp', type: 'text', value: est.msgEspera || 'Paróquia Sagrados Corações de Jesus e Maria', oninput: function (e) { est.msgEspera = e.target.value; grava(); } }))),
+          h('div', { class: 'linha-botoes' },
+            h('button', { class: 'bt', type: 'button', onclick: function () {
+              const n = cfg.salas.length + 1;
+              cfg.salas.push({ id: 'sala-' + n, nome: 'Comunidade ' + n });
+              desenharSalas(); grava();
+            } }, '+ Nova sala de telão'))));
+      } else if (S.ajustesAba === 'usuarios') {
         const uLista = Array.from(Dados.usuarios.values()).sort(function (a, b) {
           return (a.ativo === b.ativo ? 0 : (a.ativo ? 1 : -1)) || compara(a.nome || a.email || '', b.nome || b.email || '');
         });
-        blocoUsers.appendChild(h('p', { class: 'apagado' }, 'Aprove novos músicos e defina o nível de acesso de cada pessoa. Contas novas entram como "pendente" até um Administrador aprovar.'));
+        const blocoU = h('div', { class: 'bloco' },
+          h('h2', null, 'Usuários e permissões'),
+          h('p', { class: 'apagado' }, 'Aprove novos músicos e defina o papel de cada conta: Músico (edita suas missas e transmite), Coordenador (edita músicas oficiais e Ajustes) ou Administrador (aprova contas e pode assumir telões em uso).'));
+        if (semDonoLista.length > 0) {
+          blocoU.appendChild(h('div', { class: 'faixa-migracao' },
+            h('div', null, h('strong', null, plural(semDonoLista.length, 'missa antiga', 'missas antigas') + ' sem usuário vinculado: '), semDonoLista.map(function (x) { return x.titulo || 'Sem título'; }).join(', '), '.'),
+            h('button', { class: 'bt mini primario', type: 'button', onclick: async function () {
+              await vincularMissasAntigasAoUsuarioAtual();
+              mostrarAba();
+            } }, 'Vincular à minha conta')));
+        }
         if (!uLista.length) {
-          blocoUsers.appendChild(h('p', { class: 'vazio' }, 'Nenhum usuário listado ainda.'));
+          blocoU.appendChild(h('p', { class: 'vazio' }, 'Nenhum usuário listado ainda.'));
         } else {
           const boxU = h('div', { class: 'user-lista' });
           uLista.forEach(function (u) {
@@ -4238,31 +4402,53 @@
                   catch (err) { aviso(mensagemErro(err), 'erro'); }
                 } }, u.ativo ? 'Desativar' : 'Reativar') : null)));
           });
-          blocoUsers.appendChild(boxU);
+          blocoU.appendChild(boxU);
         }
-      } else {
-        blocoUsers.appendChild(h('p', { class: 'apagado' }, 'Faça login na sua conta e promova-a a Administrador (com o PIN do Coordenador) para aprovar músicos e gerenciar permissões aqui.'));
-        blocoUsers.appendChild(h('div', { class: 'linha-botoes' },
-          h('button', { class: 'bt primario', type: 'button', onclick: abrirModalConta }, Dados.usuario ? 'Abrir minha conta' : 'Entrar / Criar conta')));
-      }
-      raiz.appendChild(blocoUsers);
-    }
+        painel.appendChild(blocoU);
+      } else if (S.ajustesAba === 'sistema') {
+        const credAtual = obterCredenciaisFirebase();
+        const nLixo = Dados.lixeiraItens.size + Dados.lixeiraMissas.size;
+        const itensLocais = lerLocal('itens', {});
+        const nLocais = Object.keys(itensLocais || {}).length;
+        const entrada = h('input', { type: 'file', id: 'aj-arq', accept: '.json,application/json', class: 'oculto', onchange: function (e) { const f = e.target.files[0]; e.target.value = ''; if (f) restaurarCopia(f); } });
 
-    // cópia de segurança
-    const entrada = h('input', { type: 'file', id: 'aj-arq', accept: '.json,application/json', class: 'oculto', onchange: function (e) { const f = e.target.files[0]; e.target.value = ''; if (f) restaurarCopia(f); } });
-    raiz.appendChild(h('div', { class: 'bloco' }, h('h2', null, 'Cópia de segurança'),
-      h('p', null, Dados.modo === 'firebase'
-        ? 'O banco fica guardado na nuvem (Firebase) e aparece igual em todos os aparelhos. Mesmo assim, vale baixar uma cópia de segurança de vez em quando.'
-        : (Dados.modo === 'nuvem'
-            ? 'O banco fica guardado junto com esta página, na sua conta do Claude, e aparece igual no computador e no celular.'
-            : 'Neste modo o banco fica guardado só neste navegador. Baixe uma cópia de vez em quando.')),
-      h('p', { class: 'apagado' }, plural(Dados.itens.size, 'item', 'itens') + ' no banco · ' + plural(Dados.missas.size, 'missa guardada', 'missas guardadas')),
-      h('div', { class: 'linha-botoes' },
-        h('button', { class: 'bt', type: 'button', onclick: baixarCopia }, 'Baixar cópia do banco'),
-        h('label', { class: 'bt', for: 'aj-arq', tabindex: '0', role: 'button', onkeydown: function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); entrada.click(); } } }, 'Restaurar de uma cópia'), entrada,
-        Array.from(Dados.itens.values()).some(function (it) { return it.cifra && it.cifra.trim(); })
-          ? h('button', { class: 'bt', type: 'button', title: 'Reanalisa o campo harmônico de todas as cifras guardadas no banco', onclick: recalcularTonsBanco }, 'Recalcular tons das cifras')
-          : null)));
+        painel.appendChild(h('div', { class: 'bloco' }, h('h2', null, 'Cópia de segurança e manutenção'),
+          h('p', { class: 'apagado' }, plural(Dados.itens.size, 'item', 'itens') + ' no banco · ' + plural(Dados.missas.size, 'missa guardada', 'missas guardadas') + (credAtual ? (' · Firebase: ' + credAtual.projectId) : '')),
+          h('div', { class: 'linha-botoes' },
+            h('button', { class: 'bt primario', type: 'button', onclick: baixarCopia }, 'Baixar cópia do banco (.json)'),
+            h('label', { class: 'bt', for: 'aj-arq', tabindex: '0', role: 'button', onkeydown: function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); entrada.click(); } } }, 'Restaurar cópia'), entrada,
+            Dados.modo === 'firebase' ? h('button', { class: 'bt', type: 'button', onclick: abrirLixeira }, 'Lixeira' + (nLixo ? ' (' + nLixo + ')' : '')) : null,
+            Dados.modo === 'firebase' ? h('button', { class: 'bt', type: 'button', onclick: abrirTrocarPinCoord }, 'Trocar PIN do Coordenador') : null,
+            (Dados.modo === 'firebase' && nLocais > 0) ? h('button', { class: 'bt', type: 'button', onclick: enviarLocalParaNuvem }, 'Enviar banco local p/ nuvem (' + nLocais + ')') : null,
+            Array.from(Dados.itens.values()).some(function (it) { return it.cifra && it.cifra.trim(); })
+              ? h('button', { class: 'bt', type: 'button', title: 'Reanalisa o campo harmônico de todas as cifras guardadas no banco', onclick: recalcularTonsBanco }, 'Recalcular tons das cifras')
+              : null)));
+
+        if (!(credAtual && credAtual.origem === 'html')) {
+          const textoCredAtual = credAtual ? JSON.stringify({
+            apiKey: credAtual.apiKey || '', authDomain: credAtual.authDomain || '', projectId: credAtual.projectId || '',
+            storageBucket: credAtual.storageBucket || '', messagingSenderId: credAtual.messagingSenderId || '', appId: credAtual.appId || ''
+          }, null, 2) : '';
+          const taFb = h('textarea', { class: 'fb-paste', spellcheck: 'false', placeholder: 'Cole aqui o bloco firebaseConfig…' });
+          taFb.value = textoCredAtual;
+          painel.appendChild(h('div', { class: 'bloco' }, h('h2', null, 'Conexão Firebase'),
+            h('label', { class: 'campo' }, h('span', null, 'firebaseConfig'), taFb),
+            h('div', { class: 'linha-botoes' },
+              h('button', { class: 'bt primario', type: 'button', onclick: function () {
+                const parsed = parseFirebaseConfigTexto(taFb.value);
+                if (!parsed) { aviso('Não encontrei apiKey e projectId no texto colado.', 'erro'); return; }
+                gravarLocal('firebase', parsed); aviso('Conectando ao Firebase…'); location.reload();
+              } }, Dados.modo === 'firebase' ? 'Atualizar conexão' : 'Conectar ao Firebase'),
+              (credAtual && credAtual.origem === 'local') ? h('button', { class: 'bt quieto perigo', type: 'button', onclick: function () {
+                localStorage.removeItem(CHAVE + 'firebase'); location.reload();
+              } }, 'Desconectar') : null)));
+        }
+      }
+    };
+
+    desenharSubAba();
+    raiz.appendChild(barra);
+    raiz.appendChild(painel);
     return raiz;
   }
 
@@ -4838,74 +5024,77 @@
     if (remotoAtivo) remotoAtivo.fechar();
     fecharJanela();
 
+    const selNav = document.body.classList.contains('modo-mobile') ? '#nav-mobile' : '#abas';
     const passosTour = [
       {
         aba: 'montar', sel: null,
         titulo: 'Bem-vindo ao Slides da Missa!',
-        texto: 'Em 1 minuto você vai aprender onde clicar para montar a missa, escolher o tom das cifras e projetar no telão. Nada aqui estraga o banco de músicas.',
+        texto: 'Em 1 minuto você vai conhecer todo o sistema atualizado: contas por usuário, montagem de missas, cifras transpostas, Modo Palco e Telão Remoto multi-salas.',
         dica: 'Use os botões Próximo / Voltar abaixo (ou as setas ← → do teclado).'
       },
       {
-        aba: 'montar', sel: '#abas',
-        titulo: 'As áreas do aplicativo',
-        texto: 'Aqui em cima você troca de tela: "Montar missa" é onde você escolhe os cantos do dia; "Banco" guarda todas as músicas e cifras; "Importar" lê arquivos .pptx antigos.',
-        dica: 'Na dúvida, volte sempre para "Montar missa" (o primeiro botão).'
+        aba: 'montar', sel: '#topo-dir',
+        titulo: '1. Sua Conta, Permissões e Telão Remoto',
+        texto: 'No canto superior direito você entra com Google ou e-mail/senha. Contas novas nascem pendentes até um Administrador aprovar. Ao lado fica o botão "📺 Telão" para abrir o receptor do projetor na sala desejada.',
+        dica: 'Mesmo sem fazer login, o banco de músicas e as missas carregam para consulta e projeção local.'
+      },
+      {
+        aba: 'montar', sel: selNav,
+        titulo: '2. Navegação (PC e Celular)',
+        texto: 'Alterne entre "Montar missa", "Banco" (músicas e cifras), "Importar" (.pptx antigos) e "Como usar". No celular, este menu fica fixo na barra inferior para facilitar o uso com o polegar.',
+        dica: 'A aba "Ajustes" aparece apenas para Coordenadores e Administradores.'
       },
       {
         aba: 'montar', sel: '.cab-missa',
-        titulo: '1. Nome da missa, data e cor litúrgica',
-        texto: 'Escreva o nome da celebração (ex.: 2º Domingo do Advento), o horário/ministério e clique na bolinha da cor litúrgica do dia.',
-        dica: 'A cor escolhida também muda a cor dos títulos e falas no telão — já calibrada para projetor.'
+        titulo: '3. Nome da missa, horário e cor litúrgica',
+        texto: 'Preencha Celebração (vira o 1º slide), Horário/Ministério, Data e a bolinha da Cor litúrgica. A cor escolhida muda automaticamente os títulos e rubricas no telão.',
+        dica: 'Cada missa nova criada fica vinculada à sua conta automaticamente.'
       },
       {
         aba: 'montar', sel: '.col-roteiro > .linha-botoes',
-        titulo: '2. Começar nova, reutilizar ou travar com PIN',
-        texto: '"Nova missa" limpa o roteiro para começar do zero. "Missas anteriores" permite reabrir ou clicar em "Usar de base" para aproveitar músicas parecidas. E "Proteger com PIN" evita que outro ministério altere sua missa.',
-        dica: 'Tudo o que você muda é salvo sozinho depois de 1 segundo.'
+        titulo: '4. Minhas missas, Todas e proteção',
+        texto: 'Em "Missas anteriores" você pode alternar entre "Minhas missas" e "Todas da paróquia". Ninguém consegue alterar a missa de outro usuário — mas qualquer músico pode ver, baixar ou clicar em "Duplicar para mim".',
+        dica: 'Tudo o que você edita é salvo na nuvem automaticamente após 1 segundo.'
       },
       {
         aba: 'montar', sel: '#roteiro',
-        titulo: '3. Escolher as músicas e ajustar os tons',
-        texto: 'Cada linha é uma parte da missa. Desmarque a caixinha à esquerda para pular uma parte (como o Glória na Quaresma). Clique em "Escolher…" para pegar uma música do banco.',
-        dica: 'Se a música não tiver cifra, você já pode colar e salvar na aba "+ Cifra" ali mesmo! Quando tem cifra, aparece o seletor − [Tom] + na linha.'
+        titulo: '5. Escolher músicas, tempos litúrgicos e tons',
+        texto: 'Desmarque a caixinha à esquerda para pular uma parte (ex.: Glória na Quaresma). Clique em "Escolher…" para filtrar por Tempo litúrgico ou buscar por letra, e ajuste o tom em − [Tom] +.',
+        dica: 'Em Salmo e Aclamação você pode colar a cifra só daquela missa em "+ Cifra".'
       },
       {
         aba: 'montar', sel: '#telao',
-        titulo: '4. Conferir como vai ficar no projetor',
-        texto: 'Este quadro preto mostra o slide exatamente como vai aparecer na parede da igreja. Clique nas setas ‹ › ou nas miniaturas logo abaixo para conferir tudo.',
-        dica: 'O tamanho da letra começa em 48 pt e reduz sozinho se a estrofe for longa.'
+        titulo: '6. Prévia fiel ao projetor',
+        texto: 'Veja exatamente como cada slide vai sair no telão 16:9. No celular, use o botão "📺 Prévia" no topo de Montar missa para alternar entre o roteiro e os slides.',
+        dica: 'A letra começa em 48 pt e ajusta sozinha caso a estrofe seja longa.'
       },
       {
         aba: 'montar', sel: '.telao-acoes',
-        titulo: '5. Projetar ou baixar tudo pronto',
-        texto: '"Modo Palco" abre a cifra + controle do telão para tocar e passar slides sozinho. "Baixar .pptx" gera o PowerPoint pronto. "Baixar cifras" monta o caderno já no tom escolhido (Word, PDF, HTML ou TXT).',
-        dica: '"Copiar roteiro" já deixa a listinha de músicas copiada para colar no WhatsApp.'
+        titulo: '7. Modo Palco, Telão Multi-Salas e Downloads',
+        texto: 'O "Modo Palco" sempre abre em Local/Ensaio. Para projetar, clique em "Transmitir Telão", escolha a sala (Matriz, Capela, Salão…) e digite o código de 4 dígitos exibido no projetor — evitando que alguém em casa derrube a missa!',
+        dica: 'No Modo Palco você também tem "Espera (W)" com o brasão da paróquia, "Aviso" no rodapé, "Tela preta (B)", "Modo Pedal (M)" e "Seguir ao vivo" para a banda. Se uma sala já estiver em uso, apenas Administradores podem assumir.'
       },
       {
         aba: 'banco', sel: '.banco-filtros',
-        titulo: '6. Buscar ou cadastrar música no Banco',
-        texto: 'Na aba Banco, filtre por parte da missa ou por Tempo litúrgico (Advento, Natal, Quaresma, Páscoa…) e busque pelo título ou trecho da letra. A lista rola sozinha à esquerda enquanto o editor fica parado à direita.',
-        dica: 'Para cadastrar uma música que ainda não existe, clique em "Novo item".'
-      },
-      {
-        aba: 'banco', sel: '#b-editor',
-        titulo: '7. Letra dos slides + Cifra no mesmo lugar',
-        texto: 'Aqui na direita você marca o Tempo litúrgico da música (ex.: Advento, Quaresma, Tempo Comum), edita a letra dos slides (linha em branco = novo slide) e, na aba "Cifra", cola a cifra no tom original.',
-        dica: 'Se você colar só a cifra, existe o botão "Extrair letra para os slides" para não ter que digitar duas vezes!'
+        titulo: '8. Banco de músicas e cifras',
+        texto: 'Filtre por parte da missa ou Tempo litúrgico (Advento, Natal, Quaresma, Páscoa…). Clique em "Novo item" para cadastrar letra e cifra no mesmo lugar — e use "Extrair letra para os slides" para não digitar duas vezes.',
+        dica: 'Músicas marcadas como ★ Oficial só Coordenadores/Admins alteram.'
       },
       {
         aba: 'importar', sel: '.zona',
-        titulo: '8. Trazer slides antigos (.pptx)',
-        texto: 'Se você já tem arquivos PowerPoint de missas passadas, arraste-os para esta área. O app separa cada música automaticamente e avisa o que já existe no banco.',
-        dica: 'Você pode soltar vários arquivos .pptx de uma vez só.'
-      },
-      {
-        aba: 'montar', sel: '#topo-dir',
-        titulo: '9. Telão Remoto e Coordenador',
-        texto: 'No PC ou TV ligado ao projetor, clique em "📺 Telão Remoto" para receber os slides ao vivo do tablet/celular (sem fio!). O botão "↻" força atualização e "🔒 Coordenador" é para editar itens oficiais.',
-        dica: 'Pronto! Sempre que precisar rever com imagens, clique na aba "Como usar".'
+        titulo: '9. Importar apresentações antigas (.pptx)',
+        texto: 'Arraste arquivos .pptx antigos aqui: o sistema separa cada canto e oração automaticamente e sinaliza o que já está cadastrado no banco.',
+        dica: 'Também funciona no modo offline (PWA): se o Wi-Fi cair durante a missa, os dados em cache continuam abrindo.'
       }
     ];
+    if (ehCoordenador()) {
+      passosTour.push({
+        aba: 'ajustes', sel: '.aj-tabs',
+        titulo: '10. Ajustes organizados em abas (Coord. / Admin)',
+        texto: 'Os Ajustes agora são divididos em abas limpas: Slides, Roteiro, Telão e Salas (para criar salas e links de projetor), Usuários (para aprovar contas e vincular missas) e Backup e Sistema (Lixeira e cópia .json).',
+        dica: 'Pelo menu da sua conta, "Gerenciar usuários" já abre direto na aba Usuários!'
+      });
+    }
 
     let idx = 0;
     const bloq = h('div', { class: 'tour-bloqueio', onclick: function (e) { e.stopPropagation(); } });
@@ -5757,12 +5946,18 @@
 
   /* ───────────── casca: abas, cor litúrgica, estado ───────────── */
   const ABAS = [
-    { k: 'montar', nome: 'Montar missa', tela: telaMontar },
-    { k: 'banco', nome: 'Banco', tela: telaBanco },
-    { k: 'importar', nome: 'Importar', tela: telaImportar },
-    { k: 'ajustes', nome: 'Ajustes', tela: telaAjustes },
-    { k: 'ajuda', nome: 'Como usar', tela: telaAjuda }
+    { k: 'montar', nome: 'Montar missa', curto: 'Missa', ico: '🎼', tela: telaMontar },
+    { k: 'banco', nome: 'Banco', curto: 'Banco', ico: '📚', tela: telaBanco },
+    { k: 'importar', nome: 'Importar', curto: 'Importar', ico: '📥', tela: telaImportar },
+    { k: 'ajustes', nome: 'Ajustes', curto: 'Ajustes', ico: '⚙️', tela: telaAjustes, soCoord: true },
+    { k: 'ajuda', nome: 'Como usar', curto: 'Ajuda', ico: '❓', tela: telaAjuda }
   ];
+  function abasVisiveis() {
+    return ABAS.filter(function (a) {
+      if (a.soCoord && Dados.modo === 'firebase' && !ehCoordenador()) return false;
+      return true;
+    });
+  }
   function medirTopo() { const t = $('.topo'); if (t) document.documentElement.style.setProperty('--topo-h', t.offsetHeight + 'px'); }
   const COR_TEMA_BAR = { verde: '#1E6B4E', roxo: '#5A3A8E', branco: '#FDC10B', vermelho: '#B3141A', rosa: '#B94D7C' };
   function aplicarCor() {
@@ -5774,11 +5969,31 @@
     if (c) document.documentElement.style.setProperty('--sl-az', '#' + c); else document.documentElement.style.removeProperty('--sl-az');
   }
   function desenharAbas() {
+    const visiveis = abasVisiveis();
+    const pendCount = ehAdmin() ? Array.from(Dados.usuarios.values()).filter(function (u) { return !u.ativo || u.papel === 'pendente'; }).length : 0;
+
+    // 1) Abas desktop
     const nav = limpa($('#abas'));
-    ABAS.forEach(function (a) {
+    visiveis.forEach(function (a) {
+      const badge = a.k === 'banco' && Dados.itens.size ? String(Dados.itens.size) : (a.k === 'ajustes' && pendCount ? String(pendCount) : '');
       nav.appendChild(h('button', { type: 'button', class: 'aba' + (S.aba === a.k ? ' sel' : ''), role: 'tab', 'aria-selected': S.aba === a.k ? 'true' : 'false', onclick: function () { irPara(a.k); } },
-        a.nome, a.k === 'banco' && Dados.itens.size ? h('span', { class: 'conta' }, String(Dados.itens.size)) : null));
+        a.nome, badge ? h('span', { class: 'conta' }, badge) : null));
     });
+
+    // 2) Barra inferior mobile
+    const navMob = $('#nav-mobile');
+    if (navMob) {
+      limpa(navMob);
+      visiveis.forEach(function (a) {
+        const badge = a.k === 'banco' && Dados.itens.size ? String(Dados.itens.size) : (a.k === 'ajustes' && pendCount ? String(pendCount) : '');
+        navMob.appendChild(h('button', { type: 'button', class: 'nav-mob-bt' + (S.aba === a.k ? ' sel' : ''), 'aria-current': S.aba === a.k ? 'page' : null, onclick: function () { irPara(a.k); } },
+          h('span', { class: 'ico', 'aria-hidden': 'true' }, a.ico),
+          h('span', null, a.curto),
+          badge ? h('span', { class: 'mob-badge' }, badge) : null));
+      });
+    }
+
+    // 3) Controles da direita no topo
     const dir = $('#topo-dir');
     if (dir) {
       limpa(dir);
@@ -5805,13 +6020,13 @@
       if (Dados.modo === 'local') est.title = 'Conecte ao Firebase em Ajustes para compartilhar o banco com os músicos.';
       dir.appendChild(est);
       if (Dados.modo === 'firebase') {
-        dir.appendChild(h('button', { type: 'button', class: 'bt bt-coord', title: 'Abre esta tela como receptor do projetor (por sala)', onclick: abrirSeletorTelaoRemoto }, '📺 Telão'));
+        const ehMob = document.body.classList.contains('modo-mobile');
+        dir.appendChild(h('button', { type: 'button', class: 'bt bt-coord', title: 'Abre esta tela como receptor do projetor (por sala)', onclick: abrirSeletorTelaoRemoto }, ehMob ? '📺' : '📺 Telão'));
         dir.appendChild(h('button', { type: 'button', class: 'bt bt-sync', title: 'Atualizar músicas e missas agora', 'aria-label': 'Atualizar agora', onclick: async function () { const ok = await Dados.sincronizar(true); aviso(ok ? 'Banco atualizado.' : 'Sem conexão agora. Tente novamente.', ok ? '' : 'erro'); } }, '↻'));
         const primNome = Dados.usuario ? String((Dados.perfil && Dados.perfil.nome) || Dados.usuario.displayName || Dados.usuario.email || 'Conta').split(' ')[0] : '';
         const rotConta = Dados.usuario
-          ? ((ehAdmin() ? '★ ' : (ehCoordenador() ? '🔓 ' : '👤 ')) + primNome)
-          : (S.coordPin ? '🔓 Coord.' : '👤 Entrar');
-        const pendCount = ehAdmin() ? Array.from(Dados.usuarios.values()).filter(function (u) { return !u.ativo || u.papel === 'pendente'; }).length : 0;
+          ? ((ehAdmin() ? '★ ' : (ehCoordenador() ? '🔓 ' : '👤 ')) + (ehMob ? primNome.slice(0, 9) : primNome))
+          : (S.coordPin ? '🔓 Coord.' : (ehMob ? '👤 Entrar' : '👤 Entrar'));
         dir.appendChild(h('button', { type: 'button', class: 'bt bt-coord' + ((ehCoordenador() || Dados.usuario) ? ' ativo' : ''), title: 'Conta do usuário, login e modo Coordenador', onclick: abrirModalConta },
           rotConta,
           pendCount ? h('span', { class: 'conta', title: pendCount + ' aguardando aprovação' }, String(pendCount)) : null));
@@ -5820,15 +6035,21 @@
     medirTopo();
   }
   async function irPara(k) {
+    if (k === 'ajustes' && Dados.modo === 'firebase' && !ehCoordenador()) {
+      aviso('Ajustes é restrito a Coordenadores e Administradores.', 'erro');
+      k = 'montar';
+    }
     if (S.aba === 'banco' && k !== 'banco' && S.banco.sujo) {
       if (!(await confirmar('Alterações não salvas', 'Você mudou um item do banco e não salvou. Descartar as mudanças?', 'Descartar', true))) return;
       S.banco.sujo = false; S.banco.rascunho = null; S.banco.sel = '';
     }
     S.aba = k;
-    try { if (location.hash !== '#' + k) history.replaceState(null, '', '#' + k); } catch (e) { location.hash = k; }
+    const hNovo = k === 'ajustes' ? ('#ajustes/' + (S.ajustesAba || 'slides')) : ('#' + k);
+    try { if (location.hash !== hNovo) history.replaceState(null, '', hNovo); } catch (e) { location.hash = k; }
     mostrarAba();
   }
   function mostrarAba() {
+    if (S.aba === 'ajustes' && Dados.modo === 'firebase' && !ehCoordenador()) S.aba = 'montar';
     desenharAbas(); medirTopo();
     const tela = limpa($('#tela'));
     const aba = ABAS.filter(function (a) { return a.k === S.aba; })[0] || ABAS[0];
@@ -5840,6 +6061,18 @@
     if (aba.k === 'banco') window.scrollTo(0, 0);
     medirTopo();
   }
+  function escolherMissaInicial(abertaId) {
+    if (abertaId && Dados.missas.has(abertaId)) return Dados.missas.get(abertaId);
+    const todas = Array.from(Dados.missas.values()).sort(function (a, b) {
+      return (b.data || '').localeCompare(a.data || '') || (b.atualizado || 0) - (a.atualizado || 0);
+    });
+    if (!todas.length) return null;
+    if (Dados.usuario) {
+      const minha = todas.filter(missaEhMinha)[0];
+      if (minha) return minha;
+    }
+    return todas[0];
+  }
   /** chegou mudança do banco (deste ou de outro aparelho): refaz só o que depende do que mudou */
   const pendentes = {};
   const aplicarMudancas = adia(function () {
@@ -5848,6 +6081,14 @@
     const ativo = document.activeElement;
     const digitando = ativo && /^(INPUT|TEXTAREA)$/.test(ativo.tagName) && ativo.type !== 'checkbox' && $('#tela').contains(ativo);
     if (S.aba === 'montar') {
+      // Se ainda está na missa em branco e chegaram missas do banco (ex.: guia anônima), carrega a última salva
+      if ((t.missas || t.auth) && S.missa && missaVazia(S.missa) && !S.missaSuja && !digitando && Dados.missas.size > 0) {
+        const ini = escolherMissaInicial(localStorage.getItem(CHAVE + 'aberta') || '');
+        if (ini) {
+          S.missa = JSON.parse(JSON.stringify(ini)); S.missa.escolhas = S.missa.escolhas || {}; S.missa.ativos = S.missa.ativos || {}; S.missa.tons = S.missa.tons || {};
+          aplicarCor(); mostrarAba(); return;
+        }
+      }
       // outro aparelho mudou a missa aberta, e aqui não há edição pendente: acompanha
       const remota = S.missa && Dados.missas.get(S.missa.id);
       if (t.missas && remota && !S.missaSuja && !digitando && (remota.atualizado || 0) > (S.missa.atualizado || 0) + 1500) {
@@ -5855,38 +6096,55 @@
         aplicarCor(); mostrarAba(); return;
       }
       if (t.config) aplicarCor();
+      if (t.auth && !digitando) { mostrarAba(); return; }
       if (!(t.itens || t.config)) return;
       if ((Dados.itens.size === 0) !== !!$('.chamada')) { if (!digitando) mostrarAba(); return; }
       desenharRoteiro(); desenharTelao();
     } else if (S.aba === 'banco') {
+      if (t.auth && !digitando) { mostrarAba(); return; }
       if (t.itens || t.config) { desenharListaBanco(); if (!S.banco.rascunho) desenharEditor(); }
     } else if (S.aba === 'importar') {
       if (t.itens && !digitando && !S.importar.arquivos.some(function (r) { return r.gravando; })) desenharImportados();
     } else if (S.aba === 'ajustes') {
       if ((t.auth || t.usuarios) && !digitando) mostrarAba();
     }
-    if (t.auth && S.aba === 'montar' && !digitando) mostrarAba();
   }, 120);
   function aoMudar(tipo) { pendentes[tipo] = true; aplicarMudancas(); }
 
+  function aplicarHashRota(hStr) {
+    const raw = String(hStr || '').replace(/^#/, '');
+    const mAj = /^ajustes(?:\/([a-z]+))?$/i.exec(raw);
+    if (mAj) {
+      if (mAj[1]) S.ajustesAba = mAj[1].toLowerCase();
+      return 'ajustes';
+    }
+    return ABAS.some(function (a) { return a.k === raw; }) ? raw : '';
+  }
+
   async function iniciar(quente) {
     quente = quente || {};
-    const hash = (location.hash || '').replace('#', '');
-    if (ABAS.some(function (a) { return a.k === hash; })) S.aba = hash;
+    atualizarModoMobile();
+    const rotaHash = aplicarHashRota(location.hash);
+    if (rotaHash) S.aba = rotaHash;
     S.missa = novaMissa(); aplicarCor();
     desenharAbas();
     $('#tela').appendChild(h('div', { class: 'carregando' }, 'Abrindo o seu banco…'));
     await iniciarDados();
     let aberta = ''; try { aberta = localStorage.getItem(CHAVE + 'aberta') || ''; } catch (e) { /* ok */ }
     if (quente.aberta) aberta = quente.aberta;
-    if (aberta && Dados.missas.has(aberta)) { S.missa = JSON.parse(JSON.stringify(Dados.missas.get(aberta))); S.missa.escolhas = S.missa.escolhas || {}; S.missa.ativos = S.missa.ativos || {}; S.missa.tons = S.missa.tons || {}; }
+    const inicial = escolherMissaInicial(aberta);
+    if (inicial) {
+      S.missa = JSON.parse(JSON.stringify(inicial));
+      S.missa.escolhas = S.missa.escolhas || {}; S.missa.ativos = S.missa.ativos || {}; S.missa.tons = S.missa.tons || {};
+    }
     if (quente.aba && ABAS.some(function (a) { return a.k === quente.aba; })) S.aba = quente.aba;
     aplicarCor();
     Dados.ouvir(aoMudar);
-    if (Dados.desatualizado && aberta) Dados.ouvir(function (tipo) {       // o banco demorou a responder: quando chegar, reabre a missa em que você estava
-      if (tipo !== 'estado' || !aberta || !Dados.missas.has(aberta)) return;
-      if (S.missa && missaVazia(S.missa) && !S.missaSuja) {
-        S.missa = JSON.parse(JSON.stringify(Dados.missas.get(aberta))); S.missa.escolhas = S.missa.escolhas || {}; S.missa.ativos = S.missa.ativos || {}; S.missa.tons = S.missa.tons || {};
+    if (Dados.desatualizado) Dados.ouvir(function (tipo) {
+      if (tipo !== 'estado') return;
+      const ini = escolherMissaInicial(aberta);
+      if (ini && S.missa && missaVazia(S.missa) && !S.missaSuja) {
+        S.missa = JSON.parse(JSON.stringify(ini)); S.missa.escolhas = S.missa.escolhas || {}; S.missa.ativos = S.missa.ativos || {}; S.missa.tons = S.missa.tons || {};
         aplicarCor(); if (S.aba === 'montar') mostrarAba();
       }
       aberta = '';
@@ -5908,11 +6166,11 @@
     window.addEventListener('hashchange', function () {
       if (abrirHashTelao()) return;
       if (remotoAtivo) remotoAtivo.fechar();
-      const k = (location.hash || '').replace('#', '');
-      if (k !== S.aba && ABAS.some(function (a) { return a.k === k; })) irPara(k);
+      const k = aplicarHashRota(location.hash);
+      if (k && (k !== S.aba || k === 'ajustes')) irPara(k);
     });
     window.addEventListener('beforeunload', function () { if (S.missaSuja) salvarMissaDepois.agora(); });
-    window.addEventListener('resize', adia(function () { medirTopo(); document.querySelectorAll('#roteiro textarea').forEach(autoAltura); }, 150));
+    window.addEventListener('resize', adia(function () { atualizarModoMobile(); medirTopo(); document.querySelectorAll('#roteiro textarea').forEach(autoAltura); }, 150));
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { medirTopo(); document.querySelectorAll('#roteiro textarea').forEach(autoAltura); });
     try { if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(function () { return { aba: S.aba, aberta: S.missa ? S.missa.id : '' }; }); } catch (e) { /* ok */ }
   }

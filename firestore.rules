@@ -8,7 +8,7 @@ service cloud.firestore {
     function ehCoord() { return aprovado() && perfil().papel in ['coordenador', 'admin']; }
     function ehAdmin() { return aprovado() && perfil().papel == 'admin'; }
 
-    // Perfis de usuários (novo cadastro nasce pendente; só Admin aprova/promove)
+    // Perfis de usuários (privado: cada um lê só o seu; só Admin lista, aprova e promove)
     match /usuarios/{uid} {
       allow read: if logado() && (request.auth.uid == uid || ehAdmin());
       allow create: if logado() && request.auth.uid == uid
@@ -17,17 +17,19 @@ service cloud.firestore {
       allow update, delete: if ehAdmin();
     }
 
-    // Banco de músicas: músico aprovado cria/edita não-oficiais; oficial só Coordenador/Admin
+    // Banco de músicas: leitura pública (funciona em guia anônima);
+    // escrita só usuário aprovado; músicas oficiais só Coordenador/Admin
     match /itens/{id} {
-      allow read: if aprovado();
+      allow read: if true;
       allow create: if aprovado() && (request.resource.data.oficial == false || ehCoord());
       allow update, delete: if ehCoord()
                             || (aprovado() && resource.data.oficial == false && request.resource.data.oficial == false);
     }
 
-    // Missas: músico edita a que criou; Coordenador/Admin edita qualquer uma
+    // Missas: leitura pública (guia anônima carrega tudo em modo visualização);
+    // criar/editar/apagar só o criador aprovado ou Coordenador/Admin
     match /missas/{id} {
-      allow read: if aprovado();
+      allow read: if true;
       allow create: if aprovado() && request.resource.data.criadoPor == request.auth.uid;
       allow update, delete: if ehCoord()
                             || (aprovado() && resource.data.criadoPor == request.auth.uid);
@@ -39,19 +41,36 @@ service cloud.firestore {
       allow write: if aprovado();
     }
 
-    // Configurações gerais e salas da paróquia
-    match /config/{doc} {
-      allow read: if aprovado() || doc == 'geral';
+    // Configurações gerais (leitura pública p/ roteiro e salas; escrita só Coord/Admin)
+    // Segurança (PIN legado): leitura só logado; escrita só Admin
+    match /config/geral {
+      allow read: if true;
       allow write: if ehCoord();
     }
+    match /config/seguranca {
+      allow read: if logado();
+      allow write: if ehAdmin();
+    }
 
-    // Telão remoto por sala: projetor/TV Box lê sem precisar de conta admin;
-    // músicos aprovados transmitem; telão ocioso pode publicar apenas o código de pareamento
+    // Telão remoto por sala:
+    // - Leitura pública (projetor/TV Box sem login)
+    // - Se ninguém estiver transmitindo (ou heartbeat expirou > 60s), qualquer aprovado pode iniciar
+    // - Se outra pessoa estiver ao vivo, SOMENTE Admin pode assumir/sobrescrever
+    // - Projetor ocioso pode publicar apenas o código de pareamento quando ativo == false
     match /telao/{sala} {
       allow read: if true;
-      allow create, update: if aprovado()
-                            || (request.resource.data.keys().hasOnly(['codigoPareamento', 'telaOnlineEm', 'ativo'])
-                                && request.resource.data.ativo == false);
+      allow create: if aprovado()
+                    || (request.resource.data.keys().hasOnly(['codigoPareamento', 'telaOnlineEm', 'ativo'])
+                        && request.resource.data.ativo == false);
+      allow update: if ehAdmin()
+                    || (aprovado() && (
+                          resource.data.get('ativo', false) == false
+                          || resource.data.get('operadorUid', '') == request.auth.uid
+                          || (request.time.toMillis() - resource.data.get('heartbeat', 0)) > 60000
+                       ))
+                    || (resource.data.get('ativo', false) == false
+                        && request.resource.data.keys().hasOnly(['codigoPareamento', 'telaOnlineEm', 'ativo'])
+                        && request.resource.data.ativo == false);
       allow delete: if ehCoord();
     }
   }
