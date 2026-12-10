@@ -1634,3 +1634,286 @@ body.modo-mobile .cab-missa input[type="text"] {
     flex: none !important;
   }
 }
+
+
+/* ============================================================================
+   ATUALIZAÇÃO V6: Tela larga no PC, caixinhas padronizadas, Bancos separados,
+   Melodias (Salmo/Aclamação), filtro de cifra e badge de uso recente
+   ============================================================================ */
+
+/* ── 1) Aproveitamento total de tela no modo PC ── */
+@media (min-width: 1081px) {
+  #tela {
+    max-width: min(96vw, 1780px);
+    padding: 20px clamp(16px, 2.2vw, 32px) 96px;
+  }
+  .montar {
+    grid-template-columns: minmax(0, 1fr) minmax(380px, 560px);
+    gap: 32px;
+  }
+  .fita {
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+    gap: 8px;
+  }
+  .banco {
+    grid-template-columns: minmax(310px, 390px) minmax(0, 1fr);
+    gap: 24px;
+  }
+  .ed-corpo {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: 20px;
+  }
+  .previa {
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 14px 12px;
+  }
+}
+
+/* ── 2) Padronização de tamanhos e alinhamento vertical em Montar missa (PC) ── */
+@media (min-width: 721px) {
+  .parte {
+    grid-template-columns: 20px minmax(9.5rem, 14.5rem) minmax(0, 1fr) 2.8rem;
+    align-items: start;
+    padding: 5px 0;
+  }
+  .parte .liga { margin-top: 11px; }
+  .parte-nome { min-height: 40px; align-items: center; }
+  .parte-nome::after { transform: translateY(1px); }
+  .parte-n {
+    min-height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+  }
+  .parte-escolha.tipo-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 152px 40px;
+    align-items: center;
+    gap: 6px;
+  }
+  .parte-escolha.tipo-item .escolher {
+    height: 40px;
+    min-height: 40px;
+    padding: 0 12px;
+    width: 100%;
+  }
+  .parte-escolha.tipo-item .esc-titulo {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .parte-escolha.tipo-item .bt-add-cifra {
+    grid-column: 2 / 4;
+    width: 100%;
+    height: 40px;
+    min-height: 40px;
+    justify-content: center;
+    border: 1px dashed var(--linha-forte);
+  }
+  .parte-escolha .bt-cifra-ico {
+    width: 40px;
+    height: 40px;
+    min-height: 40px;
+    padding: 0;
+    font-size: 1rem;
+  }
+  .parte-tom {
+    width: 152px;
+    height: 40px;
+    justify-content: space-between;
+    padding: 2px 3px;
+  }
+  .parte-tom .bt.tom-passo {
+    min-height: 34px;
+    width: 30px;
+    min-width: 30px;
+    padding: 0;
+  }
+  .parte-tom select.sel-tom {
+    width: 78px;
+    min-width: 78px;
+    max-width: 78px;
+    min-height: 34px;
+    padding: 0 4px;
+    text-align: center;
+  }
+  .parte-escolha.tipo-texto {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 152px 40px;
+    align-items: start;
+    gap: 6px;
+  }
+  .parte-escolha.tipo-texto .bt-do-banco-span {
+    grid-column: 2 / 4;
+    width: 100%;
+    height: 40px;
+    min-height: 40px;
+    justify-content: center;
+  }
+  .parte-escolha.tipo-texto-melodia {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .parte-texto-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 104px 88px;
+    align-items: start;
+    gap: 6px;
+    width: 100%;
+  }
+  .parte-texto-top .bt {
+    height: 40px;
+    min-height: 40px;
+    width: 100%;
+    padding: 0 8px;
+  }
+  .parte-melodia-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 152px 40px;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+  }
+  .parte-melodia-bar .melodia-btn {
+    height: 36px;
+    min-height: 36px;
+    padding: 0 11px;
+    font-size: .92rem;
+    width: 100%;
+  }
+  .parte-melodia-bar .melodia-btn .esc-titulo {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .parte-melodia-bar .parte-tom { height: 36px; }
+  .parte-melodia-bar .parte-tom .bt.tom-passo,
+  .parte-melodia-bar .parte-tom select.sel-tom { min-height: 30px; }
+  .parte-melodia-bar .bt-cifra-ico {
+    height: 36px;
+    min-height: 36px;
+    width: 40px;
+  }
+  .parte-melodia-bar .bt-add-cifra {
+    grid-column: 2 / 4;
+    width: 100%;
+    height: 36px;
+    min-height: 36px;
+    justify-content: center;
+    border: 1px dashed var(--linha-forte);
+  }
+}
+
+/* Mobile fallback para as linhas de texto/melodia */
+@media (max-width: 720px) {
+  .parte-texto-top,
+  .parte-melodia-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+  }
+  .parte-texto-top textarea,
+  .parte-melodia-bar .melodia-btn {
+    flex: 1 1 100%;
+  }
+}
+
+/* ── 3) Abas de categoria no Banco (Músicas | Melodias | Fixas) ── */
+.banco-cats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 10px;
+  border: 1px solid var(--linha-forte);
+  border-radius: 10px;
+  background: var(--folha);
+  flex: none;
+}
+.banco-cat {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 7px 6px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--apagado);
+  font-size: .86rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+.banco-cat:hover { color: var(--tinta); background: var(--papel); }
+.banco-cat.sel {
+  background: var(--cor-forte);
+  color: var(--sobre-cor);
+  font-weight: 700;
+}
+.banco-cat .conta {
+  background: rgba(128, 128, 128, .18);
+  color: inherit;
+  font-size: .72rem;
+  padding: 1px 5px;
+}
+.banco-cat.sel .conta {
+  background: rgba(255, 255, 255, .24);
+  color: var(--sobre-cor);
+}
+.banco-filtros #b-cifra { grid-column: 1 / -1; }
+@media (min-width: 981px) {
+  .banco-filtros {
+    grid-template-columns: 1fr auto;
+  }
+  .banco-filtros #b-tempo { grid-column: 1 / 2; }
+  .banco-filtros #b-cifra { grid-column: 2 / 3; min-width: 120px; }
+}
+
+/* ── 4) Dica de Melodias, separador de chips e badge de uso recente ── */
+.melodia-dica {
+  padding: 8px 12px;
+  border: 1px solid var(--cor);
+  border-radius: 8px;
+  background: var(--cor-suave);
+  font-size: .88rem;
+  line-height: 1.4;
+}
+.melodia-dica code {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: .85em;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--folha);
+  border: 1px solid var(--linha-forte);
+}
+.chip-sep {
+  display: inline-block;
+  width: 1px;
+  height: 20px;
+  background: var(--linha-forte);
+  margin: 0 3px;
+}
+.esc-item-cab {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.item-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.etiqueta.recente {
+  background: rgba(230, 190, 98, .22);
+  border: 1px solid var(--atencao);
+  color: var(--atencao);
+  font-size: .68rem;
+  padding: 1px 6px;
+}

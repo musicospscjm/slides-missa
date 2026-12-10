@@ -793,7 +793,8 @@
     missa: null, missaSuja: false, mudancas: 0, slideSel: 0, montada: [],
     coordPin: lerSessao('coordPin', '') || '',
     pinsMissa: lerSessao('pinsMissa', {}) || {},
-    banco: { busca: '', parte: '', tempo: '', sel: '', rascunho: null, sujo: false, modo: 'slides', tomTeste: '' },
+    ocultarFixas: !!lerLocal('ocultarFixas', false),
+    banco: { categoria: 'musicas', busca: '', parte: '', tempo: '', cifraFiltro: '', sel: '', rascunho: null, sujo: false, modo: 'slides', tomTeste: '' },
     cifrasOp: Object.assign({ tam: 'normal', colunas: 1, quebra: false, incluirSemCifra: false }, lerLocal('cifrasOp', null) || {}),
     palcoOp: Object.assign({ fs: 16, colunas: 1, vel: 2, seguir: true }, lerLocal('palcoOp', null) || {}),
     importar: { arquivos: [] }
@@ -1253,6 +1254,66 @@
     const r = []; Dados.itens.forEach(function (it) { if (it.parte === k) r.push(it); });
     return r.sort(function (a, b) { return compara(a.titulo || '', b.titulo || ''); });
   }
+  const PARTES_FIXAS_SEM_CIFRA = {
+    oracao_inicial: 1, creio: 1, dizimista: 1, prefacio: 1,
+    oracao_eucaristica: 1, rito_comunhao: 1, nao_sou_digno: 1,
+    comunhao_espiritual: 1, consagracao: 1
+  };
+  function ehParteMelodia(k) { return k === 'salmo' || k === 'aclamacao'; }
+  function ehParteFixaSemCifra(k) {
+    if (PARTES_FIXAS_SEM_CIFRA[k]) return true;
+    const p = parteDoRoteiro(k);
+    if (!p || !p.fixo || k === 'palavra' || ehParteMelodia(k)) return false;
+    return !itensDaParte(k).some(function (it) { return it.cifra && it.cifra.trim(); });
+  }
+  function categoriaDaParte(k) {
+    if (ehParteMelodia(k)) return 'melodias';
+    if (ehParteFixaSemCifra(k)) return 'fixas';
+    return 'musicas';
+  }
+  function diasDesdeUso(isoUso, isoRef) {
+    if (!isoUso) return 9999;
+    const d1 = new Date(isoUso + 'T12:00:00');
+    const d2 = new Date((isoRef || hojeISO()) + 'T12:00:00');
+    if (isNaN(d1.getTime()) || isNaN(d2.getTime())) return 9999;
+    return Math.round((d2.getTime() - d1.getTime()) / 86400000);
+  }
+  function textoRecenteBadge(isoUso, isoRef) {
+    const d = diasDesdeUso(isoUso, isoRef);
+    if (d < 0 || d > 14) return null;
+    const rot = d === 0 ? 'usada hoje' : (d === 1 ? 'usada ontem' : ('há ' + d + 'd'));
+    return h('span', { class: 'etiqueta recente', title: 'Usada recentemente em ' + dataBR(isoUso) }, '⏱ ' + rot);
+  }
+  function formatarTextoLiturgia(txt, parteK) {
+    const limpo = String(txt || '').replace(/\r\n?/g, '\n').trim();
+    if (!limpo) return '';
+    const linhasBrutas = limpo.split('\n');
+    const saida = [];
+    let bloco = [];
+    const descarregar = function () {
+      if (!bloco.length) return;
+      saida.push(bloco.join('\n'));
+      bloco = [];
+    };
+    linhasBrutas.forEach(function (raw, idx) {
+      let l = raw.replace(/\s+/g, ' ').trim();
+      if (!l) { descarregar(); return; }
+      if (/^(?:salmo responsorial|aclamação ao evangelho|evangelho)\b/i.test(l) && l.length < 48) return;
+      if (/^\(?\s*(?:sl|cf\.|jo|mt|mc|lc)\s*\d/i.test(l) && l.length < 40) return;
+      const ehRefrao = /^(?:R\.|Refr[ãa]o:|—|-)\s*/i.test(l) || (idx === 0 && parteK === 'salmo' && !/^\d+[\.\-\)]/.test(l));
+      l = l.replace(/^(?:R\.|Refr[ãa]o:|—|-)\s*/i, '').trim();
+      l = l.replace(/^\d+[\.\-\)]\s*/, '').trim();
+      if (!l) return;
+      if (ehRefrao) {
+        descarregar();
+        saida.push(l[0] === '*' ? l : ('*' + l));
+      } else {
+        bloco.push(l);
+      }
+    });
+    descarregar();
+    return saida.join('\n\n');
+  }
   function novaMissa() {
     return {
       id: novoId('m'), titulo: '', ministerio: '', data: hojeISO(), cor: 'verde',
@@ -1275,13 +1336,13 @@
   function resolver(p, m, uso) {
     const ativo = (m.ativos && p.k in m.ativos) ? !!m.ativos[p.k] : p.ativo !== false;
     const e = m.escolhas && m.escolhas[p.k];
-    if (e && e.m === 'texto') return { ativo: ativo, tipo: 'texto', texto: e.t || '', cifra: e.c || '', tom: e.tom || '' };
+    if (e && e.m === 'texto') return { ativo: ativo, tipo: 'texto', texto: e.t || '', cifra: e.c || '', tom: e.tom || '', melodiaId: e.melodiaId || '' };
     if (e && e.m === 'item') {
       const it = Dados.itens.get(e.id);
       return it ? { ativo: ativo, tipo: 'item', item: it, texto: it.texto || '' } : { ativo: ativo, tipo: 'vazio', texto: '', sumiu: true };
     }
     if (e && e.m === 'nada') return { ativo: ativo, tipo: 'vazio', texto: '' };
-    if (p.modo === 'texto') return { ativo: ativo, tipo: 'texto', texto: '', cifra: '', tom: '' };
+    if (p.modo === 'texto') return { ativo: ativo, tipo: 'texto', texto: '', cifra: '', tom: '', melodiaId: '' };
     if (p.fixo) {                                  // parte fixa: preenche sozinha
       const lista = itensDaParte(p.k);
       let it = p.padrao ? Dados.itens.get(p.padrao) : null;
@@ -1497,9 +1558,28 @@
       };
     }
     if (r.tipo === 'texto') {
-      const cif = r.cifra || '';
+      const mel = r.melodiaId ? Dados.itens.get(r.melodiaId) : null;
       const prim = C.textoPuro(r.texto).split('\n').filter(Boolean)[0] || '';
       const tit = prim ? (prim.length > 64 ? prim.slice(0, 61).replace(/\s+\S*$/, '') + '…' : prim) : p.nome;
+      if (mel && mel.cifra && mel.cifra.trim()) {
+        const textoDia = C.textoPuro(r.texto).trim();
+        let cifCombinada = mel.cifra;
+        if (textoDia) {
+          if (/\{\{(?:ESTROFE|VERSICULO|VERSÍCULO|LETRA|REFRAO|REFRÃO)\}\}/i.test(cifCombinada)) {
+            cifCombinada = cifCombinada.replace(/\{\{(?:ESTROFE|VERSICULO|VERSÍCULO|LETRA|REFRAO|REFRÃO)\}\}/gi, textoDia);
+          } else {
+            cifCombinada = '[' + (p.k === 'salmo' ? 'Refrão / Letra do dia' : 'Estrofe do dia') + ']\n' + textoDia + '\n\n' + cifCombinada;
+          }
+        }
+        return {
+          cifra: cifCombinada,
+          tomOrig: tomOriginalDoItem(mel),
+          titulo: mel.titulo ? (tit !== p.nome ? (mel.titulo + ' · ' + tit) : mel.titulo) : tit,
+          origem: 'melodia',
+          item: mel
+        };
+      }
+      const cif = r.cifra || '';
       return {
         cifra: cif,
         tomOrig: cif.trim() ? (C.canonizarTom(r.tom) || C.detectarTom(cif) || '') : '',
@@ -1589,7 +1669,9 @@
       }
       const novo = { m: 'texto', t: txtSlide };
       if (limpaC) { novo.c = limpaC; if (tomFinal) novo.tom = tomFinal; }
+      else if (eAtual && eAtual.melodiaId) { novo.melodiaId = eAtual.melodiaId; }
       m.escolhas[p.k] = novo;
+      m.ativos = m.ativos || {}; m.ativos[p.k] = true;
       if (m.tons) {
         if (!limpaC) delete m.tons[p.k];
         else if (st.tomTeste && st.tomTeste !== tomFinal) m.tons[p.k] = st.tomTeste;
@@ -1952,10 +2034,12 @@
     try { if (location.hash !== '#banco') history.replaceState(null, '', '#banco'); } catch (e) { location.hash = 'banco'; }
     const it = Dados.itens.get(id);
     if (it) {
+      S.banco.categoria = categoriaDaParte(it.parte || 'outro');
+      S.banco.parte = '';
       S.banco.sel = id;
       S.banco.rascunho = { id: id, titulo: it.titulo || '', parte: it.parte || 'outro', texto: it.texto || '', cifra: it.cifra || '', tom: it.tom || '', obs: it.obs || '', tempos: normalizarTempos(it.tempos), oficial: !!it.oficial };
       S.banco.sujo = false;
-      S.banco.modo = modo || 'slides';
+      S.banco.modo = modo || (ehParteFixaSemCifra(it.parte) ? 'slides' : 'slides');
       S.banco.tomTeste = '';
     }
     mostrarAba();
@@ -3240,6 +3324,14 @@
       h('div', { class: 'linha-botoes' },
         h('button', { class: 'bt', type: 'button', onclick: acaoNovaMissa }, 'Nova missa'),
         h('button', { class: 'bt', type: 'button', onclick: abrirMissasAnteriores }, 'Missas anteriores'),
+        h('button', { class: 'bt', type: 'button', title: 'Cria uma cópia desta missa para usar em outro horário', onclick: function () { duplicarMissaParaMim(m); } }, 'Duplicar missa'),
+        h('button', { class: 'bt' + (S.ocultarFixas ? ' tem-cifra' : ''), id: 'bt-ocultar-fixas', type: 'button', title: 'Esconde as partes fixas já preenchidas para focar só nos cantos', onclick: function () {
+          S.ocultarFixas = !S.ocultarFixas;
+          gravarLocal('ocultarFixas', S.ocultarFixas);
+          const bt = $('#bt-ocultar-fixas');
+          if (bt) bt.classList.toggle('tem-cifra', S.ocultarFixas);
+          desenharRoteiro();
+        } }, S.ocultarFixas ? 'Mostrar fixas' : 'Ocultar fixas'),
         Dados.modo === 'firebase' ? h('button', { class: 'bt' + (m.temPin ? ' tem-cifra' : ''), type: 'button', onclick: function () { abrirProtegerMissa(m); } },
           m.temPin ? (travada ? '🔒 Destravar PIN' : '🔓 Protegida (PIN)') : '🔒 Proteger com PIN') : null,
         h('span', { class: 'salvo', id: 'm-salvo', 'aria-live': 'polite' }, estadoSalvo.texto)),
@@ -3289,8 +3381,12 @@
     const ativo = document.activeElement; let foco = null;
     if (ativo && caixa.contains(ativo) && ativo.dataset && ativo.dataset.k) foco = { k: ativo.dataset.k, a: ativo.selectionStart, b: ativo.selectionEnd };
     const frag = document.createDocumentFragment();
-    let bloco = null, secAtual = null;
+    let bloco = null, secAtual = null, ocultadas = 0;
     roteiro().forEach(function (p) {
+      if (S.ocultarFixas && ehParteFixaSemCifra(p.k)) {
+        const rFix = resolver(p, m, uso);
+        if (!rFix.ativo || rFix.tipo === 'item') { ocultadas++; return; }
+      }
       const sec = C.SECOES.filter(function (s) { return s.k === p.secao; })[0];
       if (!bloco || (sec && sec.k !== secAtual)) {            // nome da seção sempre que ela muda, na ordem real do roteiro
         bloco = h('div', { class: 'secao' }, h('h3', null, sec ? sec.nome : 'Outras partes'));
@@ -3299,6 +3395,8 @@
       }
       bloco.appendChild(linhaParte(p, m, uso));
     });
+    const btFx = $('#bt-ocultar-fixas');
+    if (btFx) btFx.textContent = S.ocultarFixas ? ('Mostrar fixas (' + ocultadas + ')') : 'Ocultar fixas';
     if (caixa.replaceChildren) caixa.replaceChildren(frag);
     else { limpa(caixa); caixa.appendChild(frag); }
     caixa.querySelectorAll('textarea').forEach(autoAltura);
@@ -3322,43 +3420,96 @@
     linha.appendChild(h('input', { type: 'checkbox', id: 'liga-' + p.k, class: 'liga', checked: r.ativo, disabled: trav, title: 'Usar nesta missa', 'aria-label': 'Usar ' + p.nome + ' nesta missa',
       onchange: function (e) { m.ativos = m.ativos || {}; m.ativos[p.k] = e.target.checked; missaMudou(); desenharRoteiro(); desenharTelao(); } }));
     linha.appendChild(h('div', { class: 'parte-nome' }, h('span', null, p.nome)));
-    const escolha = h('div', { class: 'parte-escolha' });
+    const ehMel = ehParteMelodia(p.k);
+    const escolha = h('div', { class: 'parte-escolha ' + (r.tipo === 'texto' ? (ehMel ? 'tipo-texto-melodia' : 'tipo-texto') : 'tipo-item') });
     if (r.tipo === 'texto') {
       const ta = h('textarea', { 'data-k': p.k, id: 'txt-' + p.k, rows: '1', spellcheck: 'true', lang: 'pt-BR', disabled: !r.ativo || trav,
-        'aria-label': p.nome + ' desta missa', placeholder: p.negrito ? 'Digite a resposta do povo' : 'Digite o texto desta missa (linha em branco = novo slide)',
+        'aria-label': p.nome + ' desta missa', placeholder: p.negrito ? (ehMel ? 'Cole ou digite o refrão / estrofe do dia…' : 'Digite a resposta do povo') : 'Digite o texto desta missa (linha em branco = novo slide)',
         oninput: function (e) {
           const ant = m.escolhas[p.k] && m.escolhas[p.k].m === 'texto' ? m.escolhas[p.k] : null;
           const novo = { m: 'texto', t: e.target.value };
           if (ant && ant.c) { novo.c = ant.c; if (ant.tom) novo.tom = ant.tom; }
+          if (ant && ant.melodiaId) { novo.melodiaId = ant.melodiaId; }
           m.escolhas[p.k] = novo;
           autoAltura(e.target);
           missaMudou(); telaoDepois(); contagemDepois();
         } });
       ta.value = r.texto;
-      escolha.appendChild(ta);
       const temCifTexto = !!(r.cifra && r.cifra.trim());
-      escolha.appendChild(h('button', { class: 'bt mini' + (temCifTexto ? ' tem-cifra' : ' quieto'), type: 'button', disabled: !r.ativo || trav,
-        title: temCifTexto ? 'Ver ou editar a cifra desta parte (desta missa)' : 'Colar a cifra desta parte só para esta missa (ex.: Salmo completo)',
-        onclick: function () { abrirCifraDaParte(p); } }, temCifTexto ? 'Cifra ♪' : '+ Cifra'));
-      if (temCifTexto) {
-        const ct = controleTomParte(p, m, { titulo: p.nome, tom: r.tom, cifra: r.cifra }, !r.ativo || trav, function () { desenharRoteiro(); });
-        if (ct) escolha.appendChild(ct);
+      if (ehMel) {
+        const linhaTop = h('div', { class: 'parte-texto-top' },
+          ta,
+          h('button', { class: 'bt quieto mini bt-fmt-lit', type: 'button', disabled: !r.ativo || trav,
+            title: 'Formata texto colado da Liturgia Diária (marca refrão em negrito e separa slides)',
+            onclick: function () {
+              const fmt = formatarTextoLiturgia(ta.value, p.k);
+              if (!fmt) { aviso('Cole primeiro o texto do ' + p.nome + ' na caixa.', 'erro'); ta.focus(); return; }
+              ta.value = fmt;
+              ta.dispatchEvent(new Event('input', { bubbles: true }));
+              aviso('Texto formatado para slides!');
+            } }, '✨ Formatar'),
+          h('button', { class: 'bt quieto mini bt-do-banco', type: 'button', disabled: !r.ativo || trav, title: 'Escolher um item completo do banco em vez de digitar', onclick: function () { abrirEscolha(p); } }, 'do banco'));
+        escolha.appendChild(linhaTop);
+
+        const mel = r.melodiaId ? Dados.itens.get(r.melodiaId) : null;
+        const linhaMel = h('div', { class: 'parte-melodia-bar' });
+        if (mel) {
+          linhaMel.appendChild(h('button', { class: 'escolher melodia-btn', type: 'button', disabled: !r.ativo || trav,
+            title: 'Melodia base: ' + (mel.titulo || 'Sem nome') + ' (clique para trocar)',
+            onclick: function () { abrirEscolhaMelodia(p); } },
+            h('span', { class: 'esc-titulo' }, '♪ Melodia: ' + (mel.titulo || 'Sem nome'))));
+          const ctMel = controleTomParte(p, m, mel, !r.ativo || trav, function () { desenharRoteiro(); });
+          if (ctMel) linhaMel.appendChild(ctMel);
+          linhaMel.appendChild(h('button', { class: 'bt mini tem-cifra bt-cifra-ico', type: 'button', disabled: !r.ativo || Dados.somenteLeitura,
+            title: 'Ver ou editar a cifra desta melodia no banco',
+            onclick: function () { abrirCifraDoItem(mel); } }, '♪'));
+        } else if (temCifTexto) {
+          linhaMel.appendChild(h('button', { class: 'escolher melodia-btn', type: 'button', disabled: !r.ativo || trav,
+            title: 'Cifra avulsa só desta missa — clique para escolher uma melodia do banco',
+            onclick: function () { abrirEscolhaMelodia(p); } },
+            h('span', { class: 'esc-titulo' }, '♪ Cifra avulsa (desta missa)')));
+          const ctTxt = controleTomParte(p, m, { titulo: p.nome, tom: r.tom, cifra: r.cifra }, !r.ativo || trav, function () { desenharRoteiro(); });
+          if (ctTxt) linhaMel.appendChild(ctTxt);
+          linhaMel.appendChild(h('button', { class: 'bt mini tem-cifra bt-cifra-ico', type: 'button', disabled: !r.ativo || trav,
+            title: 'Ver ou editar a cifra desta parte (desta missa)',
+            onclick: function () { abrirCifraDaParte(p); } }, '♪'));
+        } else {
+          linhaMel.appendChild(h('button', { class: 'escolher vazio melodia-btn', type: 'button', disabled: !r.ativo || trav,
+            title: 'Escolher uma melodia/cifra reutilizável do banco de Melodias',
+            onclick: function () { abrirEscolhaMelodia(p); } },
+            h('span', { class: 'esc-titulo' }, '♪ Escolher melodia base…')));
+          linhaMel.appendChild(h('button', { class: 'bt quieto mini bt-add-cifra', type: 'button', disabled: !r.ativo || trav,
+            title: 'Colar uma cifra avulsa só para esta missa',
+            onclick: function () { abrirCifraDaParte(p); } }, '+ Cifra avulsa'));
+        }
+        escolha.appendChild(linhaMel);
+      } else {
+        escolha.appendChild(ta);
+        if (temCifTexto) {
+          const ct = controleTomParte(p, m, { titulo: p.nome, tom: r.tom, cifra: r.cifra }, !r.ativo || trav, function () { desenharRoteiro(); });
+          if (ct) escolha.appendChild(ct);
+          escolha.appendChild(h('button', { class: 'bt mini tem-cifra bt-cifra-ico', type: 'button', disabled: !r.ativo || trav,
+            title: 'Ver ou editar a cifra desta parte (desta missa)',
+            onclick: function () { abrirCifraDaParte(p); } }, '♪'));
+        } else {
+          escolha.appendChild(h('button', { class: 'bt quieto mini bt-do-banco-span', type: 'button', disabled: !r.ativo || trav, title: 'Escolher do banco em vez de digitar', onclick: function () { abrirEscolha(p); } }, 'ou do banco'));
+        }
       }
-      escolha.appendChild(h('button', { class: 'bt quieto mini', type: 'button', disabled: !r.ativo || trav, title: 'Escolher do banco em vez de digitar', onclick: function () { abrirEscolha(p); } }, 'ou do banco'));
     } else {
       const rotulo = r.tipo === 'item' ? (r.item.titulo || 'Sem nome') : (r.sumiu ? 'O item escolhido foi apagado' : 'Escolher…');
-      escolha.appendChild(h('button', { class: 'escolher' + (r.tipo === 'item' ? '' : ' vazio'), type: 'button', disabled: !r.ativo || trav, 'aria-label': p.nome + ': ' + rotulo + '. Trocar', onclick: function () { abrirEscolha(p); } },
-        h('span', { class: 'esc-titulo' }, rotulo), (r.auto && r.ativo) ? h('span', { class: 'etiqueta', title: 'Preenchido sozinho com o item de sempre desta parte. Clique para trocar só nesta missa.' }, 'automático') : null));
+      const fixaSemCifra = ehParteFixaSemCifra(p.k);
+      escolha.appendChild(h('button', { class: 'escolher' + (r.tipo === 'item' ? '' : ' vazio'), type: 'button', disabled: !r.ativo || trav, title: rotulo, 'aria-label': p.nome + ': ' + rotulo + '. Trocar', onclick: function () { abrirEscolha(p); } },
+        h('span', { class: 'esc-titulo' }, rotulo), (r.auto && r.ativo) ? h('span', { class: 'etiqueta', title: 'Preenchido sozinho com o item de sempre desta parte. Clique para trocar só nesta missa.' }, 'auto') : null));
       if (r.tipo === 'item' && r.item) {
         const temCifItem = !!(r.item.cifra && r.item.cifra.trim());
         if (temCifItem) {
           const ct = controleTomParte(p, m, r.item, !r.ativo || trav, function () { desenharRoteiro(); });
           if (ct) escolha.appendChild(ct);
-          escolha.appendChild(h('button', { class: 'bt mini tem-cifra', type: 'button', disabled: !r.ativo || Dados.somenteLeitura,
+          escolha.appendChild(h('button', { class: 'bt mini tem-cifra bt-cifra-ico', type: 'button', disabled: !r.ativo || Dados.somenteLeitura,
             title: 'Ver ou editar a cifra desta música no banco',
             onclick: function () { abrirCifraDoItem(r.item); } }, '♪'));
-        } else if (!p.fixo) {
-          escolha.appendChild(h('button', { class: 'bt quieto mini', type: 'button', disabled: !r.ativo || Dados.somenteLeitura,
+        } else if (!fixaSemCifra) {
+          escolha.appendChild(h('button', { class: 'bt quieto mini bt-add-cifra', type: 'button', disabled: !r.ativo || Dados.somenteLeitura,
             title: 'Colar e salvar a cifra desta música agora mesmo (fica salva no banco)',
             onclick: function () { abrirCifraDoItem(r.item); } }, '+ Cifra'));
         }
@@ -3527,7 +3678,7 @@
   /* ───────────── escolher um item para uma parte ───────────── */
   function abrirEscolha(p) {
     const m = S.missa, uso = usoDosItens();
-    const est = { busca: '', tempo: '', todos: false, sel: '', aba: 'slides', editandoCifra: false };
+    const est = { busca: '', tempo: '', cifraFiltro: '', todos: false, sel: '', aba: 'slides', editandoCifra: false };
     const atual = resolver(p, m, uso);
     if (atual.tipo === 'item') est.sel = atual.item.id;
     const lista = h('div', { class: 'esc-lista', role: 'listbox', 'aria-label': 'Itens do banco' });
@@ -3537,7 +3688,7 @@
       const mudou = !(m.escolhas[p.k] && m.escolhas[p.k].m === 'item' && m.escolhas[p.k].id === id);
       m.escolhas[p.k] = { m: 'item', id: id };
       if (mudou && m.tons) delete m.tons[p.k];
-      if (m.ativos) delete m.ativos[p.k];
+      m.ativos = m.ativos || {}; m.ativos[p.k] = true;
       missaMudou(); fecharJanela(); desenharRoteiro(); desenharTelao();
       if (Math.abs(window.scrollY - scrollY) > 1) window.scrollTo(scrollX, scrollY);
     };
@@ -3625,6 +3776,8 @@
       Dados.itens.forEach(function (it) { if (est.todos || termo || it.parte === p.k) itens.push(it); });
       if (est.tempo === '__sem__') itens = itens.filter(function (it) { return !normalizarTempos(it.tempos).length; });
       else if (est.tempo) itens = itens.filter(function (it) { return normalizarTempos(it.tempos).indexOf(est.tempo) >= 0; });
+      if (est.cifraFiltro === 'com') itens = itens.filter(function (it) { return !!(it.cifra && it.cifra.trim()); });
+      else if (est.cifraFiltro === 'sem') itens = itens.filter(function (it) { return !(it.cifra && it.cifra.trim()); });
       if (termo) itens = itens.filter(function (it) { return C.normalizar(it.titulo).indexOf(termo) >= 0 || C.normalizar(C.textoPuro(it.texto)).indexOf(termo) >= 0 || C.normalizar(it.cifra || '').indexOf(termo) >= 0 || C.normalizar(textoTemposNorm(it)).indexOf(termo) >= 0; });
       itens.sort(function (a, b) { return (a.parte === p.k ? 0 : 1) - (b.parte === p.k ? 0 : 1) || compara(a.titulo || '', b.titulo || ''); });
       if (!itens.length) {
@@ -3642,7 +3795,8 @@
           onclick: function () { est.sel = it.id; est.editandoCifra = false; if (!temCif && est.aba === 'cifra') est.aba = 'slides'; atualizarSelecaoLista(); mostrarPrevia(); },
           ondblclick: function () { usar(it.id); },
           onkeydown: function (e) { if (e.key === 'Enter') { e.preventDefault(); usar(it.id); } } },
-          h('div', { class: 'esc-item-txt' }, h('strong', null, it.titulo || 'Sem nome'),
+          h('div', { class: 'esc-item-txt' },
+            h('div', { class: 'esc-item-cab' }, h('strong', null, it.titulo || 'Sem nome'), textoRecenteBadge(u, m.data)),
             h('span', null, (it.parte !== p.k ? nomeDaParte(it.parte) + ' · ' : '') + plural(C.apararBrancos(C.parseTexto(it.texto)).length, 'slide', 'slides') + (temCif ? ' · cifra' + (tom ? ' (' + tom + ')' : '') : ' · sem cifra') + (u ? ' · usada em ' + dataCurta(u) : '')),
             elTagsTempos(it.tempos, true)),
           h('button', { class: 'bt mini', type: 'button', onclick: function (e) { e.stopPropagation(); usar(it.id); } }, 'Usar')));
@@ -3664,6 +3818,13 @@
       });
       barraTempos.appendChild(h('button', { type: 'button', class: 'tempo-chip' + (est.tempo === '__sem__' ? ' sel' : ''), 'aria-pressed': est.tempo === '__sem__' ? 'true' : 'false',
         onclick: function () { est.tempo = est.tempo === '__sem__' ? '' : '__sem__'; desenharTemposEsc(); desenha(); } }, 'Sem tempo'));
+      if (!ehParteFixaSemCifra(p.k)) {
+        barraTempos.appendChild(h('span', { class: 'chip-sep', 'aria-hidden': 'true' }));
+        barraTempos.appendChild(h('button', { type: 'button', class: 'tempo-chip' + (est.cifraFiltro === 'com' ? ' sel' : ''), 'aria-pressed': est.cifraFiltro === 'com' ? 'true' : 'false',
+          onclick: function () { est.cifraFiltro = est.cifraFiltro === 'com' ? '' : 'com'; desenharTemposEsc(); desenha(); } }, '♪ Com cifra'));
+        barraTempos.appendChild(h('button', { type: 'button', class: 'tempo-chip' + (est.cifraFiltro === 'sem' ? ' sel' : ''), 'aria-pressed': est.cifraFiltro === 'sem' ? 'true' : 'false',
+          onclick: function () { est.cifraFiltro = est.cifraFiltro === 'sem' ? '' : 'sem'; desenharTemposEsc(); desenha(); } }, 'Sem cifra'));
+      }
     };
     desenharTemposEsc();
     const corpo = h('div', { class: 'escolha' },
@@ -3676,7 +3837,7 @@
         h('button', { class: 'bt', type: 'button', onclick: function () { fecharJanela(); S.banco.sel = ''; S.banco.rascunho = { id: '', titulo: '', parte: p.k, texto: '', cifra: '', tom: '', obs: '', tempos: (est.tempo && est.tempo !== '__sem__') ? [est.tempo] : [] }; S.banco.sujo = false; S.banco.modo = 'slides'; S.banco.tomTeste = ''; irPara('banco'); } }, 'Criar item novo'),
         h('button', { class: 'bt', type: 'button', onclick: function () {
           const r = resolver(p, m, uso);
-          m.escolhas[p.k] = { m: 'texto', t: r.tipo === 'texto' ? r.texto : '' }; if (m.tons) delete m.tons[p.k]; missaMudou(); fecharJanela(); desenharRoteiro(); desenharTelao();
+          m.escolhas[p.k] = { m: 'texto', t: r.tipo === 'texto' ? r.texto : '' }; m.ativos = m.ativos || {}; m.ativos[p.k] = true; if (m.tons) delete m.tons[p.k]; missaMudou(); fecharJanela(); desenharRoteiro(); desenharTelao();
           const ta = $('#txt-' + p.k); if (ta) ta.focus();
         } }, 'Digitar só para esta missa'),
         (m.escolhas[p.k] || atual.auto) ? h('button', { class: 'bt quieto', type: 'button', onclick: function () {
@@ -3687,6 +3848,104 @@
     abrirJanela(p.nome, corpo, { larga: true });
     desenha(); mostrarPrevia();
   }
+  /** escolhe uma melodia/cifra reutilizável do banco de Melodias (Salmo ou Aclamação ao Evangelho) */
+  function abrirEscolhaMelodia(p) {
+    const m = S.missa, uso = usoDosItens();
+    const atual = resolver(p, m, uso);
+    const est = { busca: '', tempo: '', sel: (atual.tipo === 'texto' && atual.melodiaId) ? atual.melodiaId : '' };
+    const lista = h('div', { class: 'esc-lista', role: 'listbox', 'aria-label': 'Melodias de ' + p.nome });
+    const previa = h('div', { class: 'esc-previa' });
+
+    const aplicarMelodia = function (id) {
+      const ant = m.escolhas[p.k] && m.escolhas[p.k].m === 'texto' ? m.escolhas[p.k] : { m: 'texto', t: '' };
+      const mudou = ant.melodiaId !== id;
+      const novo = { m: 'texto', t: ant.t || '' };
+      if (id) novo.melodiaId = id;
+      m.escolhas[p.k] = novo;
+      if (mudou && m.tons) delete m.tons[p.k];
+      m.ativos = m.ativos || {}; m.ativos[p.k] = true;
+      missaMudou(); fecharJanela(); desenharRoteiro(); desenharTelao();
+    };
+
+    const mostrarPrevia = function () {
+      limpa(previa);
+      const it = Dados.itens.get(est.sel);
+      if (!it) {
+        previa.appendChild(h('p', { class: 'vazio' }, 'Escolha uma melodia à esquerda para ver a cifra base. A letra/refrão digitada na missa será combinada automaticamente com esta cifra no Modo Palco e no Caderno de Cifras.'));
+        return;
+      }
+      const tom = tomOriginalDoItem(it);
+      previa.appendChild(h('div', { class: 'esc-previa-cab' },
+        h('strong', null, it.titulo || 'Sem nome'),
+        h('button', { class: 'bt primario', type: 'button', onclick: function () { aplicarMelodia(it.id); } }, 'Usar esta melodia')));
+      if (tom) previa.appendChild(h('div', { style: 'margin-bottom:8px' }, h('span', { class: 'cf-tom-tag' }, 'Tom original: ' + tom)));
+      const tags = elTagsTempos(it.tempos, false);
+      if (tags) previa.appendChild(h('div', { style: 'margin-bottom:8px' }, tags));
+      if (it.obs) previa.appendChild(h('p', { class: 'obs' }, it.obs));
+      if (it.cifra && it.cifra.trim()) previa.appendChild(elCifraPre(it.cifra));
+      else previa.appendChild(h('p', { class: 'vazio' }, 'Esta melodia ainda não tem cifra cadastrada.'));
+    };
+
+    const desenha = function () {
+      const frag = document.createDocumentFragment();
+      const termo = C.normalizar(est.busca);
+      let itens = itensDaParte(p.k).filter(function (it) { return !!(it.cifra && it.cifra.trim()); });
+      if (est.tempo === '__sem__') itens = itens.filter(function (it) { return !normalizarTempos(it.tempos).length; });
+      else if (est.tempo) itens = itens.filter(function (it) { return normalizarTempos(it.tempos).indexOf(est.tempo) >= 0; });
+      if (termo) itens = itens.filter(function (it) { return C.normalizar(it.titulo).indexOf(termo) >= 0 || C.normalizar(it.cifra || '').indexOf(termo) >= 0 || C.normalizar(textoTemposNorm(it)).indexOf(termo) >= 0; });
+      if (!itens.length) {
+        frag.appendChild(h('div', { class: 'vazio' }, 'Nenhuma melodia com cifra cadastrada para ' + p.nome + ' ainda. Clique em "Criar nova melodia" abaixo para guardar a primeira.'));
+      }
+      itens.forEach(function (it) {
+        const tom = tomOriginalDoItem(it);
+        const u = uso.get(it.id);
+        frag.appendChild(h('div', { class: 'esc-item' + (it.id === est.sel ? ' sel' : ''), 'data-id': it.id, role: 'option', 'aria-selected': it.id === est.sel ? 'true' : 'false', tabindex: '0',
+          onclick: function () { est.sel = it.id; desenha(); mostrarPrevia(); },
+          ondblclick: function () { aplicarMelodia(it.id); },
+          onkeydown: function (e) { if (e.key === 'Enter') { e.preventDefault(); aplicarMelodia(it.id); } } },
+          h('div', { class: 'esc-item-txt' },
+            h('div', { class: 'esc-item-cab' }, h('strong', null, it.titulo || 'Sem nome'), textoRecenteBadge(u, m.data)),
+            h('span', null, 'Cifra base' + (tom ? ' · Tom ' + tom : '') + (it.obs ? ' · ' + it.obs : '')),
+            elTagsTempos(it.tempos, true)),
+          h('button', { class: 'bt mini', type: 'button', onclick: function (e) { e.stopPropagation(); aplicarMelodia(it.id); } }, 'Usar')));
+      });
+      if (lista.replaceChildren) lista.replaceChildren(frag);
+      else { limpa(lista); lista.appendChild(frag); }
+    };
+
+    const barraTempos = h('div', { class: 'esc-tempos', role: 'group', 'aria-label': 'Filtrar por tempo litúrgico' });
+    const desenharTempos = function () {
+      limpa(barraTempos);
+      barraTempos.appendChild(h('button', { type: 'button', class: 'tempo-chip' + (!est.tempo ? ' sel' : ''), onclick: function () { est.tempo = ''; desenharTempos(); desenha(); } }, 'Todos os tempos'));
+      TEMPOS_LIT.forEach(function (t) {
+        const ativo = est.tempo === t.k;
+        barraTempos.appendChild(h('button', { type: 'button', class: 'tempo-chip' + (ativo ? ' sel' : ''), onclick: function () { est.tempo = ativo ? '' : t.k; desenharTempos(); desenha(); } },
+          h('i', { class: 'tempo-dot', style: 'background:' + t.cor, 'aria-hidden': 'true' }), t.curto));
+      });
+    };
+    desenharTempos();
+
+    const corpo = h('div', { class: 'escolha' },
+      h('div', { class: 'esc-filtros' },
+        h('input', { type: 'search', placeholder: 'Buscar melodia pelo nome, cifra ou tempo litúrgico…', 'data-foco': true, oninput: function (e) { est.busca = e.target.value; desenha(); } })),
+      barraTempos,
+      h('div', { class: 'esc-colunas' }, lista, previa),
+      h('div', { class: 'linha-botoes' },
+        h('button', { class: 'bt primario', type: 'button', onclick: function () {
+          fecharJanela();
+          S.banco.categoria = 'melodias';
+          S.banco.sel = '';
+          S.banco.rascunho = { id: '', titulo: '', parte: p.k, texto: '', cifra: '', tom: '', obs: '', tempos: (est.tempo && est.tempo !== '__sem__') ? [est.tempo] : [] };
+          S.banco.sujo = false; S.banco.modo = 'cifra'; S.banco.tomTeste = '';
+          irPara('banco');
+        } }, '+ Criar nova melodia'),
+        h('button', { class: 'bt', type: 'button', onclick: function () { fecharJanela(); abrirCifraDaParte(p); } }, 'Colar cifra avulsa só desta missa'),
+        (atual.tipo === 'texto' && atual.melodiaId) ? h('button', { class: 'bt quieto perigo', type: 'button', onclick: function () { aplicarMelodia(''); } }, 'Desvincular melodia') : null));
+
+    abrirJanela('Melodia base · ' + p.nome, corpo, { larga: true });
+    desenha(); mostrarPrevia();
+  }
+
 
   /* ───────────── baixar o .pptx e copiar o roteiro ───────────── */
   function b64ParaBytes(b64) { const bin = atob(b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
@@ -3774,22 +4033,48 @@
   /* ───────────── aba: Banco ───────────── */
   function telaBanco() {
     const b = S.banco;
+    if (!b.categoria) b.categoria = 'musicas';
     const raiz = h('section', { class: 'banco' + ((b.sel || b.rascunho) ? ' editando' : '') });
     const partes = roteiro();
+    const partesCat = partes.filter(function (p) { return categoriaDaParte(p.k) === b.categoria; });
+    const todas = Array.from(Dados.itens.values());
+    const nMus = todas.filter(function (it) { return categoriaDaParte(it.parte) === 'musicas'; }).length;
+    const nMel = todas.filter(function (it) { return categoriaDaParte(it.parte) === 'melodias'; }).length;
+    const nFix = todas.filter(function (it) { return categoriaDaParte(it.parte) === 'fixas'; }).length;
+
+    const trocarCat = function (cat) {
+      if (b.categoria === cat) return;
+      b.categoria = cat;
+      b.parte = '';
+      if (cat === 'fixas') b.cifraFiltro = '';
+      mostrarAba();
+    };
+    const catTabs = h('div', { class: 'banco-cats', role: 'tablist', 'aria-label': 'Tipo de banco' },
+      h('button', { type: 'button', role: 'tab', class: 'banco-cat' + (b.categoria === 'musicas' ? ' sel' : ''), 'aria-selected': b.categoria === 'musicas' ? 'true' : 'false', onclick: function () { trocarCat('musicas'); } }, '🎵 Músicas', h('span', { class: 'conta' }, String(nMus))),
+      h('button', { type: 'button', role: 'tab', class: 'banco-cat' + (b.categoria === 'melodias' ? ' sel' : ''), 'aria-selected': b.categoria === 'melodias' ? 'true' : 'false', title: 'Cifras e melodias reutilizáveis para Salmo e Aclamação ao Evangelho', onclick: function () { trocarCat('melodias'); } }, '🎶 Melodias', h('span', { class: 'conta' }, String(nMel))),
+      h('button', { type: 'button', role: 'tab', class: 'banco-cat' + (b.categoria === 'fixas' ? ' sel' : ''), 'aria-selected': b.categoria === 'fixas' ? 'true' : 'false', title: 'Orações e respostas fixas da missa (sem cifra)', onclick: function () { trocarCat('fixas'); } }, '📜 Fixas', h('span', { class: 'conta' }, String(nFix))));
+
+    const partePadraoNova = b.parte && b.parte !== 'outro' ? b.parte : (b.categoria === 'melodias' ? 'aclamacao' : (b.categoria === 'fixas' ? 'oracao_eucaristica' : 'entrada'));
     const filtro = h('select', { id: 'b-parte', 'aria-label': 'Filtrar por parte da missa', onchange: function (e) { b.parte = e.target.value; desenharListaBanco(); } },
-      h('option', { value: '' }, 'Todas as partes'),
-      partes.map(function (p) { return h('option', { value: p.k, selected: b.parte === p.k }, p.nome); }),
-      h('option', { value: 'outro', selected: b.parte === 'outro' }, 'Outros'));
+      h('option', { value: '' }, b.categoria === 'melodias' ? 'Salmo e Aclamação' : (b.categoria === 'fixas' ? 'Todas as partes fixas' : 'Todas as músicas')),
+      partesCat.map(function (p) { return h('option', { value: p.k, selected: b.parte === p.k }, p.nome); }),
+      b.categoria === 'musicas' ? h('option', { value: 'outro', selected: b.parte === 'outro' }, 'Outros') : null);
     const filtroTempo = h('select', { id: 'b-tempo', 'aria-label': 'Filtrar por tempo litúrgico', onchange: function (e) { b.tempo = e.target.value; desenharListaBanco(); } },
       h('option', { value: '', selected: !b.tempo }, 'Todos os tempos litúrgicos'),
       TEMPOS_LIT.map(function (t) { return h('option', { value: t.k, selected: b.tempo === t.k }, t.nome); }),
       h('option', { value: '__sem__', selected: b.tempo === '__sem__' }, 'Sem tempo definido'));
+    const filtroCifra = b.categoria !== 'fixas' ? h('select', { id: 'b-cifra', 'aria-label': 'Filtrar por cifra', onchange: function (e) { b.cifraFiltro = e.target.value; desenharListaBanco(); } },
+      h('option', { value: '', selected: !b.cifraFiltro }, 'Todas (cifra)'),
+      h('option', { value: 'com', selected: b.cifraFiltro === 'com' }, '♪ Com cifra'),
+      h('option', { value: 'sem', selected: b.cifraFiltro === 'sem' }, 'Sem cifra')) : null;
     raiz.appendChild(h('div', { class: 'banco-lista' },
+      catTabs,
       h('div', { class: 'banco-filtros' },
-        h('input', { type: 'search', id: 'b-busca', value: b.busca, placeholder: 'Buscar título, letra ou tempo litúrgico', 'aria-label': 'Buscar no banco', oninput: function (e) { b.busca = e.target.value; desenharListaBanco(); } }),
+        h('input', { type: 'search', id: 'b-busca', value: b.busca, placeholder: b.categoria === 'fixas' ? 'Buscar oração ou texto fixo…' : 'Buscar título, letra, cifra ou tempo…', 'aria-label': 'Buscar no banco', oninput: function (e) { b.busca = e.target.value; desenharListaBanco(); } }),
         filtro,
-        h('button', { class: 'bt primario', type: 'button', onclick: function () { editarItem(null, b.parte && b.parte !== 'outro' ? b.parte : 'entrada'); } }, 'Novo item'),
-        filtroTempo),
+        h('button', { class: 'bt primario', type: 'button', onclick: function () { editarItem(null, partePadraoNova, b.categoria === 'melodias' ? 'cifra' : 'slides'); } }, b.categoria === 'melodias' ? '+ Melodia' : (b.categoria === 'fixas' ? '+ Texto' : 'Novo item')),
+        filtroTempo,
+        filtroCifra),
       h('div', { class: 'lista', id: 'b-lista' })));
     raiz.appendChild(h('div', { class: 'banco-editor', id: 'b-editor' }));
     setTimeout(function () { desenharListaBanco(); desenharEditor(); }, 0);
@@ -3800,14 +4085,18 @@
     const sc = caixa.scrollTop;
     const frag = document.createDocumentFragment();
     const b = S.banco, termo = C.normalizar(b.busca), uso = usoDosItens();
-    let itens = Array.from(Dados.itens.values());
+    let itens = Array.from(Dados.itens.values()).filter(function (it) { return categoriaDaParte(it.parte) === (b.categoria || 'musicas'); });
     if (b.parte) itens = itens.filter(function (it) { return b.parte === 'outro' ? !parteDoRoteiro(it.parte) : it.parte === b.parte; });
     if (b.tempo === '__sem__') itens = itens.filter(function (it) { return !normalizarTempos(it.tempos).length; });
     else if (b.tempo) itens = itens.filter(function (it) { return normalizarTempos(it.tempos).indexOf(b.tempo) >= 0; });
+    if (b.cifraFiltro === 'com') itens = itens.filter(function (it) { return !!(it.cifra && it.cifra.trim()); });
+    else if (b.cifraFiltro === 'sem') itens = itens.filter(function (it) { return !(it.cifra && it.cifra.trim()); });
     if (termo) itens = itens.filter(function (it) { return C.normalizar(it.titulo).indexOf(termo) >= 0 || C.normalizar(C.textoPuro(it.texto)).indexOf(termo) >= 0 || C.normalizar(it.cifra || '').indexOf(termo) >= 0 || C.normalizar(textoTemposNorm(it)).indexOf(termo) >= 0; });
     if (!itens.length) {
-      frag.appendChild(h('div', { class: 'vazio' },
-        Dados.itens.size ? 'Nada encontrado com esse filtro.' : h('span', null, 'O banco está vazio. ', h('button', { class: 'link', type: 'button', onclick: function () { irPara('importar'); } }, 'Importe seus slides antigos'), ' ou crie um item novo.')));
+      const msgVazio = b.categoria === 'melodias'
+        ? 'Nenhuma melodia de Salmo ou Aclamação cadastrada com esse filtro. Clique em "+ Melodia" para guardar uma cifra reutilizável.'
+        : (b.categoria === 'fixas' ? 'Nenhuma parte fixa encontrada com esse filtro.' : (Dados.itens.size ? 'Nada encontrado com esse filtro.' : h('span', null, 'O banco está vazio. ', h('button', { class: 'link', type: 'button', onclick: function () { irPara('importar'); } }, 'Importe seus slides antigos'), ' ou crie um item novo.')));
+      frag.appendChild(h('div', { class: 'vazio' }, msgVazio));
       if (caixa.replaceChildren) caixa.replaceChildren(frag);
       else { limpa(caixa); caixa.appendChild(frag); }
       return;
@@ -3822,9 +4111,14 @@
         const u = uso.get(it.id);
         const temCif = !!(it.cifra && it.cifra.trim());
         const tom = temCif ? tomOriginalDoItem(it) : '';
+        const nSld = C.apararBrancos(C.parseTexto(it.texto)).length;
         frag.appendChild(h('button', { class: 'item' + (it.id === b.sel ? ' sel' : ''), 'data-id': it.id, type: 'button', onclick: function () { editarItem(it.id); } },
-          h('div', { class: 'item-cab' }, h('strong', null, it.titulo || 'Sem nome'), it.oficial ? h('span', { class: 'etiqueta oficial', title: 'Item oficial da paróquia' }, '★ oficial') : null),
-          h('span', null, plural(C.apararBrancos(C.parseTexto(it.texto)).length, 'slide', 'slides') + (temCif ? ' · cifra' + (tom ? ' (' + tom + ')' : '') : '') + (u ? ' · usada em ' + dataCurta(u) : '')),
+          h('div', { class: 'item-cab' },
+            h('strong', null, it.titulo || 'Sem nome'),
+            h('span', { class: 'item-badges' },
+              textoRecenteBadge(u),
+              it.oficial ? h('span', { class: 'etiqueta oficial', title: 'Item oficial da paróquia' }, '★ oficial') : null)),
+          h('span', null, (nSld ? plural(nSld, 'slide', 'slides') : (temCif ? 'só melodia/cifra' : '0 slides')) + (temCif ? ' · cifra' + (tom ? ' (' + tom + ')' : '') : '') + (u ? ' · usada em ' + dataCurta(u) : '')),
           elTagsTempos(it.tempos, true)));
       });
     });
@@ -3835,10 +4129,17 @@
   async function editarItem(id, parteNova, modoInicial) {
     const b = S.banco;
     if (b.sujo && !(await confirmar('Alterações não salvas', 'Você mudou este item e não salvou. Descartar as mudanças?', 'Descartar', true))) return;
-    if (id) { const it = Dados.itens.get(id); if (!it) return; b.sel = id; b.rascunho = { id: id, titulo: it.titulo || '', parte: it.parte || 'outro', texto: it.texto || '', cifra: it.cifra || '', tom: it.tom || '', obs: it.obs || '', tempos: normalizarTempos(it.tempos), oficial: !!it.oficial }; }
-    else { b.sel = ''; b.rascunho = { id: '', titulo: '', parte: parteNova || 'entrada', texto: '', cifra: '', tom: '', obs: '', tempos: (b.tempo && b.tempo !== '__sem__') ? [b.tempo] : [], oficial: false }; }
+    if (id) {
+      const it = Dados.itens.get(id); if (!it) return;
+      b.sel = id;
+      b.rascunho = { id: id, titulo: it.titulo || '', parte: it.parte || 'outro', texto: it.texto || '', cifra: it.cifra || '', tom: it.tom || '', obs: it.obs || '', tempos: normalizarTempos(it.tempos), oficial: !!it.oficial };
+    } else {
+      b.sel = '';
+      b.rascunho = { id: '', titulo: '', parte: parteNova || 'entrada', texto: '', cifra: '', tom: '', obs: '', tempos: (b.tempo && b.tempo !== '__sem__') ? [b.tempo] : [], oficial: false };
+    }
     b.sujo = false;
-    b.modo = modoInicial || 'slides';
+    const fixaSemC = ehParteFixaSemCifra(b.rascunho.parte) && !(b.rascunho.cifra && b.rascunho.cifra.trim());
+    b.modo = fixaSemC ? 'slides' : (modoInicial || (ehParteMelodia(b.rascunho.parte) && !b.rascunho.texto.trim() ? 'cifra' : 'slides'));
     b.tomTeste = '';
     const sec = $('.banco'); if (sec) sec.classList.add('editando');
     const listaEl = $('#b-lista');
@@ -3909,7 +4210,7 @@
       h('label', { class: 'campo cresce', for: 'ed-titulo' }, h('span', null, 'Título'),
         h('input', { id: 'ed-titulo', type: 'text', value: r.titulo, placeholder: 'Nome da música ou da oração', autocomplete: 'off', oninput: function (e) { r.titulo = e.target.value; sujou(); } })),
       h('label', { class: 'campo', for: 'ed-parte' }, h('span', null, 'Parte da missa'),
-        h('select', { id: 'ed-parte', onchange: function (e) { r.parte = e.target.value; sujou(); } },
+        h('select', { id: 'ed-parte', onchange: function (e) { r.parte = e.target.value; sujou(); desenharEditor(); } },
           partes.map(function (p) { return h('option', { value: p.k, selected: r.parte === p.k }, p.nome); }),
           h('option', { value: 'outro', selected: !parteDoRoteiro(r.parte) }, 'Outros')))));
 
@@ -3918,11 +4219,22 @@
       h('span', null, 'Tempo litúrgico (opcional — marque um ou mais, ou deixe sem marcar se serve para qualquer tempo)'),
       elSeletorTempos(r.tempos, travItem, function (novos) { r.tempos = novos; sujou(); })));
 
-    caixa.appendChild(h('div', { class: 'ed-abas', role: 'tablist', 'aria-label': 'Conteúdo do item' },
-      h('button', { class: 'ed-aba' + (b.modo !== 'cifra' ? ' sel' : ''), type: 'button', role: 'tab', 'aria-selected': b.modo !== 'cifra' ? 'true' : 'false', onclick: function () { b.modo = 'slides'; desenharEditor(); } },
-        'Slides (letra)', r.texto.trim() ? h('span', { class: 'conta' }, String(C.apararBrancos(C.parseTexto(r.texto)).length)) : null),
-      h('button', { class: 'ed-aba' + (b.modo === 'cifra' ? ' sel' : ''), type: 'button', role: 'tab', 'aria-selected': b.modo === 'cifra' ? 'true' : 'false', onclick: function () { b.modo = 'cifra'; desenharEditor(); } },
-        'Cifra', r.cifra.trim() ? h('span', { class: 'conta' }, tomAtualOrig || '♪') : null)));
+    const ocultarAbaCifra = ehParteFixaSemCifra(r.parte) && !r.cifra.trim();
+    if (ocultarAbaCifra && b.modo === 'cifra') b.modo = 'slides';
+    if (ehParteMelodia(r.parte)) {
+      caixa.appendChild(h('div', { class: 'melodia-dica' },
+        h('strong', null, '🎶 Melodia reutilizável (' + nomeDaParte(r.parte) + '): '),
+        'salve aqui a cifra base (pode deixar os Slides vazios). Use ',
+        h('code', null, '{{ESTROFE}}'),
+        ' na cifra se quiser marcar onde entra o versículo/refrão digitado em cada missa.'));
+    }
+    if (!ocultarAbaCifra) {
+      caixa.appendChild(h('div', { class: 'ed-abas', role: 'tablist', 'aria-label': 'Conteúdo do item' },
+        h('button', { class: 'ed-aba' + (b.modo !== 'cifra' ? ' sel' : ''), type: 'button', role: 'tab', 'aria-selected': b.modo !== 'cifra' ? 'true' : 'false', onclick: function () { b.modo = 'slides'; desenharEditor(); } },
+          'Slides (letra)', r.texto.trim() ? h('span', { class: 'conta' }, String(C.apararBrancos(C.parseTexto(r.texto)).length)) : null),
+        h('button', { class: 'ed-aba' + (b.modo === 'cifra' ? ' sel' : ''), type: 'button', role: 'tab', 'aria-selected': b.modo === 'cifra' ? 'true' : 'false', onclick: function () { b.modo = 'cifra'; desenharEditor(); } },
+          ehParteMelodia(r.parte) ? 'Cifra / Melodia' : 'Cifra', r.cifra.trim() ? h('span', { class: 'conta' }, tomAtualOrig || '♪') : null)));
+    }
 
     if (b.modo === 'cifra') {
       const previaCifra = h('div', { class: 'cifra-previa-box', id: 'ed-cifra-previa' });
@@ -4074,7 +4386,8 @@
       await Dados.salvarItem(item);
       b.sel = item.id; r.id = item.id; r.titulo = titulo; r.tom = tomFinal; b.sujo = false;
       aviso('Guardado no banco.');
-      desenharListaBanco(); desenharEditor(); const s = $('#ed-salvar'); if (s) s.textContent = 'Salvo';
+      b.categoria = categoriaDaParte(item.parte);
+      mostrarAba(); const s = $('#ed-salvar'); if (s) s.textContent = 'Salvo';
     } catch (e) { aviso(mensagemErro(e), 'erro'); }
   }
 

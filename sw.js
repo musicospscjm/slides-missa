@@ -1,4 +1,4 @@
-const CACHE = 'slides-missa-v6';
+const CACHE = 'slides-missa-v7';
 const ATIVOS = [
   './',
   './index.html',
