@@ -31,7 +31,9 @@ service cloud.firestore {
                       || pinCoordValido()
                     );
       allow update: if ehAdmin()
-                    || (logado() && request.auth.uid == uid && pinCoordValido());
+                    || (logado() && request.auth.uid == uid && pinCoordValido())
+                    || (logado() && request.auth.uid == uid
+                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['prefs', 'atualizado']));
       allow delete: if ehAdmin();
     }
 

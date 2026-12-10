@@ -608,6 +608,13 @@
                 Dados._unsubPerfil = refP.onSnapshot(function (snap) {
                   if (snap.exists) {
                     Dados.perfil = Object.assign({ uid: userFb.uid }, snap.data());
+                    if (Dados.perfil.prefs && typeof Dados.perfil.prefs.ocultarFixas === 'boolean') {
+                      if (S.ocultarFixas !== Dados.perfil.prefs.ocultarFixas) {
+                        S.ocultarFixas = Dados.perfil.prefs.ocultarFixas;
+                        gravarLocal('ocultarFixas', S.ocultarFixas);
+                        if (S.aba === 'montar') setTimeout(desenharRoteiro, 0);
+                      }
+                    }
                     if (Dados.perfil.ativo && Dados.perfil.papel === 'admin' && !Dados._unsubUsuarios) {
                       Dados._unsubUsuarios = Dados.fb.collection('usuarios').onSnapshot(function (uSnap) {
                         const mp = new Map();
@@ -803,6 +810,15 @@
   function ehCelular() {
     const uaMob = /Android|iPhone|iPod|Windows Phone|Mobile/i.test(navigator.userAgent || '');
     return window.innerWidth <= 768 || (uaMob && Math.min(window.innerWidth, window.innerHeight) <= 768);
+  }
+  function salvarPrefUsuario(chave, valor) {
+    gravarLocal(chave, valor);
+    if (Dados.modo === 'firebase' && Dados.usuario) {
+      const prefsAtual = Object.assign({}, (Dados.perfil && Dados.perfil.prefs) || {});
+      prefsAtual[chave] = valor;
+      if (Dados.perfil) Dados.perfil.prefs = prefsAtual;
+      Dados.atualizarUsuario(Dados.usuario.uid, { prefs: prefsAtual }).catch(function () {});
+    }
   }
   function atualizarModoMobile() {
     const mob = ehCelular();
@@ -1336,13 +1352,13 @@
   function resolver(p, m, uso) {
     const ativo = (m.ativos && p.k in m.ativos) ? !!m.ativos[p.k] : p.ativo !== false;
     const e = m.escolhas && m.escolhas[p.k];
-    if (e && e.m === 'texto') return { ativo: ativo, tipo: 'texto', texto: e.t || '', cifra: e.c || '', tom: e.tom || '', melodiaId: e.melodiaId || '' };
+    if (e && e.m === 'texto') return { ativo: ativo, tipo: 'texto', texto: e.t || '', cifra: e.c || '', tom: e.tom || '', melodiaId: e.melodiaId || '', estrofes: e.estrofes || '' };
     if (e && e.m === 'item') {
       const it = Dados.itens.get(e.id);
       return it ? { ativo: ativo, tipo: 'item', item: it, texto: it.texto || '' } : { ativo: ativo, tipo: 'vazio', texto: '', sumiu: true };
     }
     if (e && e.m === 'nada') return { ativo: ativo, tipo: 'vazio', texto: '' };
-    if (p.modo === 'texto') return { ativo: ativo, tipo: 'texto', texto: '', cifra: '', tom: '', melodiaId: '' };
+    if (p.modo === 'texto') return { ativo: ativo, tipo: 'texto', texto: '', cifra: '', tom: '', melodiaId: '', estrofes: '' };
     if (p.fixo) {                                  // parte fixa: preenche sozinha
       const lista = itensDaParte(p.k);
       let it = p.padrao ? Dados.itens.get(p.padrao) : null;
@@ -1561,14 +1577,29 @@
       const mel = r.melodiaId ? Dados.itens.get(r.melodiaId) : null;
       const prim = C.textoPuro(r.texto).split('\n').filter(Boolean)[0] || '';
       const tit = prim ? (prim.length > 64 ? prim.slice(0, 61).replace(/\s+\S*$/, '') + '…' : prim) : p.nome;
+      const textoDia = C.textoPuro(r.texto).trim();
+      const estrofesDia = String(r.estrofes || '').replace(/\r\n?/g, '\n').trim();
       if (mel && mel.cifra && mel.cifra.trim()) {
-        const textoDia = C.textoPuro(r.texto).trim();
         let cifCombinada = mel.cifra;
-        if (textoDia) {
-          if (/\{\{(?:ESTROFE|VERSICULO|VERSÍCULO|LETRA|REFRAO|REFRÃO)\}\}/i.test(cifCombinada)) {
-            cifCombinada = cifCombinada.replace(/\{\{(?:ESTROFE|VERSICULO|VERSÍCULO|LETRA|REFRAO|REFRÃO)\}\}/gi, textoDia);
-          } else {
-            cifCombinada = '[' + (p.k === 'salmo' ? 'Refrão / Letra do dia' : 'Estrofe do dia') + ']\n' + textoDia + '\n\n' + cifCombinada;
+        const reRefrao = /\{\{(?:REFRAO|REFRÃO)\}\}/gi;
+        const reEstrofes = /\{\{(?:ESTROFES|ESTROFE|VERSICULO|VERSÍCULO|LETRA)\}\}/gi;
+        const temTagRefrao = reRefrao.test(cifCombinada);
+        const temTagEstrofes = reEstrofes.test(cifCombinada);
+        if (temTagRefrao || temTagEstrofes) {
+          if (temTagRefrao && textoDia) cifCombinada = cifCombinada.replace(reRefrao, textoDia);
+          if (temTagEstrofes && (estrofesDia || textoDia)) cifCombinada = cifCombinada.replace(reEstrofes, estrofesDia || textoDia);
+          if (!temTagRefrao && textoDia && estrofesDia) {
+            cifCombinada = '[' + (p.k === 'salmo' ? 'Refrão do dia' : 'Texto do dia') + ']\n' + textoDia + '\n\n' + cifCombinada;
+          }
+          if (!temTagEstrofes && estrofesDia) {
+            cifCombinada = cifCombinada + '\n\n[Estrofes do dia]\n' + estrofesDia;
+          }
+        } else {
+          if (textoDia) {
+            cifCombinada = '[' + (p.k === 'salmo' ? 'Refrão do dia' : 'Estrofe do dia') + ']\n' + textoDia + '\n\n' + cifCombinada;
+          }
+          if (estrofesDia) {
+            cifCombinada = cifCombinada + '\n\n[Estrofes do dia]\n' + estrofesDia;
           }
         }
         return {
@@ -1579,7 +1610,10 @@
           item: mel
         };
       }
-      const cif = r.cifra || '';
+      let cif = r.cifra || '';
+      if (cif.trim() && estrofesDia) {
+        cif = cif + '\n\n[Estrofes do dia]\n' + estrofesDia;
+      }
       return {
         cifra: cif,
         tomOrig: cif.trim() ? (C.canonizarTom(r.tom) || C.detectarTom(cif) || '') : '',
@@ -1670,6 +1704,7 @@
       const novo = { m: 'texto', t: txtSlide };
       if (limpaC) { novo.c = limpaC; if (tomFinal) novo.tom = tomFinal; }
       else if (eAtual && eAtual.melodiaId) { novo.melodiaId = eAtual.melodiaId; }
+      if (eAtual && eAtual.estrofes) { novo.estrofes = eAtual.estrofes; }
       m.escolhas[p.k] = novo;
       m.ativos = m.ativos || {}; m.ativos[p.k] = true;
       if (m.tons) {
@@ -1705,6 +1740,42 @@
 
     abrirJanela('Cifra · ' + p.nome + ' (desta missa)', cont, { larga: true });
   }
+  /** janela para colar/editar as estrofes do Salmo só para o músico (não vai para o telão/.pptx) */
+  function abrirEstrofesDaParte(p, aoSalvar) {
+    const m = S.missa; if (!m) return;
+    const eAtual = m.escolhas && m.escolhas[p.k] && m.escolhas[p.k].m === 'texto' ? m.escolhas[p.k] : null;
+    const ta = h('textarea', { id: 'ep-estrofes', rows: '11', spellcheck: 'true', lang: 'pt-BR', 'data-foco': true,
+      'aria-label': 'Estrofes de ' + p.nome + ' (só para o músico)',
+      placeholder: 'Cole aqui as estrofes do Salmo de hoje (elas NÃO vão para o telão, só aparecem para o músico no Modo Palco e no Caderno de Cifras):\n\n1. Pelos prados e campinas verdejantes ele me leva a descansar...\n\n2. Ainda que eu passe pelo vale tenebroso, nenhum mal eu temerei...' });
+    ta.value = eAtual ? (eAtual.estrofes || '') : '';
+
+    const salvar = function (limpar) {
+      const limpo = limpar ? '' : String(ta.value || '').replace(/\r\n?/g, '\n').replace(/\s+$/, '');
+      const novo = { m: 'texto', t: eAtual ? (eAtual.t || '') : '' };
+      if (eAtual && eAtual.c) { novo.c = eAtual.c; if (eAtual.tom) novo.tom = eAtual.tom; }
+      if (eAtual && eAtual.melodiaId) { novo.melodiaId = eAtual.melodiaId; }
+      if (limpo) { novo.estrofes = limpo; }
+      m.escolhas[p.k] = novo;
+      m.ativos = m.ativos || {}; m.ativos[p.k] = true;
+      missaMudou();
+      fecharJanela();
+      desenharRoteiro();
+      desenharTelao();
+      aviso(limpo ? 'Estrofes salvas só para o músico (telão continua só com o refrão).' : 'Estrofes removidas.');
+      if (aoSalvar) aoSalvar();
+    };
+
+    const cont = h('div', { class: 'cifra-parte-modal' },
+      h('p', { class: 'apagado', style: 'font-size:.92rem' }, 'Estas estrofes aparecem apenas no ', h('strong', null, 'Modo Palco'), ' e no ', h('strong', null, 'Caderno de Cifras'), '. O telão e o arquivo .pptx continuam exibindo somente o refrão.'),
+      ta,
+      h('div', { class: 'linha-botoes fim' },
+        (eAtual && eAtual.estrofes && eAtual.estrofes.trim()) ? h('button', { class: 'bt quieto perigo', type: 'button', style: 'margin-right:auto', onclick: function () { salvar(true); } }, 'Limpar estrofes') : null,
+        h('button', { class: 'bt', type: 'button', onclick: fecharJanela }, 'Cancelar'),
+        h('button', { class: 'bt primario', type: 'button', onclick: function () { salvar(false); } }, 'Salvar estrofes')));
+
+    abrirJanela('Estrofes · ' + p.nome + ' (só para o músico)', cont);
+  }
+
 
   /** janela para adicionar ou editar a cifra de uma música do banco ali mesmo (sem sair da tela atual) */
   function abrirCifraDoItem(item, aoSalvar) {
@@ -3018,6 +3089,9 @@
           h('button', { class: 'bt mini', type: 'button', title: 'Mais devagar', onclick: function (e) { e.currentTarget.blur(); op.vel = Math.max(1, (op.vel || 2) - 1); salvarOp(); lblVel.textContent = op.vel + 'x'; } }, '−'),
           lblVel,
           h('button', { class: 'bt mini', type: 'button', title: 'Mais rápido', onclick: function (e) { e.currentTarget.blur(); op.vel = Math.min(5, (op.vel || 2) + 1); salvarOp(); lblVel.textContent = op.vel + 'x'; } }, '+')));
+        if (info && info.parte.k === 'salmo' && info.r && info.r.tipo === 'texto') {
+          ferr.appendChild(h('button', { class: 'bt quieto mini', type: 'button', title: 'Editar estrofes do Salmo (só p/ músico)', onclick: function (e) { e.currentTarget.blur(); abrirEstrofesDaParte(info.parte, function () { desenharCifraPalco(false); }); } }, 'Estrofes'));
+        }
         if (cf.origem === 'texto' && info) {
           ferr.appendChild(h('button', { class: 'bt quieto mini', type: 'button', title: 'Editar cifra desta parte', onclick: function (e) { e.currentTarget.blur(); abrirCifraDaParte(info.parte, function () { desenharCifraPalco(false); desenharRoteiroPalco(); }); } }, 'Editar'));
         } else if (item && podeEditarItem(item)) {
@@ -3045,11 +3119,15 @@
         });
         if (mudouParte || forcarTopo) elCifraCorpo.scrollTop = 0;
       } else {
-        const textoLimpo = info && info.r && info.r.texto ? C.textoPuro(info.r.texto) : textoDoDesenho(cur && cur.desenho);
+        const textoBase = info && info.r && info.r.texto ? C.textoPuro(info.r.texto) : textoDoDesenho(cur && cur.desenho);
+        const estSolo = (info && info.r && info.r.estrofes && info.r.estrofes.trim()) ? ('\n\n── Estrofes (só para o músico) ──\n' + info.r.estrofes.trim()) : '';
+        const textoLimpo = (textoBase || '') + estSolo;
         const btAdd = item
           ? h('div', null, h('button', { class: 'bt primario mini', type: 'button', onclick: function (e) { e.currentTarget.blur(); abrirCifraDoItem(item, function () { desenharCifraPalco(true); desenharRoteiroPalco(); }); } }, '+ Adicionar cifra agora'))
           : (info && info.r && info.r.tipo === 'texto'
-              ? h('div', null, h('button', { class: 'bt mini', type: 'button', onclick: function (e) { e.currentTarget.blur(); abrirCifraDaParte(info.parte, function () { desenharCifraPalco(true); desenharRoteiroPalco(); }); } }, '+ Adicionar cifra de ' + info.parte.nome))
+              ? h('div', { class: 'linha-botoes' },
+                  h('button', { class: 'bt mini', type: 'button', onclick: function (e) { e.currentTarget.blur(); abrirCifraDaParte(info.parte, function () { desenharCifraPalco(true); desenharRoteiroPalco(); }); } }, '+ Adicionar cifra de ' + info.parte.nome),
+                  info.parte.k === 'salmo' ? h('button', { class: 'bt mini', type: 'button', onclick: function (e) { e.currentTarget.blur(); abrirEstrofesDaParte(info.parte, function () { desenharCifraPalco(false); }); } }, info.r.estrofes ? 'Editar estrofes' : '+ Estrofes (só p/ músico)') : null)
               : null);
         elCifraCorpo.appendChild(h('div', { class: 'palco-sem-cifra-box' },
           h('span', { class: 'etiqueta' }, item ? 'Música sem cifra cadastrada' : 'Texto / parte litúrgica'),
@@ -3325,11 +3403,9 @@
         h('button', { class: 'bt', type: 'button', onclick: acaoNovaMissa }, 'Nova missa'),
         h('button', { class: 'bt', type: 'button', onclick: abrirMissasAnteriores }, 'Missas anteriores'),
         h('button', { class: 'bt', type: 'button', title: 'Cria uma cópia desta missa para usar em outro horário', onclick: function () { duplicarMissaParaMim(m); } }, 'Duplicar missa'),
-        h('button', { class: 'bt' + (S.ocultarFixas ? ' tem-cifra' : ''), id: 'bt-ocultar-fixas', type: 'button', title: 'Esconde as partes fixas já preenchidas para focar só nos cantos', onclick: function () {
+        h('button', { class: 'bt' + (S.ocultarFixas ? ' tem-cifra' : ''), id: 'bt-ocultar-fixas', type: 'button', title: 'Esconde as partes fixas já preenchidas (salvo na sua conta)', onclick: function () {
           S.ocultarFixas = !S.ocultarFixas;
-          gravarLocal('ocultarFixas', S.ocultarFixas);
-          const bt = $('#bt-ocultar-fixas');
-          if (bt) bt.classList.toggle('tem-cifra', S.ocultarFixas);
+          salvarPrefUsuario('ocultarFixas', S.ocultarFixas);
           desenharRoteiro();
         } }, S.ocultarFixas ? 'Mostrar fixas' : 'Ocultar fixas'),
         Dados.modo === 'firebase' ? h('button', { class: 'bt' + (m.temPin ? ' tem-cifra' : ''), type: 'button', onclick: function () { abrirProtegerMissa(m); } },
@@ -3396,7 +3472,7 @@
       bloco.appendChild(linhaParte(p, m, uso));
     });
     const btFx = $('#bt-ocultar-fixas');
-    if (btFx) btFx.textContent = S.ocultarFixas ? ('Mostrar fixas (' + ocultadas + ')') : 'Ocultar fixas';
+    if (btFx) { btFx.textContent = S.ocultarFixas ? ('Mostrar fixas (' + ocultadas + ')') : 'Ocultar fixas'; btFx.classList.toggle('tem-cifra', !!S.ocultarFixas); }
     if (caixa.replaceChildren) caixa.replaceChildren(frag);
     else { limpa(caixa); caixa.appendChild(frag); }
     caixa.querySelectorAll('textarea').forEach(autoAltura);
@@ -3430,6 +3506,7 @@
           const novo = { m: 'texto', t: e.target.value };
           if (ant && ant.c) { novo.c = ant.c; if (ant.tom) novo.tom = ant.tom; }
           if (ant && ant.melodiaId) { novo.melodiaId = ant.melodiaId; }
+          if (ant && ant.estrofes) { novo.estrofes = ant.estrofes; }
           m.escolhas[p.k] = novo;
           autoAltura(e.target);
           missaMudou(); telaoDepois(); contagemDepois();
@@ -3483,6 +3560,15 @@
             onclick: function () { abrirCifraDaParte(p); } }, '+ Cifra avulsa'));
         }
         escolha.appendChild(linhaMel);
+        if (p.k === 'salmo') {
+          const temEst = !!(r.estrofes && r.estrofes.trim());
+          const nLinEst = temEst ? r.estrofes.trim().split(/\n+/).filter(Boolean).length : 0;
+          escolha.appendChild(h('div', { class: 'parte-estrofes-bar' },
+            h('button', { class: 'bt mini bt-estrofes' + (temEst ? ' tem-cifra' : ' quieto'), type: 'button', disabled: !r.ativo || trav,
+              title: 'Estrofes do Salmo só para o músico (aparecem no Modo Palco e no Caderno de Cifras, sem ir para o telão)',
+              onclick: function () { abrirEstrofesDaParte(p); } },
+              temEst ? ('📄 Estrofes do Salmo (' + nLinEst + ' linhas · só p/ músico) — Editar') : '📄 + Estrofes do Salmo (só p/ músico · não vai ao telão)')));
+        }
       } else {
         escolha.appendChild(ta);
         if (temCifTexto) {
@@ -3861,6 +3947,7 @@
       const mudou = ant.melodiaId !== id;
       const novo = { m: 'texto', t: ant.t || '' };
       if (id) novo.melodiaId = id;
+      if (ant.estrofes) novo.estrofes = ant.estrofes;
       m.escolhas[p.k] = novo;
       if (mudou && m.tons) delete m.tons[p.k];
       m.ativos = m.ativos || {}; m.ativos[p.k] = true;
@@ -4224,9 +4311,9 @@
     if (ehParteMelodia(r.parte)) {
       caixa.appendChild(h('div', { class: 'melodia-dica' },
         h('strong', null, '🎶 Melodia reutilizável (' + nomeDaParte(r.parte) + '): '),
-        'salve aqui a cifra base (pode deixar os Slides vazios). Use ',
-        h('code', null, '{{ESTROFE}}'),
-        ' na cifra se quiser marcar onde entra o versículo/refrão digitado em cada missa.'));
+        r.parte === 'salmo'
+          ? ['salve aqui a cifra base (os Slides podem ficar vazios). Opcionalmente use ', h('code', null, '{{REFRAO}}'), ' e ', h('code', null, '{{ESTROFES}}'), ' na cifra para indicar onde entram o refrão e as estrofes de cada missa.']
+          : ['salve aqui a cifra base (os Slides podem ficar vazios). Opcionalmente use ', h('code', null, '{{ESTROFE}}'), ' na cifra para indicar onde entra o versículo do dia.']));
     }
     if (!ocultarAbaCifra) {
       caixa.appendChild(h('div', { class: 'ed-abas', role: 'tablist', 'aria-label': 'Conteúdo do item' },

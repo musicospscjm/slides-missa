@@ -1917,3 +1917,20 @@ body.modo-mobile .cab-missa input[type="text"] {
   font-size: .68rem;
   padding: 1px 6px;
 }
+
+/* ── V6.1: Botão de estrofes do Salmo (só para o músico) ── */
+.parte-estrofes-bar {
+  display: flex;
+  width: 100%;
+}
+.parte-estrofes-bar .bt-estrofes {
+  width: 100%;
+  min-height: 32px;
+  justify-content: flex-start;
+  padding: 4px 10px;
+  font-size: .84rem;
+  border: 1px dashed var(--linha-forte);
+}
+.parte-estrofes-bar .bt-estrofes.tem-cifra {
+  border-style: solid;
+}
