@@ -55,7 +55,8 @@
     { k: 'comunhao', nome: 'Canto de comunhão', curto: 'Comunhão', secao: 'comunhao', modo: 'banco' },
     { k: 'pos_comunhao', nome: 'Pós-comunhão', curto: 'Pós-comunhão', secao: 'comunhao', modo: 'banco', ativo: false },
     { k: 'consagracao', nome: 'Consagração a Nossa Senhora', curto: 'Consagração', secao: 'finais', modo: 'banco', fixo: true },
-    { k: 'final', nome: 'Canto final', curto: 'Final', secao: 'finais', modo: 'banco' }
+    { k: 'final', nome: 'Canto final', curto: 'Final', secao: 'finais', modo: 'banco' },
+    { k: 'avisos', nome: 'Avisos paroquiais', curto: 'Avisos', secao: 'finais', modo: 'texto', ativo: false }
   ];
 
   function roteiroPadrao() {
@@ -1187,6 +1188,46 @@
     }
     return melhorTom;
   }
+  function limparCifraCifraClub(cifra) {
+    const raw = limparTextoCifra(cifra);
+    if (!raw.trim()) return { texto: '', tom: '' };
+    const linhas = raw.split('\n');
+    let tomDetectado = '';
+    const out = [];
+    const reLixoCab = /^\s*(?:afina[çc][ãa]o|capotraste|composi[çc][ãa]o|visualiza[çc][õo]es|exibi[çc][õo]es|cifra\s*club|https?:\/\/|enviad[oa]\s+por|revis[ãa]o\s+por|impress[ãa]o|vers[ãa]o\s+principal)\b/i;
+    const reSepAcordes = /^\s*-{3,}\s*acordes\s*-{3,}\s*$/i;
+    const reDiagAcorde = /^\s*[A-G][#b]?[A-Za-z0-9()#+\-°ºø\/]*\s*=\s*[0-9xX\s]{3,}$/;
+    const reTabLinha = /^\s*[eEBGDAa]?\|[-0-9hHpPbBrRsS\/\\~xX()^\s|]{4,}\|?\s*$/;
+    const reTabCab = /^\s*\[\s*tab\b[^\]]*\]\s*$/i;
+    for (let i = 0; i < linhas.length; i++) {
+      const l = linhas[i];
+      const trim = l.trim();
+      if (reSepAcordes.test(trim)) break;
+      if (reDiagAcorde.test(trim)) continue;
+      if (reTabLinha.test(trim) || reTabCab.test(trim)) continue;
+      const mt = RE_TOM_LINHA.exec(l);
+      if (mt) {
+        const c = canonizarTom(mt[2]);
+        if (c && !tomDetectado) tomDetectado = c;
+        continue;
+      }
+      if (reLixoCab.test(trim)) continue;
+      out.push(l.replace(/\s+$/, ''));
+    }
+    // Remove linhas em branco duplicadas (>1 seguida) e das pontas
+    const limpas = [];
+    out.forEach(function (l) {
+      if (!l.trim()) {
+        if (limpas.length && limpas[limpas.length - 1] !== '') limpas.push('');
+      } else {
+        limpas.push(l);
+      }
+    });
+    while (limpas.length && limpas[0] === '') limpas.shift();
+    while (limpas.length && limpas[limpas.length - 1] === '') limpas.pop();
+    const textoFinal = limpas.join('\n');
+    return { texto: textoFinal, tom: tomDetectado || detectarTom(textoFinal) || '' };
+  }
   function extrairLetraDaCifra(cifra) {
     const linhas = String(cifra || '').replace(/\r\n?/g, '\n').split('\n');
     const saida = [];
@@ -1429,7 +1470,7 @@
     TOMS_MAIORES: TOMS_MAIORES, TOMS_MENORES: TOMS_MENORES, COR_PRINT: COR_PRINT,
     parseTom: parseTom, canonizarTom: canonizarTom, escalaParaTom: escalaParaTom, semitonsEntre: semitonsEntre,
     deslocarTom: deslocarTom, tonsDoMesmoModo: tonsDoMesmoModo, analisarLinhaCifra: analisarLinhaCifra,
-    limparTextoCifra: limparTextoCifra, transporCifra: transporCifra, detectarTom: detectarTom, extrairLetraDaCifra: extrairLetraDaCifra,
+    limparTextoCifra: limparTextoCifra, limparCifraCifraClub: limparCifraCifraClub, transporCifra: transporCifra, detectarTom: detectarTom, extrairLetraDaCifra: extrairLetraDaCifra,
     gerarTxtCifras: gerarTxtCifras, gerarDocxCifras: gerarDocxCifras, gerarHtmlCifras: gerarHtmlCifras
   };
 });

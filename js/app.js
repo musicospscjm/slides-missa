@@ -705,7 +705,7 @@
           const resp = await Promise.race([fetch('banco.json', { cache: 'no-store' }), espera(8000).then(function () { return null; })]);
           const c = resp && resp.ok ? await resp.json() : null;
           if (c && c.app === 'slides-da-missa' && Array.isArray(c.itens)) {
-            c.itens.forEach(function (it) { if (it && /^[A-Za-z0-9_-]+$/.test(it.id || '') && (typeof it.texto === 'string' || typeof it.cifra === 'string')) Dados.itens.set(it.id, { id: it.id, titulo: String(it.titulo || 'Sem nome'), parte: String(it.parte || 'outro'), texto: String(it.texto || ''), cifra: String(it.cifra || ''), tom: String(it.tom || ''), obs: String(it.obs || ''), tempos: normalizarTempos(it.tempos), oficial: !!it.oficial, criado: it.criado || 0, atualizado: it.atualizado || 0 }); });
+            c.itens.forEach(function (it) { if (it && /^[A-Za-z0-9_-]+$/.test(it.id || '') && (typeof it.texto === 'string' || typeof it.cifra === 'string')) Dados.itens.set(it.id, { id: it.id, titulo: String(it.titulo || 'Sem nome'), parte: String(it.parte || 'outro'), texto: String(it.texto || ''), cifra: String(it.cifra || ''), tom: String(it.tom || ''), obs: String(it.obs || ''), link: String(it.link || ''), tempos: normalizarTempos(it.tempos), oficial: !!it.oficial, criado: it.criado || 0, atualizado: it.atualizado || 0 }); });
             const imgs = c.imagens || {};
             Object.keys(imgs).forEach(function (id) { if (/^[A-Za-z0-9_-]+$/.test(id) && imgs[id] && imgs[id].b64) Dados._img.set(id, Promise.resolve({ ext: imgs[id].ext === 'png' ? 'png' : 'jpeg', b64: String(imgs[id].b64) })); });
             if (!Dados.config && c.config) Dados.config = c.config;
@@ -980,7 +980,7 @@
             mostrarAba();
           } catch (e) {
             if (e && e.code === 'permission-denied') {
-              aviso('Sem permissão no Firestore. Publique o arquivo firestore.rules atualizado (v5) no Firebase Console e tente novamente.', 'erro');
+              aviso('Sem permissão no Firestore. Publique o arquivo firestore.rules atualizado (v7) no Firebase Console e tente novamente.', 'erro');
             } else {
               aviso(mensagemErro(e), 'erro');
             }
@@ -1258,7 +1258,13 @@
         h('button', { class: 'bt primario', type: 'button', onclick: function () { aplicar(false); } }, m.temPin ? 'Trocar PIN' : 'Proteger missa'))));
   }
 
-  function roteiro() { return (Dados.config && Array.isArray(Dados.config.roteiro) && Dados.config.roteiro.length) ? Dados.config.roteiro : C.roteiroPadrao(); }
+  function roteiro() {
+    const base = (Dados.config && Array.isArray(Dados.config.roteiro) && Dados.config.roteiro.length) ? Dados.config.roteiro : C.roteiroPadrao();
+    if (!base.some(function (p) { return p && p.k === 'avisos'; })) {
+      return base.concat([{ k: 'avisos', nome: 'Avisos paroquiais', curto: 'Avisos', secao: 'finais', modo: 'texto', fixo: false, negrito: false, ativo: false, padrao: '' }]);
+    }
+    return base;
+  }
   function estilo() { return Object.assign({ max: 48, maiusc: true, evitarQuebra: 0, pretoEntre: true, pretoNoFim: false, corNosSlides: true, exigirPareamento: true, msgEspera: 'Paróquia Sagrados Corações de Jesus e Maria' }, Dados.config && Dados.config.estilo); }
   // cores litúrgicas de alto contraste otimizadas para projeção em fundo preto
   const COR_SLIDE = { verde: '7CF5A8', roxo: 'DFB8FF', branco: 'FFE066', vermelho: 'FF948A', rosa: 'FFB6D9' };
@@ -1275,6 +1281,13 @@
     oracao_eucaristica: 1, rito_comunhao: 1, nao_sou_digno: 1,
     comunhao_espiritual: 1, consagracao: 1
   };
+  function normalizarLinkMidia(url) {
+    const s = String(url || '').trim();
+    if (!s) return '';
+    if (/^https?:\/\//i.test(s)) return s;
+    if (/^(?:www\.|youtu\.be\/|youtube\.com\/|open\.spotify\.com\/)/i.test(s)) return 'https://' + s;
+    return '';
+  }
   function ehParteMelodia(k) { return k === 'salmo' || k === 'aclamacao'; }
   function ehParteFixaSemCifra(k) {
     if (PARTES_FIXAS_SEM_CIFRA[k]) return true;
@@ -1729,7 +1742,15 @@
     desenharPrevia();
 
     cont.appendChild(h('div', { class: 'cifra-barra' },
-      h('div', { class: 'campo' }, h('span', null, 'Tom original'), h('div', { class: 'cifra-teste' }, selOrig, btDetectar)),
+      h('div', { class: 'campo' }, h('span', null, 'Tom original'), h('div', { class: 'cifra-teste' }, selOrig, btDetectar,
+        h('button', { class: 'bt mini', type: 'button', title: 'Remove cabeçalhos, tablaturas e diagramas do CifraClub', onclick: function () {
+          if (!st.cifra.trim()) { aviso('Cole a cifra primeiro.', 'erro'); return; }
+          const res = C.limparCifraCifraClub(st.cifra);
+          st.cifra = res.texto; ta.value = res.texto;
+          if (res.tom && !st.tom) { st.tom = res.tom; selOrig.value = res.tom; }
+          desenharTeste(); desenharPrevia();
+          aviso('Cifra limpa!' + (res.tom ? (' Tom: ' + res.tom) : ''));
+        } }, '✨ Limpar'))),
       boxTeste,
       h('div', { class: 'campo', style: 'margin-left:auto' }, h('span', null, 'Atalho'), btPuxarSlide)));
     cont.appendChild(h('div', { class: 'cifra-parte-grid' }, ta, previaBox));
@@ -1869,7 +1890,15 @@
     desenharPrevia();
 
     cont.appendChild(h('div', { class: 'cifra-barra' },
-      h('div', { class: 'campo' }, h('span', null, 'Tom original'), h('div', { class: 'cifra-teste' }, selOrig, btDetectar)),
+      h('div', { class: 'campo' }, h('span', null, 'Tom original'), h('div', { class: 'cifra-teste' }, selOrig, btDetectar,
+        h('button', { class: 'bt mini', type: 'button', title: 'Remove cabeçalhos, tablaturas e diagramas do CifraClub', onclick: function () {
+          if (!st.cifra.trim()) { aviso('Cole a cifra primeiro.', 'erro'); return; }
+          const res = C.limparCifraCifraClub(st.cifra);
+          st.cifra = res.texto; ta.value = res.texto;
+          if (res.tom && !st.tom) { st.tom = res.tom; selOrig.value = res.tom; }
+          desenharTeste(); desenharPrevia();
+          aviso('Cifra limpa!' + (res.tom ? (' Tom: ' + res.tom) : ''));
+        } }, '✨ Limpar'))),
       boxTeste));
     cont.appendChild(h('div', { class: 'cifra-parte-grid' }, ta, previaBox));
     cont.appendChild(h('div', { class: 'linha-botoes fim' },
@@ -2108,7 +2137,7 @@
       S.banco.categoria = categoriaDaParte(it.parte || 'outro');
       S.banco.parte = '';
       S.banco.sel = id;
-      S.banco.rascunho = { id: id, titulo: it.titulo || '', parte: it.parte || 'outro', texto: it.texto || '', cifra: it.cifra || '', tom: it.tom || '', obs: it.obs || '', tempos: normalizarTempos(it.tempos), oficial: !!it.oficial };
+      S.banco.rascunho = { id: id, titulo: it.titulo || '', parte: it.parte || 'outro', texto: it.texto || '', cifra: it.cifra || '', tom: it.tom || '', obs: it.obs || '', link: it.link || '', tempos: normalizarTempos(it.tempos), oficial: !!it.oficial };
       S.banco.sujo = false;
       S.banco.modo = modo || (ehParteFixaSemCifra(it.parte) ? 'slides' : 'slides');
       S.banco.tomTeste = '';
@@ -2225,12 +2254,26 @@
       if (location.hash !== alvoHash) history.replaceState(null, '', alvoHash);
     } catch (e) { /* ok */ }
 
+    let overscan = Number(lerLocal('telaoOverscan', 100));
+    if (!overscan || overscan < 86 || overscan > 100) overscan = 100;
     const elPalco = h('div', { class: 'remoto-palco' });
+    const lblMargem = h('span', { class: 'remoto-margem-lbl', title: 'Ajuste de margem/overscan para projetores ou TV Box que cortam as bordas' }, 'Margem ' + overscan + '%');
+    const aplicarOverscan = function (v) {
+      overscan = Math.max(86, Math.min(100, v));
+      gravarLocal('telaoOverscan', overscan);
+      elPalco.style.transform = overscan < 100 ? ('scale(' + (overscan / 100).toFixed(3) + ')') : '';
+      lblMargem.textContent = 'Margem ' + overscan + '%';
+    };
+    aplicarOverscan(overscan);
     const elDot = h('span', { class: 'palco-dot' });
     const elTxt = h('span', null, salaNome + ' · aguardando transmissão…');
     const salasDisp = salasTelao();
     const selSala = salasDisp.length > 1 ? h('select', { 'aria-label': 'Trocar sala do telão', onclick: function (e) { e.stopPropagation(); }, onchange: function (e) { abrirTelaoRemoto(e.target.value); } },
       salasDisp.map(function (sl) { return h('option', { value: sl.id, selected: sl.id === salaNorm }, sl.nome); })) : null;
+    const ctrlMargem = h('div', { class: 'remoto-margem', onclick: function (e) { e.stopPropagation(); } },
+      h('button', { class: 'bt', type: 'button', title: 'Diminuir área (evita cortar bordas)', onclick: function () { aplicarOverscan(overscan - 2); } }, '−'),
+      lblMargem,
+      h('button', { class: 'bt', type: 'button', title: 'Aumentar área até 100%', onclick: function () { aplicarOverscan(overscan + 2); } }, '+'));
     const btFs = h('button', { class: 'bt primario', type: 'button', onclick: function (e) { e.stopPropagation(); toggleFs(); } }, 'Tela cheia');
     const btCopiar = h('button', { class: 'bt', type: 'button', title: 'Copia o link direto deste Telão Remoto', onclick: async function (e) {
       e.stopPropagation();
@@ -2241,7 +2284,7 @@
     const btSair = h('button', { class: 'bt', type: 'button', onclick: function (e) { e.stopPropagation(); fechar(); } }, 'Sair');
     const elBar = h('div', { class: 'remoto-bar' },
       h('span', { class: 'remoto-st' }, elDot, elTxt),
-      selSala, btFs, btCopiar, btSair);
+      selSala, ctrlMargem, btFs, btCopiar, btSair);
     const raiz = h('div', { class: 'remoto', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Telão Remoto — ' + salaNome }, elPalco, elBar);
 
     let wakeLock = null;
@@ -2383,6 +2426,9 @@
       alertaTexto: '',
       mousePe: false,
       rolando: false,
+      soCifra: !!op.soCifra,
+      soMusicas: !!op.soMusicas,
+      capos: {},
       transmitindo: false,
       seguindo: false,
       salaAtual: resolverSalaId(opcoesPalco.sala || S.palcoOp.ultimaSala || salaPadraoId()),
@@ -2464,6 +2510,7 @@
     const btAlerta = h('button', { class: 'bt', type: 'button', title: 'Envia um aviso discreto no rodapé do telão sem sair do slide atual', onclick: function (e) { e.currentTarget.blur(); abrirModalAlertaPalco(); } }, 'Aviso');
     const btPreto = h('button', { class: 'bt', type: 'button', title: 'Deixa o telão todo preto sem perder o slide atual (atalho: B)', onclick: function (e) { e.currentTarget.blur(); alternarBlackout(); } }, 'Tela preta (B)');
     const btPe = h('button', { class: 'bt bt-so-desktop', type: 'button', title: 'Ativa o controle pelo pé (mouse ou pedal): clique esquerdo avança, direito volta (atalho: M)', onclick: function (e) { e.currentTarget.blur(); alternarMousePe(); } }, 'Modo Pedal (M)');
+    const btSoCifra = h('button', { class: 'bt' + (st.soCifra ? ' ativo' : ''), type: 'button', title: 'Oculta o painel de slides para a banda ver a cifra em tela inteira (atalho: C)', onclick: function (e) { e.currentTarget.blur(); alternarSoCifra(); } }, 'Só cifra');
     const btRotMob = h('button', { class: 'bt bt-palco-rot', type: 'button', title: 'Pular para qualquer música ou parte da missa', onclick: function (e) { e.currentTarget.blur(); abrirRoteiroMobile(); } }, '📋 Roteiro');
     const btSair = h('button', { class: 'bt quieto', type: 'button', onclick: function () { fechar(); } }, 'Sair (Esc)');
 
@@ -2494,7 +2541,7 @@
 
     el.appendChild(h('header', { class: 'palco-topo' },
       h('div', { class: 'palco-tit' }, h('strong', null, m.titulo || 'Missa'), elSalaTag, elRelogio),
-      h('div', { class: 'palco-ctrl' }, btRotMob, btTx, btLinkTx, btSeguir, btEspera, btAlerta, btPreto, btTelao, btPe, btSair)));
+      h('div', { class: 'palco-ctrl' }, btRotMob, btSoCifra, btTx, btLinkTx, btSeguir, btEspera, btAlerta, btPreto, btTelao, btPe, btSair)));
     el.appendChild(elAvisoVivo);
 
     el.appendChild(h('div', { class: 'palco-corpo' },
@@ -3073,11 +3120,24 @@
       const tituloParte = parteK === 'titulo' ? 'Abertura' : (info ? info.parte.nome : (cur ? cur.nome : ''));
       const tituloMusica = cf ? cf.titulo : (parteK === 'titulo' ? (m.titulo || 'Celebração') : tituloParte);
 
+      const capoAtual = Number(st.capos[parteK] || 0);
       const ferr = h('div', { class: 'palco-cifra-ferr' });
       if (temCifra && info) {
         const fonteTom = item || { titulo: cf.titulo, tom: cf.tomOrig, cifra: cf.cifra };
         const ct = controleTomParte(info.parte, m, fonteTom, false, function () { desenharCifraPalco(false); desenharRoteiroPalco(); });
         if (ct) ferr.appendChild(ct);
+        if (cf.tomOrig) {
+          const selCapo = h('select', { class: 'sel-capo' + (capoAtual ? ' ativo' : ''), 'aria-label': 'Capotraste (só no seu aparelho)', title: 'Mostra os acordes no formato do capotraste sem mudar o tom da missa',
+            onchange: function (e) { st.capos[parteK] = Number(e.target.value) || 0; desenharCifraPalco(false); } },
+            [0, 1, 2, 3, 4, 5, 6, 7].map(function (n) {
+              return h('option', { value: String(n), selected: n === capoAtual }, n === 0 ? 'Capo' : ('Capo ' + n));
+            }));
+          ferr.appendChild(selCapo);
+        }
+      }
+      const linkMidia = item && item.link ? normalizarLinkMidia(item.link) : '';
+      if (linkMidia) {
+        ferr.appendChild(h('a', { class: 'bt mini', href: linkMidia, target: '_blank', rel: 'noopener noreferrer', title: 'Abrir áudio / vídeo de referência em nova aba' }, '▶ Ouvir'));
       }
       ferr.appendChild(h('button', { class: 'bt mini', type: 'button', title: 'Diminuir letra da cifra', onclick: function (e) { e.currentTarget.blur(); op.fs = Math.max(11, (op.fs || 16) - 1); salvarOp(); elCifraCorpo.style.setProperty('--p-fs', op.fs + 'px'); } }, 'A−'));
       ferr.appendChild(h('button', { class: 'bt mini', type: 'button', title: 'Aumentar letra da cifra', onclick: function (e) { e.currentTarget.blur(); op.fs = Math.min(26, (op.fs || 16) + 1); salvarOp(); elCifraCorpo.style.setProperty('--p-fs', op.fs + 'px'); } }, 'A+'));
@@ -3100,16 +3160,19 @@
         ferr.appendChild(h('button', { class: 'bt quieto mini', type: 'button', title: 'Voltar cifra ao topo', onclick: function (e) { e.currentTarget.blur(); elCifraCorpo.scrollTop = 0; } }, 'Topo'));
       }
 
+      const tomOrig = temCifra ? cf.tomOrig : '';
+      const tomSoando = (temCifra && info) ? tomDaParte(info.parte, m, { tom: tomOrig, cifra: cf.cifra }) : '';
+      const tomExibido = (tomSoando && capoAtual > 0) ? C.deslocarTom(tomSoando, -capoAtual) : tomSoando;
+
       elCifraCab.appendChild(h('div', { class: 'palco-cifra-tit' },
         h('small', null, tituloParte),
         h('strong', null, tituloMusica),
+        (tomSoando && capoAtual > 0) ? h('span', { class: 'palco-capo-tag' }, 'Soando em ' + tomSoando + ' · Capo ' + capoAtual + ' (formato ' + tomExibido + ')') : null,
         cur && cur.separador ? h('span', { class: 'palco-aviso-preto' }, 'Telão preto · próxima música pronta abaixo') : null));
       elCifraCab.appendChild(ferr);
 
       if (temCifra) {
-        const tomOrig = cf.tomOrig;
-        const tomAtual = tomDaParte(info.parte, m, { tom: tomOrig, cifra: cf.cifra });
-        const textoFinal = (tomOrig && tomAtual) ? C.transporCifra(cf.cifra, tomOrig, tomAtual) : cf.cifra;
+        const textoFinal = (tomOrig && tomExibido) ? C.transporCifra(cf.cifra, tomOrig, tomExibido) : cf.cifra;
         const blocos = C.limparTextoCifra(textoFinal).replace(/\s+$/, '').split(/\n\s*\n/).filter(function (b) { return b.trim(); });
         blocos.forEach(function (bloco) {
           const dEst = h('div', { class: 'palco-est' }, elCifraPre(bloco));
@@ -3162,6 +3225,7 @@
       const cur = montada[st.idx];
       const listaEl = h('div', { class: 'palco-rot-sheet-lista' });
       listaRoteiro.forEach(function (reg) {
+        if (st.soMusicas && (reg.k === 'titulo' || reg.k === 'preces' || reg.k === 'avisos' || ehParteFixaSemCifra(reg.k))) return;
         const ativa = cur && cur.parte === reg.k;
         const infoR = resolverVivo(reg.k);
         const cfR = infoR ? cifraDaParte(infoR.parte, m, infoR.r) : null;
@@ -3182,16 +3246,25 @@
         h('div', { class: 'palco-rot-sheet' },
           h('div', { class: 'palco-rot-sheet-cab' },
             h('strong', null, 'Pular para música / parte'),
-            h('button', { class: 'bt mini quieto', type: 'button', onclick: fecharRoteiroMobile }, 'Fechar')),
+            h('div', { class: 'linha-botoes' },
+              h('button', { class: 'bt mini' + (st.soMusicas ? ' ativo' : ''), type: 'button', onclick: function () { st.soMusicas = !st.soMusicas; op.soMusicas = st.soMusicas; salvarOp(); abrirRoteiroMobile(); } }, st.soMusicas ? '♪ Só músicas ✓' : '♪ Só músicas'),
+              h('button', { class: 'bt mini quieto', type: 'button', onclick: fecharRoteiroMobile }, 'Fechar'))),
           listaEl));
       el.appendChild(drawerRot);
     };
 
     const desenharRoteiroPalco = function () {
       limpa(elRoteiro);
-      elRoteiro.appendChild(h('div', { class: 'palco-rot-cab' }, 'Roteiro da missa · clique para pular'));
+      elRoteiro.appendChild(h('div', { class: 'palco-rot-cab' },
+        h('span', null, 'Roteiro · clique para pular'),
+        h('button', { class: 'bt mini' + (st.soMusicas ? ' ativo' : ''), type: 'button', title: 'Mostra apenas os cantos, Salmo e Aclamação (oculta orações fixas)', onclick: function (e) {
+          e.currentTarget.blur();
+          st.soMusicas = !st.soMusicas; op.soMusicas = st.soMusicas; salvarOp();
+          desenharRoteiroPalco();
+        } }, st.soMusicas ? '♪ Só músicas ✓' : '♪ Só músicas')));
       const cur = montada[st.idx];
       listaRoteiro.forEach(function (reg) {
+        if (st.soMusicas && (reg.k === 'titulo' || reg.k === 'preces' || reg.k === 'avisos' || ehParteFixaSemCifra(reg.k))) return;
         const ativa = cur && cur.parte === reg.k;
         const infoR = resolverVivo(reg.k);
         const cfR = infoR ? cifraDaParte(infoR.parte, m, infoR.r) : null;
@@ -3277,6 +3350,15 @@
       if (st.modoEspera) st.blackout = false;
       atualizarTelaPalco();
     };
+    const alternarSoCifra = function (forcar) {
+      st.soCifra = typeof forcar === 'boolean' ? forcar : !st.soCifra;
+      op.soCifra = st.soCifra; salvarOp();
+      el.classList.toggle('so-cifra', st.soCifra);
+      btSoCifra.classList.toggle('ativo', st.soCifra);
+      btSoCifra.textContent = st.soCifra ? 'Mostrar slides' : 'Só cifra';
+    };
+    el.classList.toggle('so-cifra', st.soCifra);
+    if (st.soCifra) btSoCifra.textContent = 'Mostrar slides';
     const alternarMousePe = function (forcar) {
       st.mousePe = typeof forcar === 'boolean' ? forcar : !st.mousePe;
       btPe.classList.toggle('ativo', st.mousePe);
@@ -3297,6 +3379,7 @@
       else if (k === 'w' || k === 'W') { e.preventDefault(); alternarEspera(); }
       else if (k === 'r' || k === 'R') { e.preventDefault(); alternarRolagem(); }
       else if (k === 'm' || k === 'M') { e.preventDefault(); alternarMousePe(); }
+      else if (k === 'c' || k === 'C') { e.preventDefault(); alternarSoCifra(); }
       else if (k === 'Escape') {
         e.preventDefault();
         if (st.mousePe) alternarMousePe(false);
@@ -3437,7 +3520,9 @@
         h('button', { class: 'bt primario grande', type: 'button', id: 'bt-palco', title: 'Abre o painel do músico com cifra + controle de slides e telão na 2ª tela', onclick: abrirModoPalco }, 'Modo Palco'),
         h('button', { class: 'bt grande', type: 'button', id: 'bt-baixar', onclick: baixarPptx }, 'Baixar .pptx'),
         h('button', { class: 'bt grande', type: 'button', id: 'bt-cifras', onclick: abrirCadernoCifras }, 'Baixar cifras'),
-        h('button', { class: 'bt', type: 'button', onclick: copiarRoteiro }, 'Copiar roteiro')),
+        h('button', { class: 'bt', type: 'button', onclick: copiarRoteiro }, 'Copiar roteiro'),
+        h('button', { class: 'bt', type: 'button', title: 'Copia o roteiro completo com tons, observações e links do YouTube para enviar no WhatsApp antes do ensaio', onclick: copiarResumoEnsaio }, 'Resumo p/ ensaio'),
+        h('button', { class: 'bt', type: 'button', title: 'Mostra suas músicas mais tocadas e as esquecidas nas suas missas', onclick: abrirRelatorioRepertorio }, '📊 Meu repertório')),
       h('p', { class: 'faltas', id: 'telao-faltas', 'aria-live': 'polite' }),
       h('div', { class: 'fita', id: 'fita' }));
     raiz.appendChild(esquerda); raiz.appendChild(direita);
@@ -3800,6 +3885,8 @@
       const tagsPrev = elTagsTempos(it.tempos, false);
       if (tagsPrev) previa.appendChild(h('div', { style: 'margin-bottom:8px' }, tagsPrev));
       if (it.obs) previa.appendChild(h('p', { class: 'obs' }, it.obs));
+      const linkIt = normalizarLinkMidia(it.link);
+      if (linkIt) previa.appendChild(h('div', { style: 'margin-bottom:8px' }, h('a', { class: 'bt mini', href: linkIt, target: '_blank', rel: 'noopener noreferrer' }, '▶ Ouvir referência')));
       if (est.aba === 'cifra') {
         if (temCifra && !est.editandoCifra) {
           previa.appendChild(elCifraPre(it.cifra));
@@ -3842,7 +3929,14 @@
                 const det = C.detectarTom(rasc.cifra);
                 if (!det) { aviso('Não consegui detectar o tom ainda.', 'erro'); return; }
                 rasc.tom = det; selTom.value = det; aviso('Tom detectado: ' + det);
-              } }, 'Detectar')),
+              } }, 'Detectar'),
+              h('button', { class: 'bt mini', type: 'button', title: 'Remove cabeçalhos, tablaturas e diagramas do CifraClub', onclick: function () {
+                if (!rasc.cifra.trim()) { aviso('Cole a cifra primeiro.', 'erro'); return; }
+                const res = C.limparCifraCifraClub(rasc.cifra);
+                rasc.cifra = res.texto; ta.value = res.texto;
+                if (res.tom && !rasc.tom) { rasc.tom = res.tom; selTom.value = res.tom; }
+                aviso('Cifra limpa!' + (res.tom ? (' Tom: ' + res.tom) : ''));
+              } }, '✨ Limpar')),
             ta,
             h('div', { class: 'linha-botoes fim' },
               temCifra ? h('button', { class: 'bt quieto mini', type: 'button', onclick: function () { est.editandoCifra = false; mostrarPrevia(); } }, 'Cancelar') : null,
@@ -3969,6 +4063,8 @@
       const tags = elTagsTempos(it.tempos, false);
       if (tags) previa.appendChild(h('div', { style: 'margin-bottom:8px' }, tags));
       if (it.obs) previa.appendChild(h('p', { class: 'obs' }, it.obs));
+      const linkIt = normalizarLinkMidia(it.link);
+      if (linkIt) previa.appendChild(h('div', { style: 'margin-bottom:8px' }, h('a', { class: 'bt mini', href: linkIt, target: '_blank', rel: 'noopener noreferrer' }, '▶ Ouvir referência')));
       if (it.cifra && it.cifra.trim()) previa.appendChild(elCifraPre(it.cifra));
       else previa.appendChild(h('p', { class: 'vazio' }, 'Esta melodia ainda não tem cifra cadastrada.'));
     };
@@ -4096,25 +4192,176 @@
     finally { bts.forEach(function (b) { b.disabled = false; b.textContent = rotulo; }); }
   }
 
-  function textoDoRoteiro() {
+  function textoDoRoteiro(modoEnsaio) {
     const m = S.missa, uso = usoDosItens(), linhas = [];
-    linhas.push((m.titulo || 'Missa').trim() + (m.data ? ' — ' + dataBR(m.data) : ''));
+    const cab = (m.titulo || 'Missa').trim() + (m.data ? ' — ' + dataBR(m.data) : '');
+    if (modoEnsaio) {
+      linhas.push('🎶 *ENSAIO — ' + cab + '*');
+      if (m.ministerio) linhas.push('👥 ' + m.ministerio.trim());
+      linhas.push('');
+    } else {
+      linhas.push(cab);
+    }
     roteiro().forEach(function (p) {
       const r = resolver(p, m, uso);
       if (!r.ativo || !r.texto.trim()) return;
-      if (r.tipo === 'item') { if (!p.fixo) { const tm = r.item.cifra && r.item.cifra.trim() ? tomDaParte(p, m, r.item) : ''; linhas.push(p.nome + ': ' + (r.item.titulo || '') + (tm ? ' (Tom: ' + tm + ')' : '')); } else if (p.k === 'oracao_eucaristica') linhas.push(r.item.titulo || p.nome); }
-      else { const tm = r.cifra && r.cifra.trim() ? tomDaParte(p, m, { tom: r.tom, cifra: r.cifra }) : ''; linhas.push(p.nome + ': ' + C.textoPuro(r.texto).split('\n').filter(Boolean)[0] + (tm ? ' (Tom: ' + tm + ')' : '')); }
+      if (p.k === 'avisos') return;
+      if (r.tipo === 'item') {
+        if (!ehParteFixaSemCifra(p.k)) {
+          const tm = r.item.cifra && r.item.cifra.trim() ? tomDaParte(p, m, r.item) : '';
+          if (modoEnsaio) {
+            linhas.push('*' + p.nome + ':* ' + (r.item.titulo || '') + (tm ? ' *(Tom: ' + tm + ')*' : ''));
+            if (r.item.obs && r.item.obs.trim()) linhas.push('   ↳ _' + r.item.obs.trim() + '_');
+            const lk = normalizarLinkMidia(r.item.link);
+            if (lk) linhas.push('   ▶ ' + lk);
+          } else {
+            linhas.push(p.nome + ': ' + (r.item.titulo || '') + (tm ? ' (Tom: ' + tm + ')' : ''));
+          }
+        } else if (!modoEnsaio && p.k === 'oracao_eucaristica') {
+          linhas.push(r.item.titulo || p.nome);
+        }
+      } else {
+        const cf = cifraDaParte(p, m, r);
+        const tm = (cf && cf.cifra && cf.cifra.trim()) ? tomDaParte(p, m, { tom: cf.tomOrig, cifra: cf.cifra }) : '';
+        const prim = C.textoPuro(r.texto).split('\n').filter(Boolean)[0] || '';
+        if (modoEnsaio) {
+          linhas.push('*' + p.nome + ':* ' + prim + (tm ? ' *(Tom: ' + tm + ')*' : ''));
+          if (cf && cf.origem === 'melodia' && cf.item) {
+            linhas.push('   ↳ _Melodia: ' + (cf.item.titulo || '') + (cf.item.obs ? ' · ' + cf.item.obs : '') + '_');
+            const lk = normalizarLinkMidia(cf.item.link);
+            if (lk) linhas.push('   ▶ ' + lk);
+          }
+        } else {
+          linhas.push(p.nome + ': ' + prim + (tm ? ' (Tom: ' + tm + ')' : ''));
+        }
+      }
     });
     return linhas.join('\n');
   }
   async function copiarRoteiro() {
-    const txt = textoDoRoteiro();
+    const txt = textoDoRoteiro(false);
     try { await navigator.clipboard.writeText(txt); aviso('Roteiro copiado. É só colar no grupo.'); }
     catch (e) {
       const ta = h('textarea', { class: 'copia', rows: '14', readonly: true, 'data-foco': true }); ta.value = txt;
       abrirJanela('Roteiro da missa', h('div', null, h('p', null, 'Selecione o texto e copie:'), ta));
       setTimeout(function () { ta.select(); }, 60);
     }
+  }
+  async function copiarResumoEnsaio() {
+    const txt = textoDoRoteiro(true);
+    try { await navigator.clipboard.writeText(txt); aviso('Resumo de ensaio copiado (com tons, obs e links)!'); }
+    catch (e) {
+      const ta = h('textarea', { class: 'copia', rows: '16', readonly: true, 'data-foco': true }); ta.value = txt;
+      abrirJanela('Resumo para ensaio (WhatsApp)', h('div', null, h('p', null, 'Selecione o texto e copie para o grupo:'), ta));
+      setTimeout(function () { ta.select(); }, 60);
+    }
+  }
+
+  /** Relatório rápido de repertório POR USUÁRIO: mais tocadas (90d) e esquecidas (>60d ou nunca tocadas) */
+  function abrirRelatorioRepertorio() {
+    const temConta = Dados.modo === 'firebase' && !!Dados.usuario;
+    const minhasMissas = Array.from(Dados.missas.values()).filter(function (m) {
+      return temConta ? missaEhMinha(m) : true;
+    });
+    const hoje = hojeISO();
+    const cont90 = new Map();
+    const ultUso = new Map();
+    minhasMissas.forEach(function (m) {
+      const dt = m.data || '';
+      const d = dt ? diasDesdeUso(dt, hoje) : 9999;
+      const e = m.escolhas || {};
+      Object.keys(e).forEach(function (k) {
+        const esc = e[k];
+        if (!esc) return;
+        const id = esc.m === 'item' ? esc.id : (esc.m === 'texto' && esc.melodiaId ? esc.melodiaId : '');
+        if (!id) return;
+        if (!ultUso.has(id) || ultUso.get(id) < dt) ultUso.set(id, dt);
+        if (d >= 0 && d <= 90) cont90.set(id, (cont90.get(id) || 0) + 1);
+      });
+    });
+
+    const musicasBanco = Array.from(Dados.itens.values()).filter(function (it) {
+      return categoriaDaParte(it.parte) === 'musicas';
+    });
+    const maisTocadas = [];
+    cont90.forEach(function (qtd, id) {
+      const it = Dados.itens.get(id);
+      if (it && categoriaDaParte(it.parte) === 'musicas') {
+        maisTocadas.push({ it: it, qtd: qtd, ult: ultUso.get(id) || '' });
+      }
+    });
+    maisTocadas.sort(function (a, b) { return b.qtd - a.qtd || (b.ult || '').localeCompare(a.ult || ''); });
+
+    let abaRep = 'mais';
+    let filtroParte = '';
+    const cont = h('div', { class: 'rep-wrap' });
+    const partesMus = roteiro().filter(function (p) { return categoriaDaParte(p.k) === 'musicas'; });
+
+    const desenhar = function () {
+      limpa(cont);
+      cont.appendChild(h('div', { class: 'rep-cab' },
+        h('p', { class: 'apagado' }, temConta
+          ? ('Baseado nas ' + plural(minhasMissas.length, 'sua missa guardada', 'suas missas guardadas') + ' (' + (nomeUsuarioAtual() || 'sua conta') + ').')
+          : ('Mostrando ' + plural(minhasMissas.length, 'missa', 'missas') + ' disponíveis. Entre na sua conta para ver apenas o seu histórico pessoal.')),
+        h('div', { class: 'rep-controles' },
+          h('div', { class: 'seg-ctrl', role: 'tablist' },
+            h('button', { type: 'button', role: 'tab', class: abaRep === 'mais' ? 'sel' : '', onclick: function () { abaRep = 'mais'; desenhar(); } }, '🔥 Mais tocadas (90d) · ' + maisTocadas.length),
+            h('button', { type: 'button', role: 'tab', class: abaRep === 'esq' ? 'sel' : '', onclick: function () { abaRep = 'esq'; desenhar(); } }, '💤 Esquecidas (+60d / nunca)')),
+          h('select', { 'aria-label': 'Filtrar por parte', onchange: function (e) { filtroParte = e.target.value; desenhar(); } },
+            h('option', { value: '', selected: !filtroParte }, 'Todas as partes'),
+            partesMus.map(function (p) { return h('option', { value: p.k, selected: filtroParte === p.k }, p.nome); })))));
+
+      const lista = h('div', { class: 'rep-lista' });
+      if (abaRep === 'mais') {
+        const filtradas = filtroParte ? maisTocadas.filter(function (x) { return x.it.parte === filtroParte; }) : maisTocadas;
+        if (!filtradas.length) {
+          lista.appendChild(h('p', { class: 'vazio' }, minhasMissas.length
+            ? 'Nenhuma música tocada nos últimos 90 dias com esse filtro.'
+            : 'Você ainda não tem missas salvas na sua conta para gerar o relatório.'));
+        } else {
+          filtradas.slice(0, 30).forEach(function (x) {
+            const lk = normalizarLinkMidia(x.it.link);
+            lista.appendChild(h('div', { class: 'rep-row' },
+              h('div', { class: 'rep-info' },
+                h('strong', null, x.it.titulo || 'Sem nome'),
+                h('small', null, nomeDaParte(x.it.parte) + (x.ult ? ' · última vez em ' + dataBR(x.ult) : ''))),
+              h('div', { class: 'linha-botoes' },
+                h('span', { class: 'etiqueta sua' }, x.qtd + '×'),
+                lk ? h('a', { class: 'bt mini quieto', href: lk, target: '_blank', rel: 'noopener noreferrer' }, '▶') : null,
+                h('button', { class: 'bt mini', type: 'button', onclick: function () { fecharJanela(); editarItemNoBanco(x.it.id); } }, 'Abrir'))));
+          });
+        }
+      } else {
+        const esquecidas = musicasBanco.filter(function (it) {
+          if (filtroParte && it.parte !== filtroParte) return false;
+          const u = ultUso.get(it.id);
+          if (!u) return true;
+          return diasDesdeUso(u, hoje) > 60;
+        }).map(function (it) {
+          const u = ultUso.get(it.id) || '';
+          return { it: it, ult: u, dias: u ? diasDesdeUso(u, hoje) : 99999 };
+        }).sort(function (a, b) {
+          return (a.ult ? 0 : 1) - (b.ult ? 0 : 1) || b.dias - a.dias || compara(a.it.titulo || '', b.it.titulo || '');
+        });
+        if (!esquecidas.length) {
+          lista.appendChild(h('p', { class: 'vazio' }, 'Nenhuma música esquecida encontrada com esse filtro!'));
+        } else {
+          esquecidas.slice(0, 60).forEach(function (x) {
+            const lk = normalizarLinkMidia(x.it.link);
+            lista.appendChild(h('div', { class: 'rep-row' },
+              h('div', { class: 'rep-info' },
+                h('strong', null, x.it.titulo || 'Sem nome'),
+                h('small', null, nomeDaParte(x.it.parte) + (x.ult ? (' · última vez em ' + dataBR(x.ult) + ' (há ' + x.dias + ' dias)') : ' · nunca tocada nas suas missas'))),
+              h('div', { class: 'linha-botoes' },
+                lk ? h('a', { class: 'bt mini quieto', href: lk, target: '_blank', rel: 'noopener noreferrer' }, '▶') : null,
+                h('button', { class: 'bt mini', type: 'button', onclick: function () { fecharJanela(); editarItemNoBanco(x.it.id); } }, 'Abrir'))));
+          });
+        }
+      }
+      cont.appendChild(lista);
+    };
+    desenhar();
+    abrirJanela('📊 Meu repertório', cont, { larga: true });
   }
 
   /* ───────────── aba: Banco ───────────── */
@@ -4219,10 +4466,10 @@
     if (id) {
       const it = Dados.itens.get(id); if (!it) return;
       b.sel = id;
-      b.rascunho = { id: id, titulo: it.titulo || '', parte: it.parte || 'outro', texto: it.texto || '', cifra: it.cifra || '', tom: it.tom || '', obs: it.obs || '', tempos: normalizarTempos(it.tempos), oficial: !!it.oficial };
+      b.rascunho = { id: id, titulo: it.titulo || '', parte: it.parte || 'outro', texto: it.texto || '', cifra: it.cifra || '', tom: it.tom || '', obs: it.obs || '', link: it.link || '', tempos: normalizarTempos(it.tempos), oficial: !!it.oficial };
     } else {
       b.sel = '';
-      b.rascunho = { id: '', titulo: '', parte: parteNova || 'entrada', texto: '', cifra: '', tom: '', obs: '', tempos: (b.tempo && b.tempo !== '__sem__') ? [b.tempo] : [], oficial: false };
+      b.rascunho = { id: '', titulo: '', parte: parteNova || 'entrada', texto: '', cifra: '', tom: '', obs: '', link: '', tempos: (b.tempo && b.tempo !== '__sem__') ? [b.tempo] : [], oficial: false };
     }
     b.sujo = false;
     const fixaSemC = ehParteFixaSemCifra(b.rascunho.parte) && !(b.rascunho.cifra && b.rascunho.cifra.trim());
@@ -4323,6 +4570,22 @@
           ehParteMelodia(r.parte) ? 'Cifra / Melodia' : 'Cifra', r.cifra.trim() ? h('span', { class: 'conta' }, tomAtualOrig || '♪') : null)));
     }
 
+    const criarCampoObsLink = function () {
+      const linkVal = normalizarLinkMidia(r.link);
+      const btOuvir = h('a', { class: 'bt mini' + (linkVal ? '' : ' oculto'), href: linkVal || '#', target: '_blank', rel: 'noopener noreferrer', title: 'Abrir referência em nova aba' }, '▶ Ouvir');
+      return h('div', { class: 'ed-obs-grid' },
+        h('label', { class: 'campo', for: 'ed-obs' }, h('span', null, 'Observações'),
+          h('input', { id: 'ed-obs', type: 'text', value: r.obs, placeholder: 'Capotraste, ritmo, autor, quando costuma usar', autocomplete: 'off', oninput: function (e) { r.obs = e.target.value; sujou(); } })),
+        !ehParteFixaSemCifra(r.parte) ? h('label', { class: 'campo', for: 'ed-link' }, h('span', null, 'Link de referência (YouTube / áudio)'),
+          h('div', { class: 'ed-link-row' },
+            h('input', { id: 'ed-link', type: 'text', value: r.link || '', placeholder: 'https://youtu.be/...', autocomplete: 'off', oninput: function (e) {
+              r.link = e.target.value; sujou();
+              const ok = normalizarLinkMidia(r.link);
+              btOuvir.classList.toggle('oculto', !ok);
+              if (ok) btOuvir.href = ok;
+            } }),
+            btOuvir)) : null);
+    };
     if (b.modo === 'cifra') {
       const previaCifra = h('div', { class: 'cifra-previa-box', id: 'ed-cifra-previa' });
       const desenharPreviaCifra = function () {
@@ -4378,7 +4641,16 @@
       } }, 'Detectar');
       const barra = h('div', { class: 'cifra-barra' },
         h('div', { class: 'campo' }, h('span', null, 'Tom original da cifra'),
-          h('div', { class: 'cifra-teste' }, selOrig, btDetectar)),
+          h('div', { class: 'cifra-teste' }, selOrig, btDetectar,
+            h('button', { class: 'bt mini', type: 'button', title: 'Remove cabeçalhos, tablaturas e diagramas do CifraClub', onclick: function () {
+              if (!r.cifra.trim()) { aviso('Cole a cifra primeiro.', 'erro'); return; }
+              const res = C.limparCifraCifraClub(r.cifra);
+              r.cifra = res.texto;
+              const elTa = $('#ed-cifra'); if (elTa) elTa.value = res.texto;
+              if (res.tom && !r.tom) { r.tom = res.tom; selOrig.value = res.tom; }
+              sujou(); desenharTesteTom(); desenharPreviaCifra();
+              aviso('Cifra limpa!' + (res.tom ? (' Tom: ' + res.tom) : ''));
+            } }, '✨ Limpar'))),
         boxTeste,
         h('div', { class: 'campo', style: 'margin-left:auto' }, h('span', null, 'Atalho'), btExtrair));
       desenharTesteTom();
@@ -4405,8 +4677,7 @@
               h('dt', null, 'Intro / Solo'), h('dd', null, 'linhas como Intro: G D/F# Em C ou [Intro] G D Em C também são transpostas'),
               h('dt', null, '[G]no meio'), h('dd', null, 'acordes entre colchetes dentro da frase também funcionam'),
               h('dt', null, 'Tom original'), h('dd', null, 'se ficar em branco, o app tenta detectar o tom sozinho; você pode corrigir quando quiser'))),
-          h('label', { class: 'campo', for: 'ed-obs' }, h('span', null, 'Observações'),
-            h('input', { id: 'ed-obs', type: 'text', value: r.obs, placeholder: 'Capotraste, ritmo, autor, quando costuma usar', autocomplete: 'off', oninput: function (e) { r.obs = e.target.value; sujou(); } }))),
+          criarCampoObsLink()),
         previaCifra));
       desenharPreviaCifra();
     } else {
@@ -4436,8 +4707,7 @@
               h('dt', null, '_'), h('dd', null, 'linha vazia dentro do slide'),
               h('dt', null, '---'), h('dd', null, 'slide preto'),
               h('dt', null, '< linha'), h('dd', null, 'crédito pequeno no rodapé'))),
-          h('label', { class: 'campo', for: 'ed-obs' }, h('span', null, 'Observações'),
-            h('input', { id: 'ed-obs', type: 'text', value: r.obs, placeholder: 'Capotraste, ritmo, autor, quando costuma usar', autocomplete: 'off', oninput: function (e) { r.obs = e.target.value; sujou(); } }))),
+          criarCampoObsLink()),
         previa));
       limpa(previa).appendChild(elPrevia(r.texto));
     }
@@ -4445,7 +4715,7 @@
     const u = r.id ? uso.get(r.id) : null;
     caixa.appendChild(h('div', { class: 'ed-acoes' },
       h('button', { class: 'bt primario', type: 'button', id: 'ed-salvar', disabled: travItem, onclick: salvarRascunho }, r.id ? 'Salvar' : 'Guardar no banco'),
-      r.id ? h('button', { class: 'bt', type: 'button', onclick: function () { b.sel = ''; b.rascunho = { id: '', titulo: (r.titulo || '') + ' (cópia)', parte: r.parte, texto: r.texto, cifra: r.cifra || '', tom: r.tom || '', obs: r.obs, tempos: normalizarTempos(r.tempos), oficial: false }; b.sujo = true; desenharListaBanco(); desenharEditor(); } }, 'Duplicar') : null,
+      r.id ? h('button', { class: 'bt', type: 'button', onclick: function () { b.sel = ''; b.rascunho = { id: '', titulo: (r.titulo || '') + ' (cópia)', parte: r.parte, texto: r.texto, cifra: r.cifra || '', tom: r.tom || '', obs: r.obs, link: r.link || '', tempos: normalizarTempos(r.tempos), oficial: false }; b.sujo = true; desenharListaBanco(); desenharEditor(); } }, 'Duplicar') : null,
       (ehCoordenador() && Dados.modo === 'firebase') ? h('label', { class: 'marca', title: 'Protege este item contra edição ou exclusão de outros músicos' },
         h('input', { type: 'checkbox', checked: !!r.oficial, onchange: function (e) { r.oficial = e.target.checked; sujou(); } }), '★ Oficial') : null,
       r.id ? h('button', { class: 'bt quieto perigo', type: 'button', disabled: travItem, onclick: async function () {
@@ -4468,7 +4738,7 @@
     const cifraLimpa = String(r.cifra || '').replace(/\s+$/, '');
     const tomFinal = C.canonizarTom(r.tom) || (cifraLimpa ? C.detectarTom(cifraLimpa) : '');
     if (!podeEditarItem(r)) { abrirModalCoordenador(); return; }
-    const item = { id: r.id || novoId('i'), titulo: titulo, parte: r.parte, texto: r.texto.replace(/\s+$/, ''), cifra: cifraLimpa, tom: tomFinal, obs: r.obs.trim(), tempos: normalizarTempos(r.tempos), oficial: !!r.oficial, criado: antigo ? antigo.criado : Date.now() };
+    const item = { id: r.id || novoId('i'), titulo: titulo, parte: r.parte, texto: r.texto.replace(/\s+$/, ''), cifra: cifraLimpa, tom: tomFinal, obs: r.obs.trim(), link: normalizarLinkMidia(r.link) || String(r.link || '').trim(), tempos: normalizarTempos(r.tempos), oficial: !!r.oficial, criado: antigo ? antigo.criado : Date.now() };
     try {
       await Dados.salvarItem(item);
       b.sel = item.id; r.id = item.id; r.titulo = titulo; r.tom = tomFinal; b.sujo = false;
@@ -4842,7 +5112,8 @@
             (Dados.modo === 'firebase' && nLocais > 0) ? h('button', { class: 'bt', type: 'button', onclick: enviarLocalParaNuvem }, 'Enviar banco local p/ nuvem (' + nLocais + ')') : null,
             Array.from(Dados.itens.values()).some(function (it) { return it.cifra && it.cifra.trim(); })
               ? h('button', { class: 'bt', type: 'button', title: 'Reanalisa o campo harmônico de todas as cifras guardadas no banco', onclick: recalcularTonsBanco }, 'Recalcular tons das cifras')
-              : null)));
+              : null,
+            h('button', { class: 'bt', type: 'button', title: 'Procura músicas com título ou letra muito parecidos no banco', onclick: abrirDetectorDuplicadas }, 'Verificar duplicadas'))));
 
         if (!(credAtual && credAtual.origem === 'html')) {
           const textoCredAtual = credAtual ? JSON.stringify({
@@ -4930,6 +5201,141 @@
     } catch (e) { aviso(mensagemErro(e) + ' (' + n + ' enviados)', 'erro'); }
     mostrarAba();
   }
+
+  function abrirDetectorDuplicadas() {
+    const itens = Array.from(Dados.itens.values());
+    const pares = [];
+    const vistos = new Set();
+    const palavras = function (s) {
+      return C.normalizar(s).split(' ').filter(function (w) { return w.length >= 3; });
+    };
+    const jaccard = function (a, b) {
+      if (!a.length || !b.length) return 0;
+      const sa = new Set(a), sb = new Set(b);
+      let inter = 0;
+      sa.forEach(function (w) { if (sb.has(w)) inter++; });
+      return inter / (sa.size + sb.size - inter);
+    };
+    const meta = itens.map(function (it) {
+      return {
+        it: it,
+        tNorm: C.normalizar(it.titulo),
+        tWords: palavras(it.titulo),
+        cTexto: C.chaveTexto(it.texto)
+      };
+    });
+    for (let i = 0; i < meta.length; i++) {
+      for (let j = i + 1; j < meta.length; j++) {
+        const a = meta[i], b = meta[j];
+        let motivo = '';
+        if (a.tNorm && a.tNorm === b.tNorm) motivo = 'Título idêntico';
+        else if (a.cTexto && a.cTexto.length >= 24 && a.cTexto === b.cTexto) motivo = 'Letra idêntica';
+        else if (a.tNorm.length >= 8 && b.tNorm.length >= 8 && (a.tNorm.indexOf(b.tNorm) >= 0 || b.tNorm.indexOf(a.tNorm) >= 0) && a.it.parte === b.it.parte) motivo = 'Título muito parecido';
+        else if (a.it.parte === b.it.parte && jaccard(a.tWords, b.tWords) >= 0.72) motivo = 'Título semelhante';
+        if (motivo) {
+          const key = a.it.id < b.it.id ? (a.it.id + ':' + b.it.id) : (b.it.id + ':' + a.it.id);
+          if (!vistos.has(key)) { vistos.add(key); pares.push({ a: a.it, b: b.it, motivo: motivo }); }
+        }
+      }
+    }
+
+    const cont = h('div', { class: 'pin-form' });
+    if (!pares.length) {
+      cont.appendChild(h('p', { class: 'ok' }, '✓ Nenhuma música duplicada ou muito parecida encontrada no banco!'));
+    } else {
+      cont.appendChild(h('p', { class: 'apagado' }, 'Encontrei ' + plural(pares.length, 'possível duplicidade', 'possíveis duplicidades') + '. Compare cada par antes de apagar.'));
+      const lista = h('div', { class: 'dup-lista' });
+      const cardItem = function (it) {
+        const nSld = C.apararBrancos(C.parseTexto(it.texto)).length;
+        const temCif = !!(it.cifra && it.cifra.trim());
+        return h('div', { class: 'dup-item' },
+          h('div', { class: 'dup-item-info' },
+            h('strong', null, it.titulo || 'Sem nome'),
+            h('small', null, nomeDaParte(it.parte) + ' · ' + plural(nSld, 'slide', 'slides') + (temCif ? ' · ♪ cifra' : ' · sem cifra') + (it.oficial ? ' · ★ oficial' : ''))),
+          h('div', { class: 'linha-botoes' },
+            h('button', { class: 'bt mini', type: 'button', onclick: function () { fecharJanela(); editarItemNoBanco(it.id); } }, 'Abrir'),
+            podeEditarItem(it) ? h('button', { class: 'bt mini quieto perigo', type: 'button', onclick: async function () {
+              if (!(await confirmar('Apagar duplicada', 'Apagar "' + (it.titulo || 'Sem nome') + '" do banco?', 'Apagar', true))) { abrirDetectorDuplicadas(); return; }
+              try { await Dados.apagarItem(it.id); aviso('Item apagado.'); } catch (e) { aviso(mensagemErro(e), 'erro'); }
+              abrirDetectorDuplicadas();
+            } }, 'Apagar') : null));
+      };
+      pares.forEach(function (par) {
+        lista.appendChild(h('div', { class: 'dup-par' },
+          h('div', { class: 'dup-motivo' }, par.motivo),
+          cardItem(par.a),
+          cardItem(par.b)));
+      });
+      cont.appendChild(lista);
+    }
+    abrirJanela('Detector de duplicadas', cont, { larga: true });
+  }
+
+  /** Busca rápida global (Ctrl+K / Cmd+K) em músicas e missas */
+  function abrirBuscaRapida() {
+    if (palcoAtivo || remotoAtivo) return;
+    let termo = '', selIdx = 0, resultados = [];
+    const inp = h('input', { type: 'search', class: 'cmdk-input', placeholder: 'Buscar música, cifra, melodia ou missa… (↑↓ e Enter)', 'data-foco': true,
+      oninput: function (e) { termo = e.target.value; selIdx = 0; desenhar(); },
+      onkeydown: function (e) {
+        if (e.key === 'ArrowDown') { e.preventDefault(); selIdx = Math.min(resultados.length - 1, selIdx + 1); atualizarSel(); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); selIdx = Math.max(0, selIdx - 1); atualizarSel(); }
+        else if (e.key === 'Enter' && resultados[selIdx]) { e.preventDefault(); resultados[selIdx].acao(); }
+      } });
+    const lista = h('div', { class: 'cmdk-lista', role: 'listbox' });
+
+    const atualizarSel = function () {
+      lista.querySelectorAll('.cmdk-item').forEach(function (el, idx) {
+        el.classList.toggle('sel', idx === selIdx);
+        if (idx === selIdx && el.scrollIntoView) { try { el.scrollIntoView({ block: 'nearest' }); } catch (e) {} }
+      });
+    };
+
+    const desenhar = function () {
+      limpa(lista);
+      resultados = [];
+      const q = C.normalizar(termo);
+      const missas = Array.from(Dados.missas.values()).sort(function (a, b) { return (b.data || '').localeCompare(a.data || ''); });
+      missas.forEach(function (ms) {
+        if (q && C.normalizar(ms.titulo).indexOf(q) < 0 && C.normalizar(ms.ministerio || '').indexOf(q) < 0 && C.normalizar(dataBR(ms.data)).indexOf(q) < 0) return;
+        if (resultados.length < (q ? 8 : 4)) {
+          resultados.push({
+            tipo: 'Missa',
+            titulo: ms.titulo || 'Sem título',
+            sub: (ms.ministerio ? ms.ministerio + ' · ' : '') + dataBR(ms.data),
+            acao: function () { fecharJanela(); abrirMissa(ms); }
+          });
+        }
+      });
+      const itens = Array.from(Dados.itens.values()).sort(function (a, b) { return compara(a.titulo || '', b.titulo || ''); });
+      let nIt = 0;
+      itens.forEach(function (it) {
+        if (nIt >= (q ? 20 : 10)) return;
+        if (q && C.normalizar(it.titulo).indexOf(q) < 0 && C.normalizar(C.textoPuro(it.texto)).indexOf(q) < 0 && C.normalizar(it.cifra || '').indexOf(q) < 0 && C.normalizar(textoTemposNorm(it)).indexOf(q) < 0) return;
+        nIt++;
+        const tom = (it.cifra && it.cifra.trim()) ? tomOriginalDoItem(it) : '';
+        resultados.push({
+          tipo: nomeDaParte(it.parte),
+          titulo: it.titulo || 'Sem nome',
+          sub: (tom ? '♪ ' + tom + ' · ' : '') + (categoriaDaParte(it.parte) === 'melodias' ? 'Melodia' : (categoriaDaParte(it.parte) === 'fixas' ? 'Parte fixa' : 'Banco')),
+          acao: function () { fecharJanela(); editarItemNoBanco(it.id); }
+        });
+      });
+
+      if (!resultados.length) {
+        lista.appendChild(h('p', { class: 'vazio' }, 'Nada encontrado para "' + termo + '".'));
+        return;
+      }
+      resultados.forEach(function (res, idx) {
+        lista.appendChild(h('button', { type: 'button', class: 'cmdk-item' + (idx === selIdx ? ' sel' : ''), onclick: res.acao },
+          h('div', { class: 'cmdk-txt' }, h('strong', null, res.titulo), h('small', null, res.sub)),
+          h('span', { class: 'etiqueta' }, res.tipo)));
+      });
+    };
+    desenhar();
+    abrirJanela('Busca rápida (Ctrl+K)', h('div', { class: 'cmdk-wrap' }, inp, lista));
+  }
+
   async function recalcularTonsBanco() {
     const mudancas = [];
     Dados.itens.forEach(function (it) {
@@ -4971,7 +5377,7 @@
       for (const id of Object.keys(imgs)) { if (imgs[id] && imgs[id].b64 && /^[A-Za-z0-9_-]+$/.test(id)) { const ja = await Dados.imagem(id); if (!ja) { Dados._img.delete(id); await Dados.salvarImagem(id, { ext: imgs[id].ext === 'png' ? 'png' : 'jpeg', b64: String(imgs[id].b64) }); } } }
       for (const it of novos) {
         if (!/^[A-Za-z0-9_-]+$/.test(it.id)) continue;
-        await Dados.salvarItem({ id: it.id, titulo: String(it.titulo || 'Sem nome'), parte: String(it.parte || 'outro'), texto: String(it.texto || ''), cifra: String(it.cifra || ''), tom: String(it.tom || ''), obs: String(it.obs || ''), tempos: normalizarTempos(it.tempos), criado: it.criado || Date.now() });
+        await Dados.salvarItem({ id: it.id, titulo: String(it.titulo || 'Sem nome'), parte: String(it.parte || 'outro'), texto: String(it.texto || ''), cifra: String(it.cifra || ''), tom: String(it.tom || ''), obs: String(it.obs || ''), link: String(it.link || ''), tempos: normalizarTempos(it.tempos), criado: it.criado || Date.now() });
         n++; if (Dados.modo === 'nuvem') await espera(120);
       }
       for (const m of (c.missas || [])) {
@@ -5561,20 +5967,20 @@
     const passosTour = [
       {
         aba: 'montar', sel: null,
-        titulo: 'Bem-vindo ao Slides da Missa!',
-        texto: 'Em 1 minuto você vai conhecer todo o sistema atualizado: contas por usuário, montagem de missas, cifras transpostas, Modo Palco e Telão Remoto multi-salas.',
+        titulo: 'Bem-vindo ao Slides da Missa (v7)!',
+        texto: 'Em 1 minuto você vai conhecer todo o sistema: contas por usuário, Banco em 3 abas (Músicas, Melodias e Fixas), cifras com Capotraste, Modo Palco, Telão Remoto multi-salas e relatório pessoal de repertório.',
         dica: 'Use os botões Próximo / Voltar abaixo (ou as setas ← → do teclado).'
       },
       {
         aba: 'montar', sel: '#topo-dir',
-        titulo: '1. Sua Conta, Permissões e Telão Remoto',
-        texto: 'No canto superior direito você entra com Google ou e-mail/senha. Contas novas nascem pendentes até um Administrador aprovar. Ao lado fica o botão "📺 Telão" para abrir o receptor do projetor na sala desejada.',
+        titulo: '1. Busca Rápida (Ctrl+K), Telão e Conta',
+        texto: 'No canto superior direito você tem a lupa 🔍 (atalho Ctrl+K para buscar qualquer música ou missa), o botão "📺 Telão" (receptor do projetor com ajuste de margem/overscan) e sua Conta (Google ou e-mail/senha).',
         dica: 'Mesmo sem fazer login, o banco de músicas e as missas carregam para consulta e projeção local.'
       },
       {
         aba: 'montar', sel: selNav,
         titulo: '2. Navegação (PC e Celular)',
-        texto: 'Alterne entre "Montar missa", "Banco" (músicas e cifras), "Importar" (.pptx antigos) e "Como usar". No celular, este menu fica fixo na barra inferior para facilitar o uso com o polegar.',
+        texto: 'Alterne entre "Montar missa", "Banco" (separado em Músicas, Melodias e Fixas), "Importar" (.pptx antigos) e "Como usar". No celular, este menu fica fixo na barra inferior.',
         dica: 'A aba "Ajustes" aparece apenas para Coordenadores e Administradores.'
       },
       {
@@ -5585,15 +5991,15 @@
       },
       {
         aba: 'montar', sel: '.col-roteiro > .linha-botoes',
-        titulo: '4. Minhas missas, Todas e proteção',
-        texto: 'Em "Missas anteriores" você pode alternar entre "Minhas missas" e "Todas da paróquia". Ninguém consegue alterar a missa de outro usuário — mas qualquer músico pode ver, baixar ou clicar em "Duplicar para mim".',
-        dica: 'Tudo o que você edita é salvo na nuvem automaticamente após 1 segundo.'
+        titulo: '4. Minhas missas, Duplicar e Ocultar fixas',
+        texto: 'Use "Missas anteriores" para ver "Minhas missas" ou "Todas", "Duplicar missa" para copiar um roteiro para outro horário, e "Ocultar fixas" para esconder partes fixas já preenchidas e focar só nos cantos.',
+        dica: 'A preferência "Ocultar fixas" fica salva na sua conta e sincroniza entre PC e celular!'
       },
       {
         aba: 'montar', sel: '#roteiro',
-        titulo: '5. Escolher músicas, tempos litúrgicos e tons',
-        texto: 'Desmarque a caixinha à esquerda para pular uma parte (ex.: Glória na Quaresma). Clique em "Escolher…" para filtrar por Tempo litúrgico ou buscar por letra, e ajuste o tom em − [Tom] +.',
-        dica: 'Em Salmo e Aclamação você pode colar a cifra só daquela missa em "+ Cifra".'
+        titulo: '5. Cantos, Melodias de Salmo/Aclamação e Avisos',
+        texto: 'Desmarque a caixinha para pular uma parte. Ao escolher músicas, filtre por Tempo litúrgico ou Com/Sem cifra, veja o selo ⏱ de uso recente (14d) e clique em ▶ Ouvir. No Salmo e Aclamação, use "✨ Formatar", escolha uma Melodia base e adicione "Estrofes do Salmo (só p/ músico)" sem ir ao telão!',
+        dica: 'No final do roteiro há também o bloco opcional "Avisos paroquiais" (desligado por padrão).'
       },
       {
         aba: 'montar', sel: '#telao',
@@ -5603,15 +6009,15 @@
       },
       {
         aba: 'montar', sel: '.telao-acoes',
-        titulo: '7. Modo Palco, Telão Multi-Salas e Downloads',
-        texto: 'O "Modo Palco" sempre abre em Local/Ensaio. Para projetar, clique em "Transmitir Telão", escolha a sala (Matriz, Capela, Salão…) e digite o código de 4 dígitos exibido no projetor — evitando que alguém em casa derrube a missa!',
-        dica: 'No Modo Palco você também tem "Espera (W)" com o brasão da paróquia, "Aviso" no rodapé, "Tela preta (B)", "Modo Pedal (M)" e "Seguir ao vivo" para a banda. Se uma sala já estiver em uso, apenas Administradores podem assumir.'
+        titulo: '7. Modo Palco, Resumo de Ensaio e Meu Repertório',
+        texto: 'Aqui você abre o "Modo Palco" (agora com Capotraste, modo "Só cifra" [C] para a banda e filtro "♪ Só músicas"), baixa .pptx e cifras, copia o "Resumo p/ ensaio" (com tons, obs e links do YouTube) e consulta "📊 Meu repertório" (suas mais tocadas e esquecidas).',
+        dica: 'No Modo Palco, clique em "Transmitir Telão" e digite o código de 4 dígitos do projetor. Também tem Espera (W), Aviso no rodapé, Tela preta (B) e Modo Pedal (M).'
       },
       {
         aba: 'banco', sel: '.banco-filtros',
-        titulo: '8. Banco de músicas e cifras',
-        texto: 'Filtre por parte da missa ou Tempo litúrgico (Advento, Natal, Quaresma, Páscoa…). Clique em "Novo item" para cadastrar letra e cifra no mesmo lugar — e use "Extrair letra para os slides" para não digitar duas vezes.',
-        dica: 'Músicas marcadas como ★ Oficial só Coordenadores/Admins alteram.'
+        titulo: '8. Banco separado em 3 abas e Limpeza CifraClub',
+        texto: 'O Banco agora é dividido em 🎵 Músicas, 🎶 Melodias (cifras reutilizáveis de Salmo e Aclamação) e 📜 Fixas (orações sem cifra). Na aba Cifra, use "✨ Limpar" para tirar cabeçalhos e tablaturas do CifraClub e salve o Link de referência (YouTube/áudio).',
+        dica: 'Use o filtro "Com cifra / Sem cifra" para achar rápido o que já está pronto para tocar.'
       },
       {
         aba: 'importar', sel: '.zona',
@@ -5623,8 +6029,8 @@
     if (ehCoordenador()) {
       passosTour.push({
         aba: 'ajustes', sel: '.aj-tabs',
-        titulo: '10. Ajustes organizados em abas (Coord. / Admin)',
-        texto: 'Os Ajustes agora são divididos em abas limpas: Slides, Roteiro, Telão e Salas (para criar salas e links de projetor), Usuários (para aprovar contas e vincular missas) e Backup e Sistema (Lixeira e cópia .json).',
+        titulo: '10. Ajustes em 5 abas e Detector de Duplicadas',
+        texto: 'Os Ajustes ficam divididos em: Slides, Roteiro, Telão e Salas, Usuários e Backup e Sistema — onde você encontra Lixeira, cópia .json, Recalcular tons e o novo "Verificar duplicadas".',
         dica: 'Pelo menu da sua conta, "Gerenciar usuários" já abre direto na aba Usuários!'
       });
     }
@@ -5886,36 +6292,36 @@
         brasao ? h('img', { src: brasao.src, alt: '' }) : null,
         h('div', null,
           h('small', null, 'Paróquia Sagrados Corações de Jesus e Maria · Arquidiocese de Curitiba/PR · Bairro Hugo Lange'),
-          h('h3', null, 'Manual Completo de Operação — Slides da Missa (v5)'),
-          h('p', null, 'Guia definitivo para músicos, equipes de projeção, coordenadores e administradores: contas, layout mobile, montagem de missas, caderno de cifras, importação de .pptx, Telão multi-salas, TV Box e solução de problemas.'),
+          h('h3', null, 'Manual Completo de Operação — Slides da Missa (v7)'),
+          h('p', null, 'Guia definitivo para músicos, equipes de projeção, coordenadores e administradores: contas, Banco em 3 abas (Músicas, Melodias e Fixas), Estrofes do Salmo, Capotraste, Modo Só Cifra, Resumo de Ensaio, Meu Repertório, Telão multi-salas com overscan e solução de problemas.'),
           h('div', { class: 'man-links' },
             h('span', null, 'Site oficial: ', h('a', { href: SITE_OFICIAL, target: '_blank', rel: 'noopener' }, SITE_OFICIAL)),
             h('span', null, 'Telão Matriz: ', h('a', { href: LINK_TELAO_OFICIAL, target: '_blank', rel: 'noopener' }, LINK_TELAO_OFICIAL))))),
 
       h('section', { class: 'man-bloco' },
         h('h4', null, '1. Primeiro acesso, Contas de Usuário e Níveis de Permissão'),
-        h('p', null, 'O sistema funciona direto no navegador e sincroniza o repertório inteiro da paróquia em tempo real. Mesmo sem fazer login (ou abrindo em guia anônima), você já vê todo o banco de músicas e as missas salvas em ', h('strong', null, 'Modo visualização'), ' — podendo conferir slides, baixar ', cd('.pptx'), ', baixar cifras e testar o Modo Palco localmente.'),
+        h('p', null, 'O sistema funciona direto no navegador e sincroniza o repertório inteiro da paróquia em tempo real. Mesmo sem fazer login (ou abrindo em guia anônima), você já vê todo o banco de músicas e as missas salvas em ', h('strong', null, 'Modo visualização'), ' — podendo conferir slides, baixar ', cd('.pptx'), ', baixar cifras e testar o Modo Palco localmente. Em qualquer tela no PC, pressione ', cd('Ctrl + K'), ' (ou clique na lupa ', h('strong', null, '🔍'), ' no topo) para abrir a ', h('strong', null, 'Busca rápida'), ' de músicas e missas.'),
         h('h5', null, 'Como criar sua conta e entrar'),
         h('ol', null,
           h('li', null, 'Clique em ', h('strong', null, '👤 Entrar'), ' no canto superior direito.'),
           h('li', null, 'Escolha ', h('strong', null, 'Entrar com Google'), ' (mais rápido) ou clique em ', h('strong', null, 'Criar conta'), ' para cadastrar nome/ministério, e-mail e senha (mínimo 6 caracteres).'),
           h('li', null, 'Por segurança, toda conta nova nasce com o selo ', h('strong', null, 'Aguardando aprovação'), '. Avise um Administrador no grupo para aprovar o seu acesso em ', h('strong', null, 'Ajustes → 👥 Usuários'), ' (feito uma única vez).'),
-          h('li', null, h('strong', null, 'Esqueceu a senha? '), 'Na tela de login por e-mail, digite seu e-mail e clique em ', h('strong', null, 'Esqueci a senha'), ' para receber o link de redefinição.'),
+          h('li', null, h('strong', null, 'Preferências salvas na sua conta: '), 'opções pessoais como ', h('strong', null, 'Ocultar fixas'), ' em Montar missa ficam gravadas no seu perfil e acompanham você no PC e no celular.'),
           h('li', null, h('strong', null, 'Em computadores compartilhados da igreja: '), 'ao terminar de usar, clique no seu nome no topo e clique em ', h('strong', null, 'Sair'), ' para ninguém editar usando a sua conta.')),
         h('h5', null, 'O que cada nível de acesso pode fazer'),
         elTabelaManual(['Nível', 'O que pode fazer', 'Restrições'], [
           ['Visitante (sem login)', 'Ver todo o banco e todas as missas, baixar .pptx, baixar cifras, copiar roteiro e abrir Modo Palco local.', 'Não cria, não edita, não apaga e não transmite ao vivo para o projetor.'],
-          ['Músico aprovado', 'Cria e edita as próprias missas, duplica missas de outros, cadastra/edita músicas não-oficiais e transmite em salas livres do Telão.', 'Não altera missas de outros usuários, não altera músicas ★ Oficiais, não vê a aba Ajustes e não assume sala já em uso.'],
-          ['Coordenador', 'Tudo do Músico + edita músicas ★ Oficiais, edita qualquer missa, acessa Ajustes (Slides, Roteiro, Telão/Salas, Lixeira e Backup).', 'Não aprova/desativa usuários e não assume Telão ocupado por outro operador.'],
+          ['Músico aprovado', 'Cria e edita as próprias missas, duplica missas de outros, cadastra/edita músicas/melodias não-oficiais, salva preferências pessoais e transmite em salas livres.', 'Não altera missas de outros usuários, não altera músicas ★ Oficiais, não vê a aba Ajustes e não assume sala já em uso.'],
+          ['Coordenador', 'Tudo do Músico + edita músicas ★ Oficiais, edita qualquer missa, acessa Ajustes (Slides, Roteiro, Telão/Salas, Lixeira, Duplicadas e Backup).', 'Não aprova/desativa usuários e não assume Telão ocupado por outro operador.'],
           ['Administrador', 'Acesso total: aprova/muda papel/desativa contas em Ajustes → Usuários, vincula missas antigas e pode assumir um Telão já em uso.', 'Nenhuma (única conta que gerencia a equipe).']
         ], true),
         h('h5', null, 'As áreas do aplicativo'),
         elTabelaManual(['Aba', 'Para que serve'], [
-          ['Montar missa', 'Tela principal: escolhe os cantos, muda tons, digita Salmo/Aclamação, revisa na prévia, abre o Modo Palco e baixa slides/cifras.'],
-          ['Banco', 'Biblioteca compartilhada da paróquia com letras, cifras no tom original, tempos litúrgicos e partes fixas (Creio, orações e respostas).'],
+          ['Montar missa', 'Tela principal: escolhe cantos, melodias de Salmo/Aclamação, estrofes só para o músico, avisos paroquiais, muda tons, baixa arquivos, gera resumo de ensaio e abre Meu Repertório.'],
+          ['Banco', 'Separado em 3 abas: 🎵 Músicas (com letra, cifra e link YouTube), 🎶 Melodias (cifras reutilizáveis de Salmo/Aclamação) e 📜 Fixas (orações/respostas sem cifra).'],
           ['Importar', 'Lê arquivos .pptx antigos (PowerPoint ou Google Slides) e separa cada canto automaticamente sem redigitar nada.'],
-          ['Ajustes (Coord. / Admin)', 'Aparece apenas para Coordenadores e Administradores, organizada em 5 abas: Slides, Roteiro, Telão e Salas, Usuários e Backup/Sistema.'],
-          ['Como usar', 'Este Manual Completo, Manual Visual, Guia de Bolso (frente e verso), Guia passo a passo ilustrado, Tour Guiado na tela e mensagens para WhatsApp.']
+          ['Ajustes (Coord. / Admin)', 'Aparece apenas para Coordenadores e Administradores, organizada em 5 abas: Slides, Roteiro, Telão e Salas, Usuários e Backup/Sistema (com Detector de Duplicadas).'],
+          ['Como usar', 'Manual Completo, Manual Visual, Guia de Bolso (frente e verso), Guia passo a passo ilustrado, Tour Guiado na tela e mensagens para WhatsApp.']
         ])),
 
       h('section', { class: 'man-bloco' },
@@ -5936,44 +6342,45 @@
           'Toda missa nova, duplicada ou criada via ', h('strong', null, 'Usar de base'), ' fica vinculada automaticamente à sua conta (etiqueta ', h('strong', null, 'Sua'), '). Outros músicos podem abrir, baixar e usar no Modo Palco, mas ', h('strong', null, 'não conseguem alterar nem apagar sua missa'), '.'),
         h('ul', null,
           h('li', null, h('strong', null, 'Minhas missas / Todas da paróquia: '), 'clique em ', h('strong', null, 'Missas anteriores'), ' para alternar entre apenas as suas celebrações e todas as missas da paróquia.'),
-          h('li', null, h('strong', null, 'Aproveitar a missa de outro horário: '), 'abra a missa desejada e clique em ', h('strong', null, 'Duplicar para mim'), ' (ou em ', h('strong', null, 'Missas anteriores → Usar de base'), '). O sistema cria uma cópia livre vinculada à sua conta, sem mexer na original.'),
-          h('li', null, h('strong', null, 'Troca de equipe entre missas seguidas (ex.: 18h → 19h30): '), 'no final da 1ª missa, quem estava projetando fecha o ', h('strong', null, 'Modo Palco'), ' (ou clica no botão verde ', h('strong', null, 'Ao vivo'), ' para encerrar). O projetor volta sozinho para a Tela de Espera com o brasão e o código de 4 dígitos, já liberado para o músico da missa seguinte conectar sem precisar encostar no computador ou TV Box do projetor.'),
+          h('li', null, h('strong', null, 'Duplicar missa em 1 clique: '), 'use o botão ', h('strong', null, 'Duplicar missa'), ' direto na barra de Montar missa (ideal quando você toca sábado e domingo e quer trocar só 1 ou 2 cantos) ou ', h('strong', null, 'Duplicar para mim'), ' em missas de outros ministérios.'),
+          h('li', null, h('strong', null, 'Troca de equipe entre missas seguidas (ex.: 18h → 19h30): '), 'no final da 1ª missa, quem estava projetando fecha o ', h('strong', null, 'Modo Palco'), ' (ou clica no botão verde ', h('strong', null, 'Ao vivo'), ' para encerrar). O projetor volta sozinho para a Tela de Espera com o brasão e o código de 4 dígitos, já liberado para a equipe seguinte.'),
           h('li', null, h('strong', null, 'Proteção extra por PIN: '), 'também continua disponível no botão ', h('strong', null, '🔒 Proteger com PIN'), ' caso queira travar uma missa com código de 4 dígitos.'))),
 
       h('section', { class: 'man-bloco' },
-        h('h4', null, '4. Montando uma Missa Passo a Passo'),
+        h('h4', null, '4. Montando uma Missa Passo a Passo (com Melodias e Estrofes do Salmo)'),
         h('ol', null,
-          h('li', null, h('strong', null, 'Comece sua missa: '), 'clique em ', h('strong', null, 'Nova missa'), ' (ou em ', h('strong', null, 'Missas anteriores → Usar de base'), ').'),
-          h('li', null, h('strong', null, 'Preencha o cabeçalho: '), 'escreva ', h('strong', null, 'Celebração'), ' (vira o 1º slide), ', h('strong', null, 'Horário / Ministério'), ' (ex.: Dom 19h · Min. Sagrados Corações), ', h('strong', null, 'Data'), ' e escolha a bolinha da ', h('strong', null, 'Cor litúrgica'), ' (Verde, Roxo, Branco/Ouro, Vermelho ou Rosa). A cor muda o visual do app e colore títulos e falas do padre nos slides.'),
-          h('li', null, h('strong', null, 'Ligue ou desligue partes: '), 'partes fixas (Creio, Prefácio, Oração Eucarística, Pai-Nosso, orações da paróquia) já vêm marcadas como ', h('strong', null, 'automático'), '. Desmarque a caixinha à esquerda de qualquer parte que não entra naquele dia (ex.: Glória na Quaresma ou no Advento).'),
-          h('li', null, h('strong', null, 'Escolha os cantos com filtro litúrgico: '), 'clique em ', h('strong', null, 'Escolher…'), ' na linha desejada. Use os botões de ', h('strong', null, 'Tempo litúrgico'), ' (Comum, Advento, Natal, Quaresma, Páscoa, Pentecostes, Mariano, Solenidades) ou busque pelo título ou qualquer trecho da letra. Se a música estiver cadastrada em outra parte, marque ', h('strong', null, 'Mostrar o banco todo'), '.'),
-          h('li', null, h('strong', null, 'Colar cifra na hora (sem sair da tela): '), 'se a música escolhida ainda não tiver cifra, clique na aba ', h('strong', null, '+ Cifra'), ' na prévia à direita, cole a cifra (pode vir direto do CifraClub) e clique em ', h('strong', null, 'Salvar cifra e usar'), ' — ela já fica salva no banco para sempre.'),
-          h('li', null, h('strong', null, 'Ajuste o tom: '), 'toda música com cifra mostra o seletor ', h('strong', null, '− [Tom] +'), ' (meio tom por clique; a estrelinha ', h('strong', null, '★'), ' indica o tom original). A mudança vale só para aquela missa. Para editar a cifra depois, clique no botão ', h('strong', null, '♪'), ' ao lado do tom.'),
-          h('li', null, h('strong', null, 'Salmo, Aclamação e Preces: '), 'digite o refrão do dia na caixa de texto (uma linha em branco cria outro slide). Em Salmo e Aclamação, use ', h('strong', null, '+ Cifra'), ' ao lado para colar a cifra completa só daquela celebração — o botão ', h('strong', null, 'Salvar e usar 1ª estrofe no slide'), ' já puxa o refrão automaticamente.'),
-          h('li', null, h('strong', null, 'Revise na prévia: '), 'no PC, olhe a coluna direita; no celular, toque na aba ', h('strong', null, '📺 Prévia'), ' no topo e deslize o dedo sobre o slide. Se alguma parte ativa ficar vazia, o sistema avisa em laranja abaixo dos botões. O salvamento na nuvem é automático após 1 segundo.'))),
+          h('li', null, h('strong', null, 'Comece sua missa: '), 'clique em ', h('strong', null, 'Nova missa'), ' (ou ', h('strong', null, 'Duplicar missa'), ' / ', h('strong', null, 'Missas anteriores → Usar de base'), ').'),
+          h('li', null, h('strong', null, 'Preencha o cabeçalho: '), 'escreva ', h('strong', null, 'Celebração'), ' (vira o 1º slide), ', h('strong', null, 'Horário / Ministério'), ', ', h('strong', null, 'Data'), ' e escolha a ', h('strong', null, 'Cor litúrgica'), '.'),
+          h('li', null, h('strong', null, 'Ocultar fixas (preferência da sua conta): '), 'clique em ', h('strong', null, 'Ocultar fixas'), ' na barra superior do roteiro para esconder as partes fixas já preenchidas e focar apenas nos cantos do dia. Sua escolha fica salva no seu perfil!'),
+          h('li', null, h('strong', null, 'Escolha os cantos com filtros inteligentes: '), 'clique em ', h('strong', null, 'Escolher…'), '. Filtre por ', h('strong', null, 'Tempo litúrgico'), ' ou por ', h('strong', null, '♪ Com cifra / Sem cifra'), '. Músicas usadas nos últimos 14 dias mostram o selo ', h('strong', null, '⏱ há Xd'), ' para ajudar a variar o repertório, e músicas com link cadastrado mostram ', h('strong', null, '▶ Ouvir referência'), '.'),
+          h('li', null, h('strong', null, 'Colar cifra na hora + ✨ Limpar: '), 'se a música escolhida não tiver cifra, clique em ', h('strong', null, '+ Cifra'), ' na prévia, cole a cifra (ex.: do CifraClub), clique em ', h('strong', null, '✨ Limpar'), ' para remover cabeçalhos/tablaturas e clique em ', h('strong', null, 'Salvar cifra e usar'), '.'),
+          h('li', null, h('strong', null, 'Ajuste o tom: '), 'toda música com cifra mostra o seletor alinhado ', h('strong', null, '− [Tom] +'), ' (★ indica o tom original) e o botão ', h('strong', null, '♪'), ' para abrir ou editar a cifra.'),
+          h('li', null, h('strong', null, 'Salmo e Aclamação ao Evangelho (Melodias base + Estrofes): '), 'cole o texto do dia na caixa e clique em ', h('strong', null, '✨ Formatar'), ' para limpar e aplicar negrito no refrão automaticamente. Logo abaixo, escolha uma ', h('strong', null, '♪ Melodia base'), ' reutilizável do banco (ou ', h('strong', null, '+ Cifra avulsa'), ') e ajuste o tom. No ', h('strong', null, 'Salmo'), ', use o botão ', h('strong', null, '📄 + Estrofes do Salmo (só p/ músico)'), ' para colar as estrofes do dia: elas aparecem no Modo Palco e no Caderno de Cifras, enquanto o telão continua exibindo apenas o refrão!'),
+          h('li', null, h('strong', null, 'Avisos paroquiais (opcional): '), 'no final do roteiro há a linha ', h('strong', null, 'Avisos paroquiais'), ' (desligada por padrão). Marque a caixinha para incluir slides de avisos da semana no mesmo .pptx e Telão.'))),
 
       h('section', { class: 'man-bloco' },
-        h('h4', null, '5. Baixar Slides (.pptx), Caderno de Cifras e Roteiro do WhatsApp'),
-        h('h5', null, 'Apresentação pronta para PowerPoint / Google Slides (Baixar .pptx)'),
-        h('p', null, 'Gera o arquivo no padrão oficial da paróquia: tela 16:9, fundo preto, fonte Arial branca em maiúsculas, slide preto automático entre as partes e tamanho da letra calculado sozinho (começa em 48 pt e diminui apenas quando a estrofe é longa). Abre direto no PowerPoint ou enviando para o Google Drive/Google Slides.'),
-        h('h5', null, 'Caderno de Cifras transpostas (Baixar cifras)'),
-        h('p', null, 'Reúne todas as músicas da celebração já nos tons escolhidos. Dentro da janela você pode alternar entre ', h('strong', null, 'Por música'), ' (lista à esquerda + cifra à direita) e ', h('strong', null, 'Todas juntas'), ', ajustar o tom na hora, escolher o tamanho da letra (Pequena 9 pt, Normal 10,5 pt ou Grande 12 pt), escolher ', h('strong', null, '1 ou 2 colunas'), ', marcar ', h('strong', null, 'Nova página por música'), ' e incluir músicas que ainda estejam sem cifra (só a letra).'),
+        h('h4', null, '5. Downloads, Resumo de Ensaio e Relatório Meu Repertório'),
+        h('h5', null, 'Apresentação (.pptx) e Caderno de Cifras (4 formatos)'),
+        h('p', null, h('strong', null, 'Baixar .pptx'), ' gera os slides 16:9 no padrão oficial da paróquia. ', h('strong', null, 'Baixar cifras'), ' reúne todas as músicas (incluindo melodias de Salmo/Aclamação combinadas com o texto e estrofes do dia) já transpostas, com exportação em:'),
         elTabelaManual(['Formato de saída', 'Quando escolher cada um'], [
           ['Baixar .docx (Word)', 'Abre no Word ou Google Docs com acordes destacados na cor litúrgica — ótimo para editar anotações ou imprimir.'],
           ['Imprimir / Salvar PDF', 'Formatação limpa em folha A4 para imprimir direto ou salvar em PDF e enviar no grupo dos músicos.'],
           ['Baixar .html (tablet/celular)', 'Arquivo único interativo que funciona 100% offline no celular/tablet, com modo escuro, zoom e troca de tom na hora.'],
           ['Baixar .txt / Copiar texto', 'Texto puro com espaços preservados para colar em blocos de notas ou mensagens.']
         ], true),
-        h('h5', null, 'Lista pronta para o grupo (Copiar roteiro)'),
-        h('p', null, 'Clique em ', h('strong', null, 'Copiar roteiro'), ' para copiar nome da missa, data, todas as músicas escolhidas e o tom de cada uma — é só colar no WhatsApp da equipe.')),
+        h('h5', null, 'WhatsApp e histórico pessoal de repertório'),
+        h('ul', null,
+          h('li', null, h('strong', null, 'Copiar roteiro: '), 'lista limpa com celebração, data, cantos e tons.'),
+          h('li', null, h('strong', null, 'Resumo p/ ensaio: '), 'gera uma mensagem completa para o WhatsApp da equipe com tons, observações (ritmo/capotraste) e links do YouTube de cada música.'),
+          h('li', null, h('strong', null, '📊 Meu repertório (por usuário): '), 'analisa exclusivamente as missas vinculadas à sua conta e mostra as ', h('strong', null, '🔥 Mais tocadas (últimos 90 dias)'), ' e as ', h('strong', null, '💤 Esquecidas (+60 dias ou nunca tocadas por você)'), ', com filtro por parte da missa.'))),
 
       h('section', { class: 'man-bloco' },
-        h('h4', null, '6. Banco de Músicas e Importação de Slides Antigos (.pptx)'),
-        h('h5', null, 'Cadastrar ou editar no Banco'),
-        h('p', null, 'Na aba ', h('strong', null, 'Banco'), ', filtre por parte da missa, por ', h('strong', null, 'Tempo litúrgico'), ' ou por qualquer palavra da letra/cifra. Clique em ', h('strong', null, 'Novo item'), ', informe Título, Parte e Tempos litúrgicos. O editor tem duas abas: ', h('strong', null, 'Slides (letra)'), ' e ', h('strong', null, 'Cifra'), '.'),
+        h('h4', null, '6. Banco em 3 Abas (Músicas, Melodias e Fixas) e Importação (.pptx)'),
+        h('p', null, 'Na aba ', h('strong', null, 'Banco'), ', os itens agora são organizados em três sub-bancos separados no topo da lista:'),
         h('ul', null,
-          h('li', null, h('strong', null, 'Dica que economiza metade do tempo: '), 'cole a cifra primeiro na aba ', h('strong', null, 'Cifra'), ' (inclusive direto do CifraClub), clique em ', h('strong', null, 'Detectar'), ' para achar o tom original pelo campo harmônico e clique em ', h('strong', null, 'Extrair letra para os slides'), ' — ele limpa os acordes e joga a letra pronta para a aba Slides.'),
-          h('li', null, h('strong', null, 'Músicas ★ Oficiais e auditoria: '), 'itens marcados como ★ Oficial só Coordenadores/Admins editam (músicos podem clicar em ', h('strong', null, 'Duplicar'), ' para criar uma variação). No rodapé de cada item aparece quem fez a última alteração e em que data.')),
+          h('li', null, h('strong', null, '🎵 Músicas: '), 'todos os cantos da missa (Entrada, Ato penitencial, Glória, Aclamação à Palavra, Ofertório, Santo, Cordeiro, Comunhão, Pós-comunhão e Final). Suporta filtro ', h('strong', null, 'Com cifra / Sem cifra'), ', ', h('strong', null, 'Link de referência (YouTube/áudio)'), ' e botão ', h('strong', null, '✨ Limpar'), ' (limpa cabeçalhos, tablaturas e diagramas colados do CifraClub).'),
+          h('li', null, h('strong', null, '🎶 Melodias (Salmo e Aclamação): '), 'banco dedicado para cifras/melodias reutilizáveis. Você salva só a harmonia uma vez (os slides podem ficar vazios) e opcionalmente usa os marcadores ', cd('{{REFRAO}}'), ', ', cd('{{ESTROFES}}'), ' ou ', cd('{{ESTROFE}}'), ' para definir exatamente onde entram os textos de cada missa.'),
+          h('li', null, h('strong', null, '📜 Fixas: '), 'orações e respostas fixas sem cifra (Oração vocacional, Creio, Dizimista, Prefácio, Oração Eucarística, Pai-Nosso, Não sou digno, Comunhão espiritual e Consagração). A aba Cifra fica oculta para manter o editor limpo.')),
         elTabelaManual(['Marca na aba Slides', 'Como aparece no telão (as marcas somem na projeção)'], [
           ['Linha em branco', 'Começa um novo slide.'],
           [cd('*linha'), 'Negrito — refrãos e respostas do povo (atalho Ctrl+B).'],
@@ -5986,33 +6393,28 @@
         ]),
         h('h5', null, 'Importar apresentações antigas (.pptx)'),
         h('ol', null,
-          h('li', null, 'Se os slides antigos estiverem no ', h('strong', null, 'Google Slides'), ', baixe primeiro em ', h('strong', null, 'Arquivo → Fazer download → Microsoft PowerPoint (.pptx)'), '.'),
-          h('li', null, 'Abra a aba ', h('strong', null, 'Importar'), ' e arraste um ou vários arquivos ', cd('.pptx'), ' para a área pontilhada.'),
-          h('li', null, 'O sistema usa os slides pretos para separar automaticamente cada música e parte fixa, reconhece negrito e azul e compara com o banco — sinalizando cada bloco como ', h('strong', null, 'novo'), ', ', h('strong', null, 'já está no banco'), ' (não duplica) ou ', h('strong', null, 'texto do dia'), '.'),
-          h('li', null, 'Confira os nomes/partes, marque se deseja ', h('strong', null, 'Também abrir esta missa em Montar missa'), ' e clique em ', h('strong', null, 'Guardar itens no banco'), '.'))),
+          h('li', null, 'Se os slides estiverem no ', h('strong', null, 'Google Slides'), ', baixe primeiro em ', h('strong', null, 'Arquivo → Fazer download → Microsoft PowerPoint (.pptx)'), '.'),
+          h('li', null, 'Abra a aba ', h('strong', null, 'Importar'), ', arraste os arquivos ', cd('.pptx'), ', confira os blocos encontrados (o app ignora o que já está no banco) e clique em ', h('strong', null, 'Guardar itens no banco'), '.'))),
 
       h('section', { class: 'man-bloco' },
-        h('h4', null, '7. Modo Palco, Telão Multi-Salas, TV Box e Banda Sincronizada'),
-        h('p', null, 'Ao clicar em ', h('strong', null, 'Modo Palco'), ', ele abre sempre em modo ', h('strong', null, 'Local · Ensaio'), ' (tema escuro, cifra transposta à esquerda com destaque automático da estrofe, prévia do slide e roteiro clicável à direita). Você pode ensaiar em casa sem risco de mexer em nenhum projetor da igreja.'),
-        h('h5', null, 'Opção A — Telão Remoto sem fio (PC da mesa de som, TV Box ou 2º aparelho)'),
+        h('h4', null, '7. Modo Palco, Capotraste, Só Cifra e Telão Multi-Salas'),
+        h('p', null, 'Ao clicar em ', h('strong', null, 'Modo Palco'), ', ele abre sempre em modo ', h('strong', null, 'Local · Ensaio'), ' (tema escuro, cifra transposta à esquerda com destaque automático da estrofe, prévia do slide e roteiro clicável à direita).'),
+        h('h5', null, 'Telão Remoto sem fio (PC, TV Box ou 2º aparelho) + Ajuste de Margem'),
         h('ol', null,
-          h('li', null, h('strong', null, 'No projetor / TV Box: '), 'abra o link fixo da sala nos favoritos (ex.: ', cd('#telao/matriz'), ', ', cd('#telao/capela'), ' ou ', cd('#telao/salao'), ') — ou clique em ', h('strong', null, '📺 Telão'), ' no topo do site e escolha a sala. Clique em ', h('strong', null, 'Tela cheia (F)'), ' ou dê dois cliques na tela. A barra superior some sozinha em 4 segundos e a tela não apaga (Wake Lock).'),
-          h('li', null, h('strong', null, 'Código de 4 dígitos: '), 'enquanto ninguém está projetando, o telão mostra o brasão da paróquia e um ', h('strong', null, 'código de 4 dígitos'), ' no canto inferior direito.'),
-          h('li', null, h('strong', null, 'No tablet, celular ou PC do músico: '), 'abra sua missa, entre no ', h('strong', null, 'Modo Palco'), ', clique em ', h('strong', null, 'Transmitir Telão'), ', escolha a sala correta e digite os 4 dígitos que aparecem no projetor. O contador ao lado de NO AR mostra ', h('strong', null, '· Telão ✓'), ' confirmando a entrega de cada slide.'),
-          h('li', null, h('strong', null, 'Proteção contra atropelo (trava de operador): '), 'enquanto você transmite, o sistema envia pulsos a cada 20s. Se outro músico abrir a mesma sala, verá ', h('strong', null, '🔴 Ao vivo: [Seu Nome]'), ' e terá apenas o botão ', h('strong', null, 'Acompanhar'), ' (Modo Seguidor). Apenas um ', h('strong', null, 'Administrador'), ' pode assumir uma sala em uso (regra validada também no servidor do Firebase).'),
-          h('li', null, h('strong', null, 'E se a bateria ou o Wi-Fi do operador cair? '), 'Se o aparelho que estava transmitindo sumir sem sinal por mais de ', h('strong', null, '60 segundos'), ', o servidor libera a sala automaticamente para outro músico aprovado assumir sem travar a missa!')),
-        h('h5', null, 'Recursos ao vivo no Modo Palco'),
+          h('li', null, h('strong', null, 'No projetor / TV Box: '), 'abra o link fixo da sala (ex.: ', cd('#telao/matriz'), ', ', cd('#telao/capela'), ' ou ', cd('#telao/salao'), ') em ', h('strong', null, 'Tela cheia (F)'), '. Se o projetor ou TV cortar as bordas da imagem, use o controle ', h('strong', null, 'Margem − / +'), ' (86% a 100%) na barra superior do Telão — o ajuste fica salvo naquele aparelho.'),
+          h('li', null, h('strong', null, 'Pareamento por código de 4 dígitos: '), 'no aparelho do músico, clique em ', h('strong', null, 'Transmitir Telão'), ', escolha a sala e digite os 4 dígitos exibidos no projetor. O contador mostra ', h('strong', null, '· Telão ✓'), ' confirmando cada slide.'),
+          h('li', null, h('strong', null, 'Trava de operador e queda de sinal: '), 'apenas um ', h('strong', null, 'Administrador'), ' pode assumir uma sala em uso. Se o aparelho do operador perder sinal por mais de ', h('strong', null, '60 segundos'), ', a sala libera automaticamente.')),
+        h('h5', null, 'Ferramentas exclusivas para músicos e banda no Modo Palco'),
         h('ul', null,
-          h('li', null, h('strong', null, 'Espera (W): '), 'mostra a tela elegante com o brasão da paróquia e o título da celebração antes da missa começar ou nos intervalos.'),
-          h('li', null, h('strong', null, 'Aviso (rodapé): '), 'exibe uma faixa discreta na parte inferior do telão (ex.: "Veículo prata placa ABC-1234 bloqueando a saída") sem tirar a música do ar.'),
-          h('li', null, h('strong', null, 'Tela preta (B): '), 'apaga o telão instantaneamente para homilia ou silêncio, sem perder o slide em que você está.'),
-          h('li', null, h('strong', null, 'Seguir ao vivo (banda sincronizada): '), 'os outros músicos abrem o Modo Palco no celular/tablet e clicam em ', h('strong', null, 'Seguir ao vivo'), ' na mesma sala — a cifra de cada um acompanha o telão sozinha, cada qual no seu tom.'),
-          h('li', null, h('strong', null, 'Tela 2 (HDMI) no notebook: '), 'pressione ', cd('Win + P'), ' → ', h('strong', null, 'Estender'), ', clique em ', h('strong', null, 'Tela 2 (HDMI)'), ', arraste a janela preta para o projetor e dê dois cliques (funciona 100% sem internet).'),
-          h('li', null, h('strong', null, 'Modo Pedal (M): '), 'permite usar pedal USB ou um mouse comum no chão: clique esquerdo avança, clique direito volta e botão do meio deixa a tela preta.')),
+          h('li', null, h('strong', null, 'Seletor de Capotraste (Capo 1 a 7): '), 'ao lado do tom na cifra, mostra os acordes no formato fácil de tocar (ex.: ', cd('Soando em A · Capo 2 (formato G)'), ') apenas no seu aparelho, sem alterar o tom salvo da missa para o restante da banda.'),
+          h('li', null, h('strong', null, 'Modo Só cifra (atalho C): '), 'esconde o painel de slides e deixa a cifra em 100% da tela — perfeito para quem entra em ', h('strong', null, 'Seguir ao vivo'), ' no celular ou tablet.'),
+          h('li', null, h('strong', null, 'Filtro ♪ Só músicas no roteiro: '), 'oculta partes fixas/orações na lista lateral do Modo Palco para pular direto de canto em canto durante o ensaio.'),
+          h('li', null, h('strong', null, 'Espera (W), Aviso, Tela preta (B), ▶ Ouvir e Modo Pedal (M): '), 'exibe o brasão antes da missa, envia aviso no rodapé sem sair do slide, abre o link de áudio do canto e permite trocar slides com pedal/mouse.')),
         elTabelaManual(['Tecla, gesto ou pedal', 'Ação no Modo Palco'], [
           ['→ · Espaço · PageDown · Enter', 'Próximo slide (no celular/tablet: deslize o dedo para a esquerda na prévia).'],
           ['← · PageUp · Backspace', 'Slide anterior (no celular/tablet: deslize o dedo para a direita).'],
           ['Home / End', 'Vai para o 1º ou para o último slide da missa.'],
+          ['C', 'Alterna o modo Só cifra (esconde os slides e expande a cifra para tela cheia).'],
           ['W', 'Liga ou desliga a Tela de Espera com o brasão da paróquia.'],
           ['B ou . (ponto)', 'Liga ou desliga a Tela preta (blackout).'],
           ['R', 'Liga ou pausa a rolagem automática da cifra (velocidades 1x a 5x).'],
@@ -6023,47 +6425,45 @@
       h('section', { class: 'man-bloco' },
         h('h4', null, '8. Legenda de Selos, Ícones e Indicadores na Tela'),
         elTabelaManual(['Selo / Indicador', 'O que significa'], [
-          ['● Online (ou bolinha verde no celular)', 'Conectado em tempo real ao banco da paróquia.'],
-          ['Offline · Reconectar', 'Sem internet no momento (mostrando cópia em cache). Toque nele para reconectar.'],
+          ['🔍 (Ctrl+K)', 'Abre a Busca rápida global em músicas, melodias, partes fixas e missas anteriores.'],
+          ['● Online / Offline · Reconectar', 'Indica conexão em tempo real ao banco da paróquia (ou modo cache offline).'],
           ['Sua / 👤 Nome', 'Indica quem criou aquela missa (só o criador ou Coord./Admin edita).'],
           ['★ oficial', 'Música revisada pela coordenação — protegida contra edição/exclusão por músicos comuns.'],
-          ['🔒 PIN', 'Missa protegida com código numérico extra de 4 dígitos.'],
-          ['automático', 'Parte fixa da missa preenchida sozinha pelo sistema (pode trocar só naquela celebração).'],
-          ['falta', 'Parte ligada (caixinha marcada) mas ainda sem música/texto escolhido.'],
+          ['⏱ há Xd', 'Alerta discreto de música usada nos últimos 14 dias (ajuda a evitar repetições).'],
+          ['Soando em X · Capo N', 'Indica que a cifra está sendo exibida com capotraste apenas no seu aparelho.'],
+          ['📄 Estrofes (só p/ músico)', 'Indica que o Salmo tem estrofes extras cadastradas só para o Modo Palco/Caderno (não vão ao telão).'],
           ['· Telão ✓', 'Confirmação real de que o projetor recebeu exatamente o slide atual.'],
-          ['● NO AR · [Sala] / 👁 SEGUINDO', 'Indica se o seu Modo Palco está transmitindo ao vivo, seguindo outro operador ou em Local · Ensaio.'],
-          ['Número no botão da conta (Admin)', 'Quantidade de novos cadastros aguardando aprovação em Ajustes → 👥 Usuários.']
+          ['● NO AR · [Sala] / 👁 SEGUINDO', 'Indica se o seu Modo Palco está transmitindo ao vivo, seguindo outro operador ou em Local · Ensaio.']
         ], true)),
 
       h('section', { class: 'man-bloco' },
         h('h4', null, '9. Guia para Coordenadores e Administradores (Ajustes em 5 Abas)'),
-        h('p', null, 'A aba ', h('strong', null, 'Ajustes'), ' aparece exclusivamente para Coordenadores e Administradores e é organizada em cinco abas internas para evitar poluição visual:'),
+        h('p', null, 'A aba ', h('strong', null, 'Ajustes'), ' aparece exclusivamente para Coordenadores e Administradores e é organizada em cinco abas internas:'),
         elTabelaManual(['Aba de Ajustes', 'O que você configura e gerencia'], [
           ['🎨 Slides', 'Tamanho máximo da fonte (36 a 48 pt), MAIÚSCULAS, evitar quebra de verso, slide preto entre partes/fim e cor litúrgica nos títulos.'],
           ['📋 Roteiro', 'Ordem padrão das partes da missa, quais entram por padrão e escolha dos textos/orações fixas.'],
           ['📺 Telão e Salas', 'Criação/edição de salas (Matriz, Capela, Salão…), botão Copiar link de cada projetor, texto da Tela de Espera e ativação do código de 4 dígitos.'],
-          ['👥 Usuários (só Admin)', 'Aprovação em 1 clique de contas pendentes, troca de papel (Músico / Coordenador / Admin), desativação de contas e vínculo em lote de missas antigas. (Atalho: Minha conta → Gerenciar usuários já abre direto aqui.)'],
-          ['💾 Backup e Sistema', 'Download/restauração de cópia .json, Lixeira para restaurar itens/missas apagadas em 1 clique, troca do PIN do Coordenador e recálculo automático de tons.']
+          ['👥 Usuários (só Admin)', 'Aprovação em 1 clique de contas pendentes, troca de papel (Músico / Coordenador / Admin), desativação de contas e vínculo em lote de missas antigas.'],
+          ['💾 Backup e Sistema', 'Download/restauração de cópia .json, Lixeira, troca do PIN do Coordenador, Recalcular tons e o Detector de Duplicadas ("Verificar duplicadas").']
         ], true),
         h('div', { class: 'man-destaque info' },
           h('strong', { class: 'tit' }, 'Promover uma conta a Administrador via PIN do Coordenador'),
-          'Se outro coordenador precisar virar Administrador sem depender de quem já é Admin: basta fazer login normalmente, clicar no nome no topo → ', h('strong', null, 'Destravar com PIN Coord.'), ', digitar o PIN do Coordenador e clicar em ', h('strong', null, '★ Promover minha conta a Administrador'), '.')),
+          'Faça login normalmente, clique no seu nome no topo → ', h('strong', null, 'Destravar com PIN Coord.'), ', digitar o PIN do Coordenador e clicar em ', h('strong', null, '★ Promover minha conta a Administrador'), '.')),
 
       h('section', { class: 'man-bloco' },
         h('h4', null, '10. Solução Rápida de Problemas (antes de chamar o suporte)'),
         elTabelaManual(['Problema', 'Como resolver na hora'], [
+          ['As bordas do texto estão cortando no projetor ou TV Box', 'Mova o mouse na tela do Telão Remoto e ajuste o controle "Margem − / +" (de 100% para 94% ou 92%). O valor fica salvo automaticamente naquele aparelho.'],
+          ['Colei uma cifra do CifraClub e veio cheia de tablatura e acordes no final', 'Clique no botão "✨ Limpar" ao lado do seletor de tom: ele remove cabeçalhos, tablaturas e diagramas de acordes automaticamente.'],
+          ['Quero ler as estrofes do Salmo no Modo Palco sem jogar elas no telão', 'Na linha do Salmo em Montar missa, deixe só o refrão na caixa principal e cole as estrofes em "📄 + Estrofes do Salmo (só p/ músico)".'],
           ['Abri em guia anônima / sem login e os botões de editar estão travados', 'É o comportamento normal (Modo visualização). Você consegue ver, baixar .pptx/cifras e usar Modo Palco local. Para editar ou projetar ao vivo, clique em 👤 Entrar.'],
           ['Minha conta ficou "Aguardando aprovação"', 'Todo cadastro novo precisa ser liberado 1 vez por um Administrador em Ajustes → 👥 Usuários. Avise um Admin no grupo.'],
-          ['Esqueci a senha da minha conta por e-mail', 'Na janela Entrar, digite seu e-mail e clique em "Esqueci a senha" para receber o link de redefinição no e-mail.'],
-          ['Não aparece botão "Assumir" quando tento transmitir no Telão', 'Outro operador está transmitindo nessa sala agora. Só Administradores podem assumir uma sala em uso; clique em "Acompanhar" para sua cifra seguir os slides.'],
+          ['Não aparece botão "Assumir" quando tento transmitir no Telão', 'Outro operador está transmitindo nessa sala agora. Só Administradores podem assumir uma sala em uso; clique em "Acompanhar" (e ative "Só cifra" [C]) para sua cifra seguir os slides.'],
           ['Quem estava projetando ficou sem bateria ou sem internet', 'Aguarde 60 segundos sem sinal daquele aparelho — a sala libera automaticamente e qualquer músico aprovado consegue assumir a projeção.'],
           ['O Wi-Fi da igreja caiu no meio da missa', 'Não feche a aba! O cache offline (PWA) mantém a missa aberta para suas cifras e para Tela 2 (HDMI). Quando a internet voltar, toque em "Offline · Reconectar" (ou ↻).'],
           ['Pediu código de 4 dígitos ao clicar em Transmitir Telão', 'Olhe o canto inferior direito da tela do projetor/TV Box daquela sala e digite os 4 números. Coordenadores/Admins também veem a opção "Transmitir sem código".'],
-          ['A janela Tela 2 (HDMI) não abriu no computador', 'O navegador bloqueou o pop-up. Clique no ícone de cadeado/alerta na barra de endereço, libere pop-ups para este site e clique novamente em Tela 2 (HDMI).'],
-          ['No iPhone o ícone da Tela de Início abre desatualizado ou offline', 'Apague o ícone antigo, abra o endereço pelo Safari (nunca dentro do WhatsApp), aguarde a bolinha verde online e adicione novamente à Tela de Início.'],
           ['Saiu atualização nova mas meu navegador ainda mostra a tela antiga', 'No computador, pressione Ctrl + Shift + R. No celular, feche o app/aba totalmente e abra de novo.'],
-          ['Um slide ficou com a letra pequena demais no projetor', 'Há versos demais no mesmo slide. Abra a música na aba Banco e dê um Enter (linha em branco) no meio da estrofe para dividir em dois slides.'],
-          ['Esqueci o PIN que coloquei numa missa', 'Qualquer Coordenador ou Administrador destrava/remove o PIN. Se for urgente na hora da missa, a missa continua livre para baixar e abrir no Modo Palco, ou clique em "Duplicar para mim".']
+          ['Um slide ficou com a letra pequena demais no projetor', 'Há versos demais no mesmo slide. Abra a música na aba Banco e dê um Enter (linha em branco) no meio da estrofe para dividir em dois slides.']
         ], true)));
   }
 
@@ -6078,66 +6478,66 @@
       h('header', { class: 'man-doc-cab' },
         brasao ? h('img', { src: brasao.src, alt: '' }) : null,
         h('div', null,
-          h('small', null, 'Guia Ilustrado de Operação (v5) · Ministérios de Música e Projeção'),
+          h('small', null, 'Guia Ilustrado de Operação (v7) · Ministérios de Música e Projeção'),
           h('h3', null, 'Como Operar o Slides da Missa'),
-          h('p', null, 'Passo a passo visual com contas de usuário, layout mobile dedicado, Telão Remoto multi-salas com código de pareamento, Ajustes em abas e checklist de missa.'),
+          h('p', null, 'Passo a passo visual com contas de usuário, Banco em 3 abas, Melodias e Estrofes do Salmo, Capotraste, Só Cifra, Telão multi-salas com overscan e checklist de missa.'),
           h('div', { class: 'man-links' },
             h('span', null, 'Sistema dos músicos: ', h('a', { href: SITE_OFICIAL, target: '_blank', rel: 'noopener' }, SITE_OFICIAL)),
             h('span', null, 'Telão Matriz: ', h('a', { href: LINK_TELAO_OFICIAL, target: '_blank', rel: 'noopener' }, LINK_TELAO_OFICIAL))))),
 
       h('section', { class: 'man-bloco' },
         h('h4', null, '1. Visão geral: salas independentes e trava de operador'),
-        h('p', null, 'Cada igreja ou capela tem sua própria sala de telão (#telao/matriz, #telao/capela, #telao/salao). O código de 4 dígitos exibido no projetor impede que alguém em casa derrube a missa, e a trava de operador impede que outro músico atropelhe quem está ao vivo.'),
+        h('p', null, 'Cada igreja ou capela tem sua própria sala de telão (#telao/matriz, #telao/capela, #telao/salao) com ajuste de margem/overscan (86% a 100%). O código de 4 dígitos exibido no projetor impede que alguém em casa derrube a missa, e a trava de operador impede atropelos.'),
         figBox('Figura 1 — Fluxo multi-salas com pareamento e trava de operador', svgManualFig1(), 'Figura 1 — Fluxo multi-salas: código de 4 dígitos para parear, trava contra atropelo (só Admin assume) e Modo Seguidor para a banda.')),
 
       h('section', { class: 'man-bloco' },
         h('h4', null, '2. Uso no Celular (Layout Mobile) e Acesso por Conta'),
         figBox('Figura 2 — Layout Mobile dedicado com barra inferior fixa', svgMobileLayout(), 'Figura 2 — No celular, o sistema ativa automaticamente a barra inferior fixa e o alternador Roteiro / Prévia.'),
         elTabelaManual(['Situação', 'Como acessar e usar'], [
-          ['Primeiro acesso (músico)', 'Clique em 👤 Entrar, acesse com Google ou e-mail/senha e peça ao Admin para aprovar em Ajustes → 👥 Usuários.'],
-          ['Sem login / guia anônima', 'Abre em Modo visualização com todas as músicas e missas salvas para consultar, baixar .pptx/cifras e testar Modo Palco local.'],
-          ['PC ou TV Box do projetor', 'Salve nos favoritos o link exato da sala (ex.: #telao/matriz), copiado em Ajustes → Telão e Salas.']
+          ['Primeiro acesso (músico)', 'Clique em 👤 Entrar, acesse com Google ou e-mail/senha e peça ao Admin para aprovar em Ajustes → 👥 Usuários. Suas preferências (como Ocultar fixas) sincronizam na conta.'],
+          ['Busca rápida no PC', 'Pressione Ctrl+K (ou clique em 🔍 no topo) para abrir qualquer música, melodia ou missa em segundos.'],
+          ['PC ou TV Box do projetor', 'Salve nos favoritos o link da sala (ex.: #telao/matriz). Se cortar as bordas na TV/parede, ajuste Margem − / + na barra do Telão.']
         ], true)),
 
       h('section', { class: 'man-bloco' },
         h('h4', null, '3. Montando a celebração em 4 passos'),
         elTabelaManual(['Etapa', 'Ação na tela', 'O que conferir'], [
-          ['Passo 1', 'Criar sua celebração', 'Clique em Nova missa (ou Missas anteriores → Usar de base). A missa já nasce vinculada à sua conta. Preencha Celebração, Horário/Ministério, Data e Cor litúrgica.'],
-          ['Passo 2', 'Escolher cantos e tons', 'Desmarque partes que não entram (ex.: Glória). Clique em Escolher…, filtre por Tempo litúrgico, cole cifra em + Cifra se faltar e ajuste o tom em − / + (★ = original).'],
-          ['Passo 3', 'Salmo, Aclamação e Preces', 'Digite o refrão do dia na caixa de texto. Em Salmo e Aclamação, use + Cifra para colar a cifra só daquela celebração.'],
-          ['Passo 4', 'Conferir e exportar', 'Revise na prévia (ou aba 📺 Prévia no celular). Use Modo Palco, Baixar .pptx, Baixar cifras (Word/PDF/HTML/TXT) ou Copiar roteiro para o WhatsApp.']
+          ['Passo 1', 'Criar ou duplicar missa', 'Clique em Nova missa ou Duplicar missa. Preencha Celebração, Horário/Ministério, Data e Cor litúrgica. Use "Ocultar fixas" para focar só nos cantos.'],
+          ['Passo 2', 'Escolher cantos e tons', 'Clique em Escolher…, filtre por Tempo litúrgico ou Com/Sem cifra, confira o selo ⏱ de uso recente, clique em ▶ Ouvir se precisar, cole cifra (+ ✨ Limpar) e ajuste o tom em − / +.'],
+          ['Passo 3', 'Salmo, Aclamação e Avisos', 'Cole o texto do dia, clique em ✨ Formatar e escolha uma ♪ Melodia base reutilizável. No Salmo, cole as estrofes em "📄 + Estrofes (só p/ músico)". Ative "Avisos paroquiais" no fim se houver avisos.'],
+          ['Passo 4', 'Ensaio, repertório e palco', 'Revise na prévia e use Modo Palco, Baixar .pptx, Baixar cifras, Resumo p/ ensaio (WhatsApp com tons e links) ou 📊 Meu repertório (suas mais tocadas e esquecidas).']
         ])),
 
       h('section', { class: 'man-bloco' },
-        h('h4', null, '4. Cadastrando músicas no Banco: do texto ao slide'),
-        h('p', null, 'Na aba ', h('strong', null, 'Banco'), ', clique em ', h('strong', null, 'Novo item'), ', marque o Tempo litúrgico, cole a cifra na aba Cifra e use ', h('strong', null, 'Extrair letra para os slides'), ' para gerar os slides automaticamente:'),
+        h('h4', null, '4. Banco em 3 Abas (Músicas, Melodias e Fixas): do texto ao slide'),
+        h('p', null, 'O Banco é dividido em ', h('strong', null, '🎵 Músicas'), ' (com link do YouTube e ✨ Limpar para CifraClub), ', h('strong', null, '🎶 Melodias'), ' (cifras-base de Salmo e Aclamação com ', h('span', { class: 'man-code' }, '{{REFRAO}}'), ' e ', h('span', { class: 'man-code' }, '{{ESTROFES}}'), ') e ', h('strong', null, '📜 Fixas'), ' (orações sem cifra):'),
         figBox('Figura 3 — Do texto no Banco ao slide no projetor (16:9)', svgManualFig2(), 'Figura 3 — Formatação automática 16:9: fundo preto, Arial branca em maiúsculas e destaques na cor litúrgica.')),
 
       h('section', { class: 'man-bloco' },
         h('h4', null, '5. Conhecendo a tela do Modo Palco'),
-        h('p', null, 'O Modo Palco abre sempre em ', h('strong', null, 'Local · Ensaio'), ' e reúne cifra transposta, prévia do slide e ferramentas de projeção profissional:'),
-        figBox('Figura 4 — Layout atualizado do Modo Palco', svgManualFig3(), 'Figura 4 — Modo Palco com seletor de sala, Espera (W), Aviso no rodapé, Tela preta (B) e Modo Pedal (M).'),
+        h('p', null, 'O Modo Palco abre sempre em ', h('strong', null, 'Local · Ensaio'), ' e reúne cifra transposta, Capotraste individual, modo Só cifra (C), filtro ♪ Só músicas e projeção profissional:'),
+        figBox('Figura 4 — Layout atualizado do Modo Palco', svgManualFig3(), 'Figura 4 — Modo Palco com seletor de sala, Capotraste, Só cifra (C), Espera (W), Aviso no rodapé, Tela preta (B) e Modo Pedal (M).'),
         h('ol', null,
           h('li', null, h('strong', null, 'Transmitir Telão (por sala): '), 'escolha a sala, digite o código de 4 dígitos exibido no projetor e acompanhe a confirmação · Telão ✓.'),
-          h('li', null, h('strong', null, 'Espera (W) e Aviso no rodapé: '), 'exiba o brasão da paróquia antes da missa ou dispare um comunicado discreto no rodapé sem sair do slide atual.'),
-          h('li', null, h('strong', null, 'Controles da cifra: '), 'mude o tom na hora (− / +), tamanho da letra (A− / A+), 2 colunas ou rolagem automática (▶ Rolar).'),
-          h('li', null, h('strong', null, 'Destaque automático da estrofe: '), 'a barra lateral acende e acompanha a estrofe que está no telão.'),
+          h('li', null, h('strong', null, 'Espera (W), Aviso e Só cifra (C): '), 'exiba o brasão antes da missa, dispare aviso no rodapé ou esconda os slides com C (ideal para a banda em Seguir ao vivo).'),
+          h('li', null, h('strong', null, 'Controles da cifra e Capotraste: '), 'mude o tom da missa (− / +) ou ative Capo 1–7 só no seu aparelho, ajuste letra (A− / A+), 2 colunas, ▶ Ouvir ou rolagem automática (▶ Rolar).'),
+          h('li', null, h('strong', null, 'Destaque automático + ♪ Só músicas: '), 'a estrofe atual acende sozinha e o filtro ♪ Só músicas no roteiro permite pular direto entre os cantos no ensaio.'),
           h('li', null, h('strong', null, 'Navegação e Modo Pedal (M): '), 'avance com botões, swipe no celular, setas/Espaço do teclado ou mouse/pedal no pé.'))),
 
       h('section', { class: 'man-bloco' },
-        h('h4', null, '6. Ajustes em 5 Abas (Coordenadores e Administradores)'),
-        figBox('Figura 5 — Tela de Ajustes organizada em abas', svgAjustesAbas(), 'Figura 5 — Apenas Coordenadores e Administradores veem a aba Ajustes; aprovação de músicos fica na aba 👥 Usuários.')),
+        h('h4', null, '6. Ajustes em 5 Abas e Detector de Duplicadas (Coord. e Admin)'),
+        figBox('Figura 5 — Tela de Ajustes organizada em abas', svgAjustesAbas(), 'Figura 5 — Coordenadores/Admins gerenciam Slides, Roteiro, Telão/Salas, Usuários e Backup (com Lixeira e Verificar duplicadas).')),
 
       h('section', { class: 'man-bloco' },
         h('h4', null, '7. Checklist rápido — 10 minutos antes da Missa'),
         h('ul', { class: 'man-check' },
           [
-            ['No projetor/TV Box: ', 'abrir o link da sala certa (ex.: #telao/matriz), clicar em Tela cheia (F) e anotar o código de 4 dígitos no canto.'],
-            ['No aparelho do músico: ', 'conferir que está logado na conta aprovada e abrir sua missa em Missas anteriores → Minhas missas.'],
-            ['Conferir avisos e tons: ', 'verificar se nenhuma parte ativa ficou vazia e se os tons das cifras estão ajustados.'],
+            ['No projetor/TV Box: ', 'abrir o link da sala certa (#telao/matriz), ativar Tela cheia (F), conferir Margem (overscan) se necessário e anotar o código de 4 dígitos.'],
+            ['No aparelho do músico: ', 'conferir login na conta aprovada e abrir sua missa em Missas anteriores → Minhas missas.'],
+            ['Conferir avisos, Salmo e tons: ', 'verificar se nenhuma parte ativa ficou vazia, se as estrofes do Salmo (só p/ músico) e os tons/melodias estão certos.'],
             ['Conectar ao Telão: ', 'abrir Modo Palco → Transmitir Telão → escolher a sala → digitar os 4 dígitos e testar 2 slides (confirmar · Telão ✓).'],
             ['Deixar pronto para iniciar: ', 'ativar Espera (W) com o brasão da paróquia ou Tela preta (B) até começar a celebração.'],
-            ['Demais músicos: ', 'quem tocar junto abre o Modo Palco e clica em Seguir ao vivo na mesma sala.'],
+            ['Demais músicos da banda: ', 'abrir Modo Palco → Seguir ao vivo na mesma sala, ativar Só cifra (C) e ajustar seu Capotraste se quiser.'],
             ['Ao encerrar a missa: ', 'fechar o Modo Palco para liberar a sala automaticamente para a equipe da missa seguinte.']
           ].map(function (it) {
             return h('li', null, h('label', null, h('input', { type: 'checkbox' }), h('span', null, h('strong', null, it[0]), it[1])));
@@ -6148,55 +6548,56 @@
     const faceFrente = h('section', { class: 'bolso-face' },
       h('div', { class: 'bolso-tag' },
         h('div', null,
-          h('strong', null, 'Slides da Missa · Guia de Bolso (v5)'),
+          h('strong', null, 'Slides da Missa · Guia de Bolso (v7)'),
           h('div', { style: 'font-size:.82rem;color:var(--apagado)' }, 'App: musicospscjm.github.io/slides-missa  ·  Salas: #telao/matriz · #telao/capela')),
         h('span', null, 'PÁG. 1 · FRENTE')),
       h('div', { class: 'man-destaque', style: 'font-size:.88rem;padding:8px 11px' },
-        h('strong', null, 'Contas & Missas por usuário: '),
-        'Sem login o app abre em Modo visualização (vê tudo e baixa arquivos). Para editar ou projetar, clique em ', h('strong', null, '👤 Entrar'), ' e aguarde aprovação do Admin. Cada missa pertence a quem criou — use ', h('strong', null, 'Duplicar para mim'), ' para copiar de outro horário.'),
+        h('strong', null, 'Contas, Preferências & Busca (Ctrl+K): '),
+        'Entre em ', h('strong', null, '👤 Entrar'), ' para editar e projetar. Cada missa pertence a quem criou (use ', h('strong', null, 'Duplicar missa'), '). A opção ', h('strong', null, 'Ocultar fixas'), ' salva na sua conta e ', h('strong', null, 'Ctrl+K'), ' busca músicas/missas de qualquer tela.'),
       h('div', { class: 'bolso-bloco' },
         h('h5', null, 'Montar uma missa em 5 passos'),
         h('ol', null,
-          h('li', null, 'Clique em ', h('strong', null, 'Nova missa'), ' e preencha Celebração, Horário/Ministério, Data e Cor litúrgica.'),
-          h('li', null, 'Desmarque à esquerda as partes que não entram (ex.: Glória na Quaresma). Fixas entram no automático.'),
-          h('li', null, 'Clique em ', h('strong', null, 'Escolher…'), ', filtre por ', h('strong', null, 'Tempo litúrgico'), ', cole cifra em ', h('strong', null, '+ Cifra'), ' se faltar e ajuste o tom em ', h('strong', null, '− / +'), '.'),
-          h('li', null, 'Digite Salmo, Aclamação e Preces na caixa (use ', h('strong', null, '+ Cifra'), ' para a cifra só daquela celebração).'),
-          h('li', null, 'Confira os slides (no celular: aba ', h('strong', null, '📺 Prévia'), ') e use ', h('strong', null, 'Modo Palco'), ', ', h('strong', null, 'Baixar .pptx'), ', ', h('strong', null, 'Baixar cifras'), ' (.docx/PDF/.html/.txt) ou ', h('strong', null, 'Copiar roteiro'), '.'))),
+          h('li', null, 'Clique em ', h('strong', null, 'Nova missa'), ' (ou ', h('strong', null, 'Duplicar missa'), '), preencha Celebração, Horário, Data e Cor litúrgica. Use ', h('strong', null, 'Ocultar fixas'), ' para focar nos cantos.'),
+          h('li', null, 'Clique em ', h('strong', null, 'Escolher…'), ', filtre por ', h('strong', null, 'Tempo litúrgico'), ' ou ', h('strong', null, 'Com/Sem cifra'), ', veja o selo ', h('strong', null, '⏱'), ' (14d), ouça em ', h('strong', null, '▶ Ouvir'), ' e ajuste o tom em ', h('strong', null, '− / +'), '.'),
+          h('li', null, 'No ', h('strong', null, 'Salmo e Aclamação'), ': cole o texto, clique em ', h('strong', null, '✨ Formatar'), ', escolha uma ', h('strong', null, '♪ Melodia base'), ' e (no Salmo) cole as estrofes em ', h('strong', null, '📄 + Estrofes (só p/ músico)'), '.'),
+          h('li', null, 'Ative ', h('strong', null, 'Avisos paroquiais'), ' no fim do roteiro se precisar projetar avisos da semana.'),
+          h('li', null, 'Use ', h('strong', null, 'Modo Palco'), ', ', h('strong', null, 'Baixar .pptx'), ', ', h('strong', null, 'Baixar cifras'), ', ', h('strong', null, 'Resumo p/ ensaio'), ' (WhatsApp com tons/links) ou ', h('strong', null, '📊 Meu repertório'), '.'))),
       h('div', { class: 'bolso-bloco' },
-        h('h5', null, 'Telão Multi-Salas, Troca de Equipe & Banda Sincronizada'),
+        h('h5', null, 'Telão Multi-Salas, Margem & Banda Sincronizada'),
         h('ul', null,
-          h('li', null, h('strong', null, 'No projetor/TV Box: '), 'abra #telao/matriz (ou sua sala), ative Tela cheia (F) e veja o código de 4 dígitos no canto.'),
-          h('li', null, h('strong', null, 'No aparelho do músico: '), 'Modo Palco (abre em Local/Ensaio) → Transmitir Telão → escolha a sala → digite os 4 dígitos. Confirme · Telão ✓.'),
-          h('li', null, h('strong', null, 'Trava & troca de missas: '), 'enquanto alguém projeta, só Admin assume (demais usam Seguir ao vivo). Ao fechar o Modo Palco (ou após 60s sem sinal), a sala libera sozinha para a próxima equipe.'),
-          h('li', null, h('strong', null, 'Espera & Aviso: '), 'W mostra o brasão da paróquia; botão Aviso exibe uma faixa discreta no rodapé sem sair do slide.'))),
+          h('li', null, h('strong', null, 'No projetor/TV Box: '), 'abra #telao/matriz (ou sua sala), ative Tela cheia (F), ajuste ', h('strong', null, 'Margem − / +'), ' (86%–100%) se cortar bordas e veja o código de 4 dígitos.'),
+          h('li', null, h('strong', null, 'No aparelho do músico: '), 'Modo Palco → Transmitir Telão → escolha a sala → digite os 4 dígitos. Confirme · Telão ✓.'),
+          h('li', null, h('strong', null, 'Banda & Capotraste: '), 'outros músicos ligam ', h('strong', null, 'Seguir ao vivo'), ', ativam ', h('strong', null, 'Só cifra (C)'), ' e escolhem seu ', h('strong', null, 'Capo 1–7'), ' sem mudar o tom da missa.'),
+          h('li', null, h('strong', null, 'Trava & troca: '), 'só Admin assume sala em uso. Ao fechar o Modo Palco (ou após 60s sem sinal), a sala libera sozinha.'))),
       h('div', { class: 'bolso-bloco' },
-        h('h5', null, 'Atalhos do Modo Palco (teclado, pedal e celular)'),
-        elTabelaManual(['Comando', 'Ação na celebração'], [
-          ['→ · Espaço · PageDown · Enter', 'Próximo slide (no celular/tablet: deslizar para a esquerda)'],
-          ['← · PageUp · Backspace', 'Slide anterior (deslizar para a direita · Home = início · End = fim)'],
-          ['W | B (ou ponto)', 'Tela de Espera (brasão) | Tela preta (blackout)'],
-          ['R | M (Modo Pedal)', 'Rolar cifra (1x–5x) | Pedal/mouse: esq. avança · dir. volta · meio tela preta'],
-          ['Esc', 'Sai do Modo Pedal ou fecha o Modo Palco (libera a sala do telão)']
+        h('h5', null, 'Atalhos rápidos (Palco e App)'),
+        elTabelaManual(['Comando', 'Ação'], [
+          ['→ · Espaço · PageDown · Enter', 'Próximo slide (celular: deslize para a esquerda)'],
+          ['← · PageUp · Backspace', 'Slide anterior (Home = início · End = fim)'],
+          ['C | W | B (ou ponto)', 'Só cifra (tela cheia) | Espera (brasão) | Tela preta'],
+          ['R | M (Modo Pedal)', 'Rolar cifra (1x–5x) | Pedal: esq. avança · dir. volta · meio preta'],
+          ['Ctrl+K (no app) | Esc', 'Busca rápida global | Sai do Pedal ou fecha Modo Palco']
         ], true)));
 
     const faceVerso = h('section', { class: 'bolso-face' },
       h('div', { class: 'bolso-tag' },
-        h('strong', null, 'Marcas, Selos & Papéis'),
+        h('strong', null, 'Banco em 3 Abas, Marcas & Papéis'),
         h('span', null, 'PÁG. 2 · VERSO')),
-      elTabelaManual(['Digite no texto (Banco)', 'Como sai no telão'], [
+      elTabelaManual(['Digite no Banco / Cifra', 'Como funciona'], [
         ['Linha em branco | _', 'Novo slide | Linha vazia dentro do mesmo slide'],
-        ['*linha (ou Ctrl+B)', 'Negrito (refrão e respostas do povo)'],
-        ['# linha | > linha', 'Título em destaque | Fala do padre em destaque itálico'],
-        ['{trecho} | ---', 'Palavra destacada no meio da linha | Slide preto (pausa)']
+        ['*linha (Ctrl+B) | {trecho}', 'Negrito (refrão/povo) | Palavra em destaque'],
+        ['# linha | > linha | ---', 'Título | Fala do padre (itálico) | Slide preto'],
+        ['{{REFRAO}} · {{ESTROFES}}', 'Marcadores opcionais nas Melodias de Salmo/Aclamação'],
+        ['✨ Limpar (na aba Cifra)', 'Remove cabeçalhos, tablaturas e diagramas do CifraClub']
       ], true),
       h('div', { class: 'bolso-bloco' },
-        h('h5', null, 'Níveis de acesso e selos rápidos'),
+        h('h5', null, 'Organização do Banco e Níveis de Acesso'),
         h('ul', null,
-          h('li', null, h('strong', null, 'Visitante: '), 'vê banco e missas, baixa .pptx/cifras e testa Palco local.'),
-          h('li', null, h('strong', null, 'Músico: '), 'edita suas missas ("Sua"), cadastra músicas e transmite em salas livres.'),
-          h('li', null, h('strong', null, 'Coordenador: '), 'edita ★ Oficiais, qualquer missa e Ajustes (Slides, Roteiro, Salas, Backup/Lixeira).'),
-          h('li', null, h('strong', null, 'Admin: '), 'aprova contas em Ajustes → 👥 Usuários e pode assumir telão em uso.'),
-          h('li', null, h('strong', null, 'Sem internet? '), 'Não feche a aba: o cache PWA segura a missa aberta. Ao voltar o sinal, toque em Offline · Reconectar.'))),
+          h('li', null, h('strong', null, '3 Abas no Banco: '), '🎵 Músicas (com link YouTube) · 🎶 Melodias (Salmo/Aclamação reutilizáveis) · 📜 Fixas (orações sem cifra).'),
+          h('li', null, h('strong', null, 'Visitante: '), 'vê tudo, baixa .pptx/cifras e testa Palco local.'),
+          h('li', null, h('strong', null, 'Músico: '), 'edita suas missas, salva preferências pessoais, vê seu relatório 📊 Meu repertório e transmite em salas livres.'),
+          h('li', null, h('strong', null, 'Coordenador / Admin: '), 'edita ★ Oficiais e Ajustes (Lixeira, Verificar duplicadas). Admin aprova contas em Ajustes → 👥 Usuários e assume telão em uso.'),
+          h('li', null, h('strong', null, 'Sem internet? '), 'Não feche a aba: o cache PWA segura a missa aberta.'))),
       h('p', { class: 'apagado', style: 'font-size:.84rem;margin-top:6px' }, 'Paróquia Sagrados Corações de Jesus e Maria · Bairro Hugo Lange — Curitiba/PR'));
 
     return h('div', { class: 'bolso-grid' }, faceFrente, faceVerso);
@@ -6211,10 +6612,10 @@
         '🔗 Outras salas: troque o final por #telao/capela ou #telao/salao',
         '',
         '1️⃣ Abra o link acima no navegador do projetor/TV Box (deixe salvo nos favoritos).',
-        '2️⃣ Clique em *Tela cheia* (ou aperte a tecla *F* / dê dois cliques na tela). A barra some sozinha em 4 segundos e a tela não entra em descanso.',
-        '3️⃣ Vai aparecer o brasão da paróquia com um *código de 4 dígitos* no canto inferior direito.',
-        '4️⃣ Passe esses 4 dígitos para o músico no altar conectar no *Modo Palco → Transmitir Telão*.',
-        '5️⃣ Na troca entre missas seguidas não precisa mexer no projetor: assim que a 1ª equipe fecha o Modo Palco, o brasão e o código voltam sozinhos para a próxima equipe!'
+        '2️⃣ Clique em *Tela cheia* (ou aperte *F* / dê dois cliques). A barra some sozinha em 4 segundos e a tela não entra em descanso.',
+        '3️⃣ Se a imagem cortar nas bordas da TV/parede, mova o mouse e ajuste *Margem − / +* (86% a 100%) na barra superior — fica salvo no aparelho.',
+        '4️⃣ Passe o *código de 4 dígitos* do canto inferior direito para o músico no altar conectar no *Modo Palco → Transmitir Telão*.',
+        '5️⃣ Na troca entre missas seguidas não precisa mexer no projetor: assim que a 1ª equipe fecha o Modo Palco, o brasão e o código voltam sozinhos!'
       ].join('\n');
     }
     if (tipo === 'curta') {
@@ -6226,39 +6627,37 @@
         '',
         '✅ *10 minutos antes da missa:*',
         '1. Confira que está logado (*👤 Entrar*) e abra sua missa em *Missas anteriores → Minhas missas*.',
-        '2. Confira cor litúrgica, Salmo, Aclamação e os tons das cifras.',
-        '3. No projetor, confira se o link *#telao/matriz* (ou sua sala) está em *Tela cheia (F)* e veja o *código de 4 dígitos* no canto.',
+        '2. Confira cor litúrgica, Salmo (refrão + estrofes só p/ músico), Aclamação e os tons das cifras.',
+        '3. No projetor, confira se o link *#telao/matriz* está em *Tela cheia (F)* e veja o *código de 4 dígitos* no canto.',
         '4. No seu aparelho, abra *Modo Palco → Transmitir Telão*, escolha a sala, digite os 4 dígitos e teste 2 slides (*· Telão ✓*).',
-        '5. Use *Espera (W)* para deixar o brasão antes da missa. Demais músicos: liguem *Seguir ao vivo* na mesma sala!',
+        '5. Demais músicos da banda: liguem *Seguir ao vivo*, ativem *Só cifra (C)* para tela cheia e ajustem seu *Capo* se precisarem!',
         '6. Ao terminar a missa, feche o *Modo Palco* para liberar o projetor para a equipe seguinte.',
         '',
-        '💡 Qualquer dúvida: abra a aba *Como usar* no app (tem Manual Completo, Guia de Bolso e *Tour guiado*!).'
+        '💡 Dúvidas? Abra a aba *Como usar* (Manual Completo, Guia de Bolso e *Tour guiado*!).'
       ].join('\n');
     }
     return [
-      '⛪ *Slides da Missa — Paróquia Sagrados Corações de Jesus e Maria*',
+      '⛪ *Slides da Missa — Paróquia Sagrados Corações de Jesus e Maria (v7)*',
       '',
-      'Pessoal, o nosso sistema de slides e cifras foi atualizado com contas individuais, layout próprio para celular e Telão multi-salas:',
+      'Pessoal, o nosso sistema de slides e cifras foi atualizado com várias melhorias para montagem, ensaio e projeção:',
       '🔗 Site oficial: ' + SITE_OFICIAL,
       '📺 Telão da Matriz: ' + LINK_TELAO_OFICIAL,
       '',
-      '👤 *1. Crie sua conta para editar e projetar:*',
-      '• Clique em *👤 Entrar* no canto superior direito e acesse com *Google* ou *E-mail e senha*.',
-      '• Contas novas ficam pendentes até um Administrador aprovar — avise aqui no grupo assim que criar!',
-      '• Sem login, ainda dá para consultar tudo e baixar .pptx ou cifras normalmente.',
+      '👤 *1. Conta individual e preferências:*',
+      '• Entre em *👤 Entrar* (Google ou E-mail/senha). Contas novas aguardam aprovação 1 vez do Admin.',
+      '• Cada missa fica vinculada a quem criou (use *Duplicar missa* para outro horário).',
+      '• Botão *Ocultar fixas* salvo na sua conta + *📊 Meu repertório* (suas músicas mais tocadas e esquecidas) + Busca rápida (*Ctrl+K*).',
       '',
-      '📱 *2. No celular (fica igual aplicativo):*',
-      '• O menu já abre fixo na barra inferior com alternador *Roteiro / Prévia*.',
-      '• *Android (Chrome):* menu (⋮) → *Adicionar à tela inicial* / *Instalar aplicativo*',
-      '• *iPhone / iPad:* abra no *Safari* (fora do WhatsApp) → Compartilhar (□↑) → *Adicionar à Tela de Início*',
+      '🎵 *2. Banco organizado + Ensaio mais fácil:*',
+      '• Banco dividido em *🎵 Músicas*, *🎶 Melodias* (reutilize a mesma cifra no Salmo e Aclamação!) e *📜 Fixas*.',
+      '• No Salmo, cole as *Estrofes só p/ músico* (aparece no Modo Palco sem poluir o telão!).',
+      '• Botão *✨ Limpar* para cifras do CifraClub, link *▶ Ouvir* (YouTube) e *Resumo p/ ensaio* pronto para o WhatsApp.',
       '',
-      '📺 *3. Na hora da missa (Telão sem fio e sem atropelo):*',
-      '• Cada missa fica vinculada a quem criou (use *Duplicar para mim* para copiar de outro horário).',
-      '• No projetor: abra a sala certa (*#telao/matriz*, *#telao/capela*, etc.) em *Tela cheia (F)* — vai aparecer um código de 4 dígitos.',
-      '• No *Modo Palco*, clique em *Transmitir Telão*, escolha a sala e digite os 4 dígitos. Ninguém derruba quem está no ar!',
-      '• Outros músicos tocando juntos: liguem *Seguir ao vivo* na mesma sala para a cifra acompanhar sozinha.',
+      '📺 *3. Modo Palco e Telão multi-salas:*',
+      '• No projetor: abra a sala certa (*#telao/matriz*, *#telao/capela*) em *Tela cheia (F)* e ajuste *Margem* se cortar bordas.',
+      '• No *Modo Palco*: *Transmitir Telão* (cód. 4 dígitos), *Capotraste (Capo 1–7)*, *Só cifra (C)* para a banda em *Seguir ao vivo* e *♪ Só músicas* no roteiro.',
       '',
-      '📚 *Dúvidas?* Antes de perguntar no grupo, abra a aba *Como usar* do próprio site — lá tem passo a passo com imagens, *Tour guiado* na tela, *Manual Completo* (com solução de problemas) e *Guia de Bolso* em PDF!'
+      '📚 *Dúvidas?* Abra a aba *Como usar* do próprio site — tem passo a passo com imagens, *Tour guiado* na tela, *Manual Completo* e *Guia de Bolso* em PDF!'
     ].join('\n');
   }
 
@@ -6281,7 +6680,7 @@
         acoes.appendChild(h('button', { class: 'bt primario mini', type: 'button', onclick: function () { imprimirManualAtualizado(cfgImp.tit, cfgImp.cls, cfgImp.fn()); } }, cfgImp.lbl));
         const el = cfgImp.fn();
         corpoEl = h('div', { class: 'man-corpo' },
-          aba === 'bolso' ? h('p', { class: 'apagado', style: 'font-size:.88rem' }, 'Atualizado (v5) com contas, salas de telão, troca de equipes, modo offline e legenda rápida. Ao imprimir/salvar PDF, Frente e Verso já saem separados em 2 páginas.') : null,
+          aba === 'bolso' ? h('p', { class: 'apagado', style: 'font-size:.88rem' }, 'Atualizado (v7) com Banco em 3 abas, Melodias/Estrofes do Salmo, Capotraste, Só Cifra, Overscan, Meu Repertório e atalhos. Ao imprimir/salvar PDF, Frente e Verso saem em 2 páginas.') : null,
           el);
       } else {
         const ta = h('textarea', { class: 'wpp-box', spellcheck: 'true', 'aria-label': 'Texto da mensagem para WhatsApp' });
@@ -6348,15 +6747,15 @@
         n: 1, trilha: ['missa'], secao: 'Visão geral',
         titulo: 'Entendendo a barra superior em 10 segundos',
         resumo: 'No computador o cabeçalho fica sempre em 1 linha limpa; no celular o menu vai automaticamente para a barra inferior fixa.',
-        img: svgMapaApp, legenda: 'Mapa da barra superior atualizada (v5)',
+        img: svgMapaApp, legenda: 'Mapa da barra superior atualizada (v7)',
         etapas: [
           [bol(1), h('span', null, tecla('Montar missa'), ' — Tela principal. Escolhe cantos, muda tons, revisa a prévia e baixa ou projeta.')],
-          [bol(2), h('span', null, tecla('Banco'), ' — Biblioteca compartilhada com letras, cifras, tempos litúrgicos e partes fixas.')],
+          [bol(2), h('span', null, tecla('Banco'), ' — Dividido em 3 abas: ', tecla('🎵 Músicas'), ', ', tecla('🎶 Melodias'), ' (Salmo/Aclamação) e ', tecla('📜 Fixas'), ' (orações sem cifra).')],
           [bol(3), h('span', null, tecla('Importar'), ' e ', tecla('Ajustes*'), ' — Importa arquivos ', tecla('.pptx'), ' antigos. A aba ', tecla('Ajustes'), ' aparece só para Coordenadores e Admins.')],
           [bol(4), h('span', null, tecla('📺 Telão'), ' — Abre o seletor de sala (Matriz, Capela, Salão…) no PC/TV Box do projetor com código de 4 dígitos.')],
           [bol(5), h('span', null, tecla('👤 Conta'), ' — Login Google ou e-mail/senha. Sem login o app abre em ', tecla('Modo visualização'), ' com todo o banco disponível para consulta e download.')]
         ],
-        dica: 'Em computadores compartilhados da igreja, sempre clique no seu nome → Sair quando terminar.',
+        dica: 'Use 🔍 ou Ctrl+K no PC para buscar qualquer música ou missa de qualquer aba. Em PCs compartilhados, sempre clique no seu nome → Sair ao terminar.',
         acao: { txt: 'Abrir Montar missa', fn: function () { irPara('montar'); } }
       },
       {
@@ -6379,7 +6778,7 @@
         etapas: [
           [bol(1), h('span', null, 'Digite o nome em ', tecla('Celebração'), ' (ex.: "2º Domingo do Advento") — vira o 1º slide! Preencha Horário/Ministério e Data.')],
           [bol(2), h('span', null, 'Clique na bolinha da ', tecla('Cor litúrgica'), ' (Verde, Roxo, Branco/Ouro, Vermelho ou Rosa). Ela muda o visual do app e pinta títulos/rubricas no projetor.')],
-          [bol(3), h('span', null, 'Em ', tecla('Missas anteriores'), ', alterne entre ', tecla('Minhas missas'), ' e ', tecla('Todas da paróquia'), '. Para aproveitar a missa de outro usuário, clique em ', tecla('Usar de base'), ' ou ', tecla('Duplicar para mim'), '.')],
+          [bol(3), h('span', null, 'Use ', tecla('Duplicar missa'), ' para repetir um roteiro em outro horário, ', tecla('Ocultar fixas'), ' (salvo na sua conta!) para focar só nos cantos, e ', tecla('Missas anteriores'), ' para ver ', tecla('Minhas missas'), ' ou ', tecla('Todas'), '.')],
           [bol(4), h('span', null, 'Se quiser uma trava numérica extra, use ', tecla('🔒 Proteger com PIN'), '.')]
         ],
         dica: 'O salvamento na nuvem é automático após 1 segundo — não precisa procurar botão Salvar na missa.'
@@ -6391,8 +6790,8 @@
         img: svgEscolherMusica, legenda: 'Janela de escolha com chips de Tempo litúrgico e aba + Cifra integrada',
         etapas: [
           [bol(1), h('span', null, 'Na linha da parte desejada (ex.: Canto de entrada), clique em ', tecla('Escolher…'), '.')],
-          [bol(2), h('span', null, 'Clique nos chips de ', tecla('Tempo litúrgico'), ' (Comum, Advento, Natal, Quaresma, Páscoa, Mariano…) ou digite na busca. Não achou naquela parte? Marque ', tecla('Mostrar o banco todo'), '.')],
-          [bol(3), h('span', null, 'Na prévia à direita, se a música estiver sem cifra, clique em ', tecla('+ Cifra'), ', cole a cifra (ex.: do CifraClub) e clique em ', tecla('Salvar cifra e usar'), ' — já fica salva no banco para sempre.')],
+          [bol(2), h('span', null, 'Filtre por ', tecla('Tempo litúrgico'), ' ou ', tecla('♪ Com cifra / Sem cifra'), '. O selo ', tecla('⏱ há Xd'), ' avisa se a música foi tocada nos últimos 14 dias, e ', tecla('▶ Ouvir referência'), ' abre o link do YouTube cadastrado.')],
+          [bol(3), h('span', null, 'Na prévia à direita, se a música estiver sem cifra, clique em ', tecla('+ Cifra'), ', cole do CifraClub, clique em ', tecla('✨ Limpar'), ' (tira cabeçalhos/tablaturas) e clique em ', tecla('Salvar cifra e usar'), '.')],
           [bol(4), h('span', null, 'Clique em ', tecla('Usar esta'), ' (ou dê dois cliques no nome da música).')]
         ],
         alerta: 'A música não existe no banco? Clique em "Criar item novo" lá embaixo, ou em "Digitar só para esta missa" para algo exclusivo do dia.'
@@ -6404,11 +6803,11 @@
         img: svgSalmoETom, legenda: 'Caixinha liga/desliga, + Cifra do Salmo e seletor de tom − [Tom] +',
         etapas: [
           [bol(1), h('span', null, 'Não vai ter Glória (Quaresma/Advento) ou Pós-comunhão? ', tecla('Desmarque a caixinha'), ' à esquerda e a parte não entra nos slides.')],
-          [bol(2), h('span', null, 'Em ', tecla('Salmo (refrão)'), ', ', tecla('Aclamação'), ' e ', tecla('Preces'), ', digite a resposta na caixa e clique em ', tecla('+ Cifra'), ' para colar a cifra só daquela celebração.')],
+          [bol(2), h('span', null, 'No ', tecla('Salmo'), ' e ', tecla('Aclamação'), ': cole o texto, clique em ', tecla('✨ Formatar'), ' e escolha uma ', tecla('♪ Melodia base'), ' reutilizável. No Salmo, use ', tecla('📄 + Estrofes (só p/ músico)'), ' para ler as estrofes no Modo Palco sem jogar no telão!')],
           [bol(3), h('span', null, 'Toda música com cifra ganha o seletor ', tecla('−  G ★  +'), ' (★ indica o tom original). Todos os acordes são transpostos mantendo o alinhamento.')],
           [bol(4), h('span', null, 'Quer ajustar a cifra de uma música já escolhida? Clique no botão ', tecla('♪'), ' ao lado do tom.')]
         ],
-        dica: 'As partes fixas (Oração vocacional, Creio, Prefácio, Oração Eucarística, Pai-Nosso e Consagração) já entram no automático.'
+        dica: 'As partes fixas já entram no automático (você pode escondê-las com Ocultar fixas). No final do roteiro existe também o bloco opcional Avisos paroquiais.'
       },
       {
         n: 6, trilha: ['missa', 'cifras'], secao: 'Conferir e baixar',
@@ -6419,20 +6818,20 @@
           [bol(1), h('span', null, 'Use as setas ', tecla('‹'), ' ', tecla('›'), ' (ou deslize o dedo no celular) e as miniaturas para revisar. Slides pretos entre partes são inseridos automaticamente.')],
           [bol(2), h('span', null, 'Vai projetar ao vivo com cifra na tela? Clique em ', tecla('Modo Palco'), '.')],
           [bol(3), h('span', null, 'Prefere PowerPoint ou Google Slides? Clique em ', tecla('Baixar .pptx'), '.')],
-          [bol(4), h('span', null, 'Clique em ', tecla('Baixar cifras'), ' para exportar em ', tecla('.docx'), ', ', tecla('PDF'), ', ', tecla('.html'), ' (offline no celular/tablet) ou ', tecla('.txt'), '. Use ', tecla('Copiar roteiro'), ' para mandar a lista no WhatsApp.')]
+          [bol(4), h('span', null, 'Use ', tecla('Baixar cifras'), ' (.docx, PDF, .html offline ou .txt), ', tecla('Resumo p/ ensaio'), ' (copia tons, obs e links do YouTube p/ WhatsApp) e ', tecla('📊 Meu repertório'), ' (suas mais tocadas e esquecidas).')]
         ],
         dica: 'Mesmo sem login (guia anônima), qualquer músico pode conferir slides e baixar o .pptx e as cifras.'
       },
       {
         n: 7, trilha: ['banco', 'cifras'], secao: 'Banco de músicas',
-        titulo: 'Cadastrar música nova e extrair letra da cifra no Banco',
-        resumo: 'Lista independente à esquerda e editor completo (Slides + Cifra + Tempos litúrgicos) à direita.',
+        titulo: 'Banco em 3 abas (Músicas, Melodias e Fixas) + Limpar CifraClub',
+        resumo: 'Músicas separadas de Melodias (Salmo/Aclamação) e Partes Fixas (sem cifra), com link do YouTube e limpeza automática de cifras.',
         img: svgBanco, legenda: 'Aba Banco com filtros, lista independente e editor Slides + Cifra',
         etapas: [
           [bol(1), h('span', null, 'Clique em ', tecla('Novo item'), ' (ou clique em qualquer música da lista à esquerda para editar).')],
           [bol(2), h('span', null, 'Preencha ', tecla('Título'), ', ', tecla('Parte da missa'), ', marque os ', tecla('Tempos litúrgicos'), ' e alterne entre ', tecla('Slides (letra)'), ' e ', tecla('Cifra'), '.')],
           [bol(3), h('span', null, 'Na aba ', tecla('Slides (letra)'), ', pule uma linha em branco para criar novo slide e use os botões ', tecla('Refrão'), ', ', tecla('Título'), ' e ', tecla('Padre'), '.')],
-          [bol(4), h('span', null, 'Dica rápida: cole a cifra primeiro na aba ', tecla('Cifra'), ', clique em ', tecla('Detectar'), ' e use ', tecla('Extrair letra para os slides'), ' para não digitar a letra duas vezes. Salve em ', tecla('Guardar no banco'), '.')]
+          [bol(4), h('span', null, 'Dica rápida: cole do CifraClub na aba ', tecla('Cifra'), ', clique em ', tecla('✨ Limpar'), ', adicione o ', tecla('Link de referência'), ' (YouTube) e clique em ', tecla('Extrair letra para os slides'), '. Em ', tecla('🎶 Melodias'), ', salve só a cifra base com ', tecla('{{REFRAO}}'), ' / ', tecla('{{ESTROFES}}'), '.')]
         ],
         dica: 'Cada edição salva registra automaticamente quem alterou e quando (rodapé do editor).',
         acao: { txt: 'Ir para o Banco', fn: function () { irPara('banco'); } }
@@ -6445,7 +6844,7 @@
         etapas: [
           [bol(1), h('span', null, 'SEM FIO POR SALA: no PC/TV Box do projetor, abra o link da sala (ex.: ', tecla('#telao/matriz'), ') em ', tecla('Tela cheia (F)'), '. No seu aparelho, abra ', tecla('Modo Palco'), ' → ', tecla('Transmitir Telão'), ', escolha a sala e digite o ', tecla('código de 4 dígitos'), ' exibido no projetor.')],
           [bol(2), h('span', null, 'ESPERA E AVISO NO RODAPÉ: aperte ', tecla('W'), ' (', tecla('Espera'), ') para exibir o brasão antes da missa; clique em ', tecla('Aviso'), ' para disparar um comunicado no rodapé sem sair do slide atual.')],
-          [bol(3), h('span', null, 'BANDA SINCRONIZADA, TRAVA & PEDAL: outros músicos ligam ', tecla('Seguir ao vivo'), ' na mesma sala. Só ', tecla('Administradores'), ' podem assumir uma sala em uso (se o sinal do operador cair por 60s, a sala libera sozinha). No PC, ', tecla('Modo Pedal (M)'), ' passa com pedal/mouse.')],
+          [bol(3), h('span', null, 'BANDA, CAPOTRASTE, SÓ CIFRA & PEDAL: outros músicos ligam ', tecla('Seguir ao vivo'), ', ativam ', tecla('Só cifra (C)'), ' (tela cheia) e escolhem seu ', tecla('Capo 1–7'), ' individual. Use ', tecla('♪ Só músicas'), ' no roteiro de ensaio e ', tecla('Margem − / +'), ' no projetor se cortar bordas.')],
           [bol(4), h('span', null, 'TROCA DE EQUIPES: ao fim da missa, feche o Modo Palco — o projetor volta ao brasão e código, pronto para a equipe seguinte sem ninguém encostar no PC/TV Box.')]
         ],
         alerta: 'Para projeção por cabo direto no notebook (sem internet), use Win + P → Estender e clique em Tela 2 (HDMI).',
@@ -6458,7 +6857,7 @@
         img: svgAjustesAbas, legenda: 'Ajustes organizados em 5 abas internas (Slides, Roteiro, Telão e Salas, Usuários, Backup e Sistema)',
         etapas: [
           [bol(1), h('span', null, 'APROVAR MÚSICOS (Admin): clique no seu nome no topo → ', tecla('Gerenciar usuários'), ' (abre direto em ', tecla('Ajustes → 👥 Usuários'), ') e clique em ', tecla('Aprovar'), ' ou troque o papel para Músico, Coordenador ou Administrador.')],
-          [bol(2), h('span', null, 'SALAS, LIXEIRA E BACKUP: em ', tecla('📺 Telão e Salas'), ' crie/copie links de cada projetor; em ', tecla('💾 Backup e Sistema'), ' baixe cópia .json ou restaure itens/missas apagadas pela ', tecla('Lixeira'), '.')],
+          [bol(2), h('span', null, 'SALAS, LIXEIRA E DUPLICADAS: em ', tecla('📺 Telão e Salas'), ' crie/copie links de cada projetor; em ', tecla('💾 Backup e Sistema'), ' baixe cópia .json, abra a ', tecla('Lixeira'), ' ou rode ', tecla('Verificar duplicadas'), '.')],
           [bol(3), h('span', null, 'IMPORTAR .PPTX: na aba ', tecla('Importar'), ', solte arquivos do PowerPoint (ou baixados do Google Slides como .pptx) — o sistema separa cada música e ignora o que já existe no banco.')]
         ],
         dica: 'Precisa virar Administrador usando o PIN do Coordenador? Faça login, clique no seu nome → Destravar com PIN Coord. → ★ Promover minha conta a Administrador.',
@@ -6540,7 +6939,8 @@
           h('dt', null, '{trecho}'), h('dd', null, 'trecho colorido no meio da frase, como {TODOS:}'),
           h('dt', null, '_'), h('dd', null, 'linha vazia dentro do mesmo slide'),
           h('dt', null, '---'), h('dd', null, 'slide todo preto (pausa)'),
-          h('dt', null, '< linha'), h('dd', null, 'crédito pequeno no rodapé'))));
+          h('dt', null, '< linha'), h('dd', null, 'crédito pequeno no rodapé'),
+          h('dt', null, '{{REFRAO}} / {{ESTROFES}}'), h('dd', null, 'marcadores opcionais em Melodias de Salmo e Aclamação'))));
   }
 
   /* ───────────── casca: abas, cor litúrgica, estado ───────────── */
@@ -6618,8 +7018,12 @@
       }
       if (Dados.modo === 'local') est.title = 'Conecte ao Firebase em Ajustes para compartilhar o banco com os músicos.';
       dir.appendChild(est);
+      const ehMobTopo = document.body.classList.contains('modo-mobile');
+      if (!ehMobTopo) {
+        dir.appendChild(h('button', { type: 'button', class: 'bt bt-sync', title: 'Busca rápida em músicas e missas (Ctrl+K)', 'aria-label': 'Busca rápida', onclick: abrirBuscaRapida }, '🔍'));
+      }
       if (Dados.modo === 'firebase') {
-        const ehMob = document.body.classList.contains('modo-mobile');
+        const ehMob = ehMobTopo;
         dir.appendChild(h('button', { type: 'button', class: 'bt bt-coord', title: 'Abre esta tela como receptor do projetor (por sala)', onclick: abrirSeletorTelaoRemoto }, ehMob ? '📺' : '📺 Telão'));
         dir.appendChild(h('button', { type: 'button', class: 'bt bt-sync', title: 'Atualizar músicas e missas agora', 'aria-label': 'Atualizar agora', onclick: async function () { const ok = await Dados.sincronizar(true); aviso(ok ? 'Banco atualizado.' : 'Sem conexão agora. Tente novamente.', ok ? '' : 'erro'); } }, '↻'));
         const primNome = Dados.usuario ? String((Dados.perfil && Dados.perfil.nome) || Dados.usuario.displayName || Dados.usuario.email || 'Conta').split(' ')[0] : '';
@@ -6767,6 +7171,12 @@
       if (remotoAtivo) remotoAtivo.fechar();
       const k = aplicarHashRota(location.hash);
       if (k && (k !== S.aba || k === 'ajustes')) irPara(k);
+    });
+    document.addEventListener('keydown', function (e) {
+      if ((e.ctrlKey || e.metaKey) && String(e.key || '').toLowerCase() === 'k') {
+        e.preventDefault();
+        abrirBuscaRapida();
+      }
     });
     window.addEventListener('beforeunload', function () { if (S.missaSuja) salvarMissaDepois.agora(); });
     window.addEventListener('resize', adia(function () { atualizarModoMobile(); medirTopo(); document.querySelectorAll('#roteiro textarea').forEach(autoAltura); }, 150));

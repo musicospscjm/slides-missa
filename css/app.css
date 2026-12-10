@@ -1934,3 +1934,180 @@ body.modo-mobile .cab-missa input[type="text"] {
 .parte-estrofes-bar .bt-estrofes.tem-cifra {
   border-style: solid;
 }
+
+
+/* ============================================================================
+   ATUALIZAÇÃO V7: Capotraste, Só Cifra, Só Músicas, Overscan Telão,
+   Link de referência, Relatório por Usuário, Duplicadas e Busca Rápida (Ctrl+K)
+   ============================================================================ */
+
+/* Modo Palco: Só cifra (tela inteira p/ banda) */
+.palco.so-cifra .palco-corpo {
+  grid-template-columns: minmax(0, 1fr);
+}
+.palco.so-cifra .palco-dir {
+  display: none;
+}
+.palco .sel-capo {
+  width: auto;
+  min-height: 30px;
+  padding: 2px 8px;
+  border-radius: var(--raio);
+  font-size: .84rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.palco .sel-capo.ativo {
+  border-color: var(--p-cor);
+  background: var(--p-cor-bg);
+  color: var(--p-cor);
+}
+.palco-capo-tag {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  margin-top: 3px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--p-cor-bg);
+  border: 1px solid var(--p-cor);
+  color: var(--p-cor);
+  font-size: .78rem;
+  font-weight: 700;
+}
+.palco-rot-cab {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Telão Remoto: ajuste de margem/overscan */
+.remoto-palco {
+  transition: transform .18s ease;
+  transform-origin: center center;
+}
+.remoto-margem {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #1b1810;
+  border: 1px solid #514a31;
+}
+.remoto-margem .bt {
+  min-height: 24px;
+  min-width: 24px;
+  padding: 0 6px;
+  font-weight: 700;
+}
+.remoto-margem-lbl {
+  font-size: .78rem;
+  font-weight: 600;
+  color: #cfc6a6;
+  padding: 0 3px;
+  white-space: nowrap;
+}
+
+/* Banco: Observações + Link de referência */
+.ed-obs-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+.ed-link-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ed-link-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+@media (max-width: 720px) {
+  .ed-obs-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Relatório Meu Repertório (por usuário) */
+.rep-wrap { display: flex; flex-direction: column; gap: 12px; }
+.rep-cab { display: flex; flex-direction: column; gap: 10px; }
+.rep-controles { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.rep-controles select { width: auto; min-width: 170px; min-height: 36px; }
+.rep-lista {
+  display: flex;
+  flex-direction: column;
+  max-height: 54vh;
+  overflow-y: auto;
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  background: var(--papel);
+}
+.rep-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--linha);
+  background: var(--folha);
+}
+.rep-row:last-child { border-bottom: 0; }
+.rep-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 220px; }
+.rep-info small { font-size: .82rem; color: var(--apagado); }
+
+/* Detector de duplicadas */
+.dup-lista { display: flex; flex-direction: column; gap: 10px; max-height: 56vh; overflow-y: auto; }
+.dup-par { border: 1px solid var(--linha-forte); border-radius: 10px; background: var(--papel); overflow: hidden; }
+.dup-motivo {
+  padding: 5px 12px;
+  background: var(--cor-suave);
+  color: var(--cor);
+  font-size: .76rem;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.dup-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-top: 1px solid var(--linha);
+  background: var(--folha);
+}
+.dup-item-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 220px; }
+.dup-item-info small { font-size: .82rem; color: var(--apagado); }
+
+/* Busca rápida (Ctrl+K) */
+.cmdk-wrap { display: flex; flex-direction: column; gap: 10px; }
+.cmdk-input { font-size: 1.05rem; min-height: 44px; }
+.cmdk-lista {
+  display: flex;
+  flex-direction: column;
+  max-height: 52vh;
+  overflow-y: auto;
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  background: var(--papel);
+}
+.cmdk-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--linha);
+  background: var(--folha);
+  text-align: left;
+  cursor: pointer;
+}
+.cmdk-item:last-child { border-bottom: 0; }
+.cmdk-item:hover, .cmdk-item.sel { background: var(--cor-suave); }
+.cmdk-txt { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.cmdk-txt small { font-size: .8rem; color: var(--apagado); }
