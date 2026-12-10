@@ -55,8 +55,8 @@
     { k: 'comunhao', nome: 'Canto de comunhão', curto: 'Comunhão', secao: 'comunhao', modo: 'banco' },
     { k: 'pos_comunhao', nome: 'Pós-comunhão', curto: 'Pós-comunhão', secao: 'comunhao', modo: 'banco', ativo: false },
     { k: 'consagracao', nome: 'Consagração a Nossa Senhora', curto: 'Consagração', secao: 'finais', modo: 'banco', fixo: true },
-    { k: 'final', nome: 'Canto final', curto: 'Final', secao: 'finais', modo: 'banco' },
-    { k: 'avisos', nome: 'Avisos paroquiais', curto: 'Avisos', secao: 'finais', modo: 'texto', ativo: false }
+    { k: 'avisos', nome: 'Avisos paroquiais', curto: 'Avisos', secao: 'finais', modo: 'texto', ativo: false },
+    { k: 'final', nome: 'Canto final', curto: 'Final', secao: 'finais', modo: 'banco' }
   ];
 
   function roteiroPadrao() {

@@ -1261,7 +1261,12 @@
   function roteiro() {
     const base = (Dados.config && Array.isArray(Dados.config.roteiro) && Dados.config.roteiro.length) ? Dados.config.roteiro : C.roteiroPadrao();
     if (!base.some(function (p) { return p && p.k === 'avisos'; })) {
-      return base.concat([{ k: 'avisos', nome: 'Avisos paroquiais', curto: 'Avisos', secao: 'finais', modo: 'texto', fixo: false, negrito: false, ativo: false, padrao: '' }]);
+      const copia = base.slice();
+      const itemAvisos = { k: 'avisos', nome: 'Avisos paroquiais', curto: 'Avisos', secao: 'finais', modo: 'texto', fixo: false, negrito: false, ativo: false, padrao: '' };
+      const idxFinal = copia.findIndex(function (p) { return p && p.k === 'final'; });
+      if (idxFinal >= 0) copia.splice(idxFinal, 0, itemAvisos);
+      else copia.push(itemAvisos);
+      return copia;
     }
     return base;
   }

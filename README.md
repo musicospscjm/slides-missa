@@ -1,29 +1,144 @@
-# Slides da Missa — Paróquia Sagrados Corações de Jesus e Maria (v6)
+# ⛪ Slides da Missa — Paróquia Sagrados Corações de Jesus e Maria
 
-Sistema web para montagem de slides litúrgicos (`.pptx`), caderno de cifras com transposição automática, **Modo Palco** (com suporte a pedal/mouse), **Telão Remoto multi-salas**, layout mobile dedicado e controle de usuários via **Firebase Auth + Firestore**.
+Sistema web completo (PWA) para **montagem de slides litúrgicos (`.pptx`)**, **gestão de repertório e cifras com transposição automática**, **Modo Palco** (com suporte a pedal/mouse, Capotraste e sincronização para a banda) e **Telão Remoto multi-salas** em tempo real via **Firebase Auth + Firestore**.
 
-## Novidades da v6
+- 🌐 **App oficial:** `https://musicospscjm.github.io/slides-missa/`
+- 📺 **Telão Remoto (Matriz):** `https://musicospscjm.github.io/slides-missa/#telao/matriz`
+- 📺 **Outras salas:** `#telao/capela`, `#telao/salao` (configuráveis em *Ajustes → Telão e Salas*)
 
-- **Melhor aproveitamento da tela no PC:** largura útil ampliada até `1780px` em *Montar missa* e *Banco*, com prévia de slides e miniaturas maiores.
-- **Caixinhas padronizadas e alinhadas:** títulos em linha única com reticências (e nome completo ao passar o mouse), seletor de tom com largura fixa (`152px`) e botões alinhados verticalmente em todas as linhas.
-- **Correção de itens opcionais:** ligar um item desligado por padrão (ex.: Pós-comunhão) e escolher uma música agora mantém o item ligado.
-- **Banco separado em 3 abas:** **🎵 Músicas**, **🎶 Melodias (Salmo / Aclamação)** e **📜 Fixas** (orações/respostas sem aba de cifra).
-- **Melodias reutilizáveis para Salmo e Aclamação ao Evangelho:** salve a cifra base uma única vez (com suporte opcional a `{{ESTROFE}}`) e combine com o refrão/versículo de cada missa, com transposição automática no Modo Palco e Caderno de Cifras.
-- **Produtividade extra:** filtro *Com cifra / Sem cifra*, alerta discreto de música usada nos últimos 14 dias, botão *Ocultar/Mostrar fixas*, botão *Duplicar missa* direto na barra e botão *✨ Formatar* para texto colado da Liturgia Diária.
+---
 
-## Atualização v6.1
+## ✨ Principais Recursos
 
-- **Estrofes do Salmo (só para o músico):** botão dedicado na linha do Salmo para colar as estrofes do dia; elas aparecem no **Modo Palco** e no **Caderno de Cifras** (combinando com `{{REFRAO}}` e `{{ESTROFES}}` da melodia base), sem poluir o telão nem o `.pptx`.
-- **Preferência "Ocultar fixas" salva por usuário:** sincronizada automaticamente no perfil do usuário no Firestore (`usuarios/{uid}.prefs`), com regra atualizada em `firestore.rules`.
+### 🎼 Montar Missa
+- **Roteiro litúrgico completo** com cor litúrgica (Verde, Roxo, Branco/Ouro, Vermelho e Rosa) que adapta a interface e colore títulos/rubricas nos slides.
+- **Partes fixas automáticas** (Creio, Prefácio, Oração Eucarística, Pai-Nosso, orações da paróquia) com botão **Ocultar fixas** salvo no perfil de cada usuário.
+- **Salmo e Aclamação ao Evangelho inteligentes:**
+  - Botão **✨ Formatar** para limpar textos colados da Liturgia Diária (marca refrão em negrito e separa slides).
+  - **Melodias base reutilizáveis:** vincule uma cifra base do banco e combine automaticamente com o refrão/versículo do dia.
+  - **Estrofes do Salmo (só para o músico):** aparecem no *Modo Palco* e no *Caderno de Cifras*, mantendo o telão e o `.pptx` limpos só com o refrão.
+- **Avisos paroquiais** (bloco opcional logo antes do Canto final).
+- **Transposição individual por missa** (`− [Tom] +`) sem alterar o tom original no banco.
+- **Prévia 16:9 fiel ao PowerPoint**, alerta de uso recente (`⏱ há Xd` nos últimos 14 dias), **Duplicar missa**, **Resumo p/ ensaio (WhatsApp)** com tons/observações/links e **📊 Meu repertório** (mais tocadas e esquecidas por usuário).
+- **Exportação:** `.pptx` (16:9, fundo preto, Arial branca com ajuste automático de fonte) e **Caderno de Cifras** em 4 formatos (`.docx`, PDF/impressão, `.html` offline interativo e `.txt`).
 
-## Atualização v7
+### 📚 Banco em 3 Abas
+- **🎵 Músicas:** cantos da missa com letra, cifra, detecção de tom por campo harmônico, botão **✨ Limpar** (remove cabeçalhos, tablaturas e diagramas do CifraClub), **Extrair letra para os slides**, tags de tempo litúrgico, filtro *Com/Sem cifra* e **Link de referência (YouTube/áudio)** com botão `▶ Ouvir`.
+- **🎶 Melodias:** banco dedicado para cifras reutilizáveis de **Salmo** e **Aclamação ao Evangelho** (suporta marcadores opcionais `{{REFRAO}}`, `{{ESTROFES}}` e `{{ESTROFE}}`).
+- **📜 Fixas:** orações e respostas fixas da celebração sem poluição de aba de cifra.
 
-- **Modo Palco para a banda e músico solo:** seletor de **Capotraste** (`Capo 1` a `7`) sem alterar o tom da missa, filtro **♪ Só músicas** no roteiro e modo **Só cifra** (atalho `C`) em tela cheia.
-- **Limpeza rápida de CifraClub (`✨ Limpar`):** remove cabeçalhos, tablaturas e diagramas de acordes ao colar cifras.
-- **Link de referência (YouTube/áudio):** campo no Banco com botão `▶ Ouvir` na seleção de músicas, no Modo Palco e no resumo de ensaio.
-- **Resumo para ensaio (WhatsApp):** copia o roteiro completo com tons, observações e links de referência.
-- **Relatório `📊 Meu repertório` (por usuário):** lista as músicas mais tocadas nos últimos 90 dias e as esquecidas (+60 dias ou nunca tocadas) considerando apenas as missas da conta logada.
-- **Ajuste de margem (overscan) no Telão Remoto:** controle de `86%` a `100%` salvo localmente no aparelho do projetor/TV Box.
-- **Avisos paroquiais:** bloco opcional no final do roteiro (desligado por padrão).
-- **Detector de duplicadas** em *Ajustes → Backup e Sistema* e **Busca rápida (`Ctrl+K`)** em todo o app.
-- **Documentação completa atualizada (v7):** aba *Como usar*, *Tour Guiado*, *Manual Completo*, *Manual Visual*, *Guia de Bolso (PDF frente e verso)* e *Mensagens de WhatsApp* atualizados com todos os recursos da v6, v6.1 e v7.
+### 🎸 Modo Palco & 📺 Telão Remoto Multi-Salas
+- **Abre sempre em `Local · Ensaio`** (evita derrubar o projetor ao testar em casa).
+- **Telão Remoto sem fio (PC, TV Box ou 2º aparelho):**
+  - Salas independentes (`#telao/matriz`, `#telao/capela`, `#telao/salao`).
+  - **Código de pareamento de 4 dígitos** exibido no projetor + **trava de operador** (apenas Administradores podem assumir uma sala em uso; libera automaticamente após 60s sem sinal).
+  - **Ajuste de margem (overscan):** controle de `86%` a `100%` salvo localmente no aparelho do projetor/TV Box.
+  - **Tela de Espera (`W`)** com brasão da paróquia, **Tela preta (`B`)** e **Aviso no rodapé** sem sair do slide atual.
+- **Recursos para músicos e banda:**
+  - **Seguir ao vivo:** outros músicos acompanham os slides com a própria cifra sincronizada.
+  - **Modo Só cifra (`C`):** oculta o painel de slides e expande a cifra para 100% da tela.
+  - **Capotraste (`Capo 1` a `7`):** exibe os acordes no formato fácil de tocar apenas no aparelho do músico, sem mudar o tom da missa.
+  - **Filtro `♪ Só músicas`** no roteiro do Modo Palco para ensaios rápidos.
+  - **Rolagem automática (`R`)** em 5 velocidades, **Modo Pedal (`M`)** (mouse/pedal USB) e **Tela 2 (HDMI)** offline.
+
+### 📱 Mobile, PWA e Produtividade
+- **Layout mobile dedicado** com barra inferior fixa, alternador *Roteiro / Prévia* e suporte a gestos (*swipe*).
+- **PWA + Cache offline:** instalável na tela inicial (Android/iOS) e resistente a quedas de Wi-Fi.
+- **Busca rápida global (`Ctrl + K` / botão `🔍`):** encontra músicas, melodias, partes fixas e missas de qualquer aba.
+- **Importador de `.pptx`:** lê apresentações antigas (PowerPoint / Google Slides), separa partes automaticamente e evita duplicatas.
+- **Documentação integrada:** aba *Como usar* com Guia passo a passo ilustrado, *Tour Guiado* interativo, *Manual Completo*, *Manual Visual*, *Guia de Bolso (PDF frente e verso)* e mensagens prontas para WhatsApp.
+
+---
+
+## 👥 Níveis de Acesso e Permissões
+
+| Nível | Permissões |
+| :--- | :--- |
+| **Visitante (sem login)** | Consulta todo o banco e todas as missas, baixa `.pptx`, baixa cifras, copia roteiro e testa o Modo Palco localmente. |
+| **Músico aprovado** | Cria e edita suas próprias missas, duplica missas de outros, cadastra/edita músicas e melodias não-oficiais, salva preferências pessoais (`Ocultar fixas`), acessa *Meu repertório* e transmite em salas livres. |
+| **Coordenador** | Tudo do Músico + edita itens `★ Oficiais`, edita qualquer missa e acessa *Ajustes* (Slides, Roteiro, Telão/Salas, Lixeira, Detector de Duplicadas e Backup). |
+| **Administrador** | Acesso total: aprova/gerencia contas em *Ajustes → Usuários*, vincula missas antigas e pode assumir um Telão já em uso. |
+
+---
+
+## ⌨️ Atalhos de Teclado
+
+| Atalho | Contexto | Ação |
+| :--- | :--- | :--- |
+| `Ctrl + K` / `Cmd + K` | App inteiro | Abre a Busca rápida global (músicas e missas) |
+| `Ctrl + B` | Editor de Slides | Marca/desmarca refrão em negrito (`*`) |
+| `→` · `Espaço` · `PgDn` · `Enter` | Modo Palco | Próximo slide |
+| `←` · `PgUp` · `Backspace` | Modo Palco | Slide anterior |
+| `Home` / `End` | Modo Palco | Primeiro / último slide |
+| `C` | Modo Palco | Alterna modo **Só cifra** (tela cheia) |
+| `W` | Modo Palco | Liga/desliga **Tela de Espera** (brasão) |
+| `B` ou `.` | Modo Palco | Liga/desliga **Tela preta** (blackout) |
+| `R` | Modo Palco | Inicia/pausa rolagem automática da cifra |
+| `M` | Modo Palco | Ativa/desativa **Modo Pedal** (mouse/pedal) |
+| `F` | Telão Remoto | Entra/sai de Tela cheia |
+| `Esc` | Geral / Palco | Fecha janelas, sai do Modo Pedal ou encerra Modo Palco |
+
+---
+
+## ✍️ Marcações de Texto (Slides e Melodias)
+
+| Marcação | Resultado |
+| :--- | :--- |
+| *(linha em branco)* | Inicia um novo slide |
+| `*linha` | Negrito (refrão e respostas do povo) |
+| `# linha` | Título em destaque (cor litúrgica ou azul) |
+| `> linha` | Fala do padre / rubrica (itálico colorido no topo) |
+| `{trecho}` | Trecho colorido no meio da linha (ex.: `{TODOS:}`) |
+| `_` | Linha vazia dentro do mesmo slide |
+| `---` | Slide totalmente preto (pausa) |
+| `< linha` | Crédito pequeno no rodapé |
+| `{{REFRAO}}` / `{{ESTROFES}}` / `{{ESTROFE}}` | Marcadores opcionais nas Melodias de Salmo e Aclamação |
+
+---
+
+## 📁 Estrutura do Projeto
+
+```text
+├── index.html                   # Entrada principal da aplicação
+├── manifest.json                # Manifesto PWA (ícone, tema, modo standalone)
+├── sw.js                        # Service Worker (cache offline e atualização)
+├── firestore.rules              # Regras de segurança do Firebase Firestore
+├── css/
+│   └── app.css                  # Estilos (desktop, mobile, Modo Palco, Telão, impressão)
+├── js/
+│   ├── assets.js                # Configuração Firebase, métricas de fonte e modelo .pptx
+│   ├── core.js                  # Motor puro: parser de slides, gerador .pptx/.docx/.html, transposição e limpeza de cifras
+│   └── app.js                   # Interface, estado, Firebase Auth/Firestore, Modo Palco, Telão e Manuais
+├── scripts/
+│   └── backup-firestore.mjs     # Script Node.js para backup automático do Firestore
+└── .github/workflows/
+    └── backup.yml               # GitHub Action semanal de backup do banco
+```
+
+---
+
+## 🚀 Instalação, Deploy e Configuração
+
+### 1. Publicação no GitHub Pages
+1. Suba todos os arquivos deste repositório na branch principal (`main`).
+2. Em **Settings → Pages**, selecione a branch `main` e a pasta `/ (root)`.
+3. Após cada atualização, o `sw.js` renova o cache automaticamente (no PC, `Ctrl + Shift + R` força o recarregamento imediato).
+
+### 2. Firebase (Auth + Firestore)
+1. Configure as credenciais do projeto em `js/assets.js` (`window.MISSA_FIREBASE`).
+2. Em **Firebase Console → Authentication → Sign-in method**, ative **Google** e **E-mail/Senha**, e adicione o domínio do GitHub Pages em *Authorized domains*.
+3. Em **Firebase Console → Firestore Database → Regras**, cole o conteúdo de `firestore.rules` e clique em **Publicar**.
+
+### 3. Backup Automático (opcional)
+- Adicione a secret `FIREBASE_SERVICE_ACCOUNT` (JSON da conta de serviço do Firebase) em **Settings → Secrets and variables → Actions**. O workflow `.github/workflows/backup.yml` salva automaticamente um snapshot JSON das coleções `itens`, `missas`, `config` e `usuarios`.
+
+---
+
+## 📝 Histórico de Versões
+
+- **v7.2:** Correção de layout no Detector de Duplicadas (`.dup-par`) e reposicionamento de *Avisos paroquiais* antes do *Canto final*.
+- **v7.1:** Atualização completa de toda a documentação interna (*Como usar*, *Tour Guiado*, *Manual Completo*, *Manual Visual*, *Guia de Bolso* e *WhatsApp*).
+- **v7:** Capotraste individual no Modo Palco, modo *Só cifra (`C`)*, filtro *♪ Só músicas*, ajuste de margem (overscan) no Telão Remoto, limpeza de CifraClub (`✨ Limpar`), link de referência (`▶ Ouvir`), *Resumo p/ ensaio*, relatório *📊 Meu repertório* (por usuário), *Avisos paroquiais*, *Detector de duplicadas* e *Busca rápida (`Ctrl+K`)*.
+- **v6.1:** Estrofes do Salmo exclusivas para o músico (sem ir ao telão) e preferência *Ocultar fixas* salva no perfil do usuário no Firestore.
+- **v6:** Aproveitamento de tela larga no PC, caixinhas padronizadas e alinhadas, correção de itens opcionais ao escolher música, Banco separado em 3 abas (*Músicas*, *Melodias*, *Fixas*), filtro *Com/Sem cifra*, alerta de uso recente (14d), *Duplicar missa* e *✨ Formatar* para Salmo/Aclamação.
+- **v5:** Manual definitivo, correção da promoção a Administrador via PIN do Coordenador nas regras do Firestore e ajuste do campo de data no mobile.

@@ -2059,7 +2059,7 @@ body.modo-mobile .cab-missa input[type="text"] {
 
 /* Detector de duplicadas */
 .dup-lista { display: flex; flex-direction: column; gap: 10px; max-height: 56vh; overflow-y: auto; }
-.dup-par { border: 1px solid var(--linha-forte); border-radius: 10px; background: var(--papel); overflow: hidden; }
+.dup-par { flex: none; border: 1px solid var(--linha-forte); border-radius: 10px; background: var(--papel); overflow: hidden; }
 .dup-motivo {
   padding: 5px 12px;
   background: var(--cor-suave);
