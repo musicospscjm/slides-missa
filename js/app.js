@@ -3314,15 +3314,16 @@
         const textoBase = info && info.r && info.r.texto ? C.textoPuro(info.r.texto) : textoDoDesenho(cur && cur.desenho);
         const estSolo = (info && info.r && info.r.estrofes && info.r.estrofes.trim()) ? ('\n\n── Estrofes (só para o músico) ──\n' + info.r.estrofes.trim()) : '';
         const textoLimpo = (textoBase || '') + estSolo;
-        const btAdd = item
+        const ehFixa = ehParteFixaSemCifra(parteK);
+        const btAdd = (item && !ehFixa)
           ? h('div', null, h('button', { class: 'bt primario mini', type: 'button', onclick: function (e) { e.currentTarget.blur(); abrirCifraDoItem(item, function () { desenharCifraPalco(true); desenharRoteiroPalco(); }); } }, '+ Adicionar cifra agora'))
-          : (info && info.r && info.r.tipo === 'texto'
+          : (info && info.r && info.r.tipo === 'texto' && info.parte.k !== 'preces' && info.parte.k !== 'avisos'
               ? h('div', { class: 'linha-botoes' },
                   h('button', { class: 'bt mini', type: 'button', onclick: function (e) { e.currentTarget.blur(); abrirCifraDaParte(info.parte, function () { desenharCifraPalco(true); desenharRoteiroPalco(); }); } }, '+ Adicionar cifra de ' + info.parte.nome),
                   info.parte.k === 'salmo' ? h('button', { class: 'bt mini', type: 'button', onclick: function (e) { e.currentTarget.blur(); abrirEstrofesDaParte(info.parte, function () { desenharCifraPalco(false); }); } }, info.r.estrofes ? 'Editar estrofes' : '+ Estrofes (só p/ músico)') : null)
               : null);
         elCifraCorpo.appendChild(h('div', { class: 'palco-sem-cifra-box' },
-          h('span', { class: 'etiqueta' }, item ? 'Música sem cifra cadastrada' : 'Texto / parte litúrgica'),
+          h('span', { class: 'etiqueta' }, ehFixa ? 'Parte fixa / texto litúrgico' : (item ? 'Música sem cifra cadastrada' : 'Texto / parte litúrgica')),
           h('pre', { class: 'palco-letra-solo' }, textoLimpo || 'Slide sem texto.'),
           btAdd));
         if (mudouParte || forcarTopo) elCifraCorpo.scrollTop = 0;
