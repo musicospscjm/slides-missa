@@ -2111,3 +2111,279 @@ body.modo-mobile .cab-missa input[type="text"] {
 .cmdk-item:hover, .cmdk-item.sel { background: var(--cor-suave); }
 .cmdk-txt { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .cmdk-txt small { font-size: .8rem; color: var(--apagado); }
+
+/* ── V7.3: Detector de duplicadas com comparação lado a lado e confirmação inline ── */
+.dup-topo-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.dup-motivo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.dup-comp {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px;
+  border-top: 1px solid var(--linha-forte);
+  background: var(--papel);
+}
+.dup-comp-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--linha);
+  border-radius: 8px;
+  background: var(--folha);
+}
+.dup-comp-col strong {
+  font: 700 1rem/1.2 var(--f-titulo);
+  color: var(--cor);
+}
+.dup-comp-pre {
+  margin: 0;
+  max-height: 220px;
+  overflow: auto;
+  white-space: pre-wrap;
+  font: 400 .88rem/1.45 var(--f-texto);
+  color: var(--tinta);
+}
+@media (max-width: 720px) {
+  .dup-comp { grid-template-columns: minmax(0, 1fr); }
+}
+
+
+/* ============================================================================
+   ATUALIZAÇÃO V8: Redesign Visual Completo (Modo Claro padrão + Cabeçalho
+   Glassmorphism + Cartões Elevados + Customização da Paróquia)
+   ============================================================================ */
+
+/* ── 1) Paleta refinada com 3 níveis de profundidade (Claro padrão / Escuro) ── */
+:root,
+:root[data-theme="light"] {
+  --papel: #F5F3EB;
+  --folha: #FFFFFF;
+  --campo-bg: #FAF9F4;
+  --tinta: #161511;
+  --apagado: #635E4E;
+  --linha: rgba(22, 21, 17, .09);
+  --linha-forte: rgba(22, 21, 17, .17);
+  --sombra: 0 12px 32px rgba(22, 21, 17, .10);
+  --sombra-card: 0 2px 10px rgba(22, 21, 17, .045), 0 1px 2px rgba(22, 21, 17, .04);
+  --topo-bg: rgba(255, 255, 255, .86);
+  --capsula-bg: rgba(22, 21, 17, .055);
+  --raio: 10px;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --papel: #11100C;
+  --folha: #1B1913;
+  --campo-bg: #232018;
+  --tinta: #F5F1E3;
+  --apagado: #A8A18C;
+  --linha: rgba(255, 250, 230, .08);
+  --linha-forte: rgba(255, 250, 230, .17);
+  --sombra: 0 16px 40px rgba(0, 0, 0, .55);
+  --sombra-card: 0 4px 16px rgba(0, 0, 0, .32);
+  --topo-bg: rgba(23, 21, 16, .84);
+  --capsula-bg: rgba(255, 255, 255, .06);
+  --raio: 10px;
+  color-scheme: dark;
+}
+
+/* ── 2) Cabeçalho moderno (vidro fosco, faixa fina 3px, abas em cápsula) ── */
+.topo {
+  background: var(--topo-bg);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--linha-forte);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, .04);
+}
+.topo::before {
+  height: 3px;
+  box-shadow: 0 0 12px var(--cor-forte);
+}
+.brasao {
+  box-shadow: 0 0 0 2px var(--cor-forte), 0 3px 10px rgba(0, 0, 0, .14);
+}
+@media (min-width: 721px) {
+  .abas {
+    padding: 3px;
+    border-radius: 999px;
+    background: var(--capsula-bg);
+    border: 1px solid var(--linha);
+    gap: 2px;
+  }
+  .aba {
+    border-radius: 999px;
+    padding: 5px 13px;
+    border-color: transparent;
+    transition: background .16s ease, color .16s ease, box-shadow .16s ease;
+  }
+  .aba.sel {
+    background: var(--folha);
+    border-color: var(--linha-forte);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .08);
+    color: var(--tinta);
+  }
+  .topo-dir .bt-coord,
+  .topo-dir .bt-sync {
+    min-height: 34px;
+    height: 34px;
+    border-radius: 9px;
+  }
+  .topo-dir .bt-sync {
+    min-width: 34px;
+    width: 34px;
+    padding: 0;
+  }
+}
+
+/* ── 3) Cartões elevados em Montar missa ── */
+.cab-missa {
+  padding: 16px 18px;
+  border: 1px solid var(--linha);
+  border-radius: 14px;
+  background: var(--folha);
+  box-shadow: var(--sombra-card);
+}
+.secao {
+  padding: 12px 16px 14px;
+  margin-bottom: 12px;
+  border: 1px solid var(--linha);
+  border-radius: 14px;
+  background: var(--folha);
+  box-shadow: var(--sombra-card);
+}
+.secao h3 {
+  margin: 0 0 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--linha);
+}
+.secao h3::after { display: none; }
+.secao:first-child h3 { margin-top: 0; }
+
+/* ── 4) Controles, inputs, botões e seletor de cores mais refinados ── */
+.bt {
+  transition: border-color .15s ease, background .15s ease, transform .08s ease, box-shadow .15s ease;
+}
+.bt:active:not(:disabled) { transform: translateY(1px); }
+.bt.primario {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .12);
+}
+input[type="text"], input[type="search"], input[type="date"], input[type="password"], select, textarea {
+  background: var(--campo-bg);
+  transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
+}
+input[type="text"]:focus, input[type="search"]:focus, input[type="date"]:focus, input[type="password"]:focus, select:focus, textarea:focus {
+  border-color: var(--cor);
+  background: var(--folha);
+  box-shadow: 0 0 0 3px var(--cor-suave);
+  outline: none;
+}
+.escolher {
+  background: var(--campo-bg);
+  transition: border-color .15s ease, background .15s ease;
+}
+.escolher:hover:not(:disabled) {
+  background: var(--folha);
+}
+.cor {
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+.cor:hover { transform: scale(1.08); }
+.cor[aria-checked="true"] {
+  transform: scale(1.1);
+  box-shadow: 0 0 0 3px var(--folha), 0 0 0 5px var(--cor-forte);
+}
+
+/* ── 5) Moldura elegante na Prévia do Telão e Cartões do Banco ── */
+.col-telao {
+  padding: 14px;
+  border: 1px solid var(--linha);
+  border-radius: 16px;
+  background: var(--folha);
+  box-shadow: var(--sombra-card);
+}
+.telao {
+  border-radius: 10px;
+  border: 2px solid var(--linha-forte);
+  overflow: hidden;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .22);
+}
+.telao .slide { border-radius: 0; }
+.banco-lista,
+.banco-editor {
+  padding: 14px;
+  border: 1px solid var(--linha);
+  border-radius: 14px;
+  background: var(--folha);
+  box-shadow: var(--sombra-card);
+}
+
+/* ── 6) Modais com vidro fosco e barras de rolagem discretas ── */
+.janela-fundo {
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+  background: rgba(12, 14, 13, .48);
+}
+.janela {
+  border: 1px solid var(--linha-forte);
+  border-radius: 16px;
+  animation: v8-modal-in .16s ease-out;
+}
+@keyframes v8-modal-in {
+  from { opacity: 0; transform: translateY(8px) scale(.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--linha-forte); border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: var(--apagado); }
+
+/* ── 7) Aba Ajustes → ⛪ Paróquia ── */
+.aj-brasao-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--linha);
+  border-radius: 12px;
+  background: var(--campo-bg);
+}
+.aj-brasao-prev {
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #FDFCE0;
+  box-shadow: 0 0 0 2px var(--cor-forte), 0 4px 12px rgba(0, 0, 0, .14);
+  flex: none;
+}
+.aj-brasao-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 240px;
+}
+.aj-paroquia-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px 16px;
+}
+@media (max-width: 720px) {
+  .aj-paroquia-grid { grid-template-columns: minmax(0, 1fr); }
+  .secao { padding: 10px 10px 12px; }
+  .cab-missa { padding: 12px; }
+}

@@ -1270,7 +1270,87 @@
     }
     return base;
   }
-  function estilo() { return Object.assign({ max: 48, maiusc: true, evitarQuebra: 0, pretoEntre: true, pretoNoFim: false, corNosSlides: true, exigirPareamento: true, msgEspera: 'Paróquia Sagrados Corações de Jesus e Maria' }, Dados.config && Dados.config.estilo); }
+  function estilo() { return Object.assign({ max: 48, maiusc: true, evitarQuebra: 0, pretoEntre: true, pretoNoFim: false, corNosSlides: true, exigirPareamento: true, msgEspera: paroquia().nome || 'Paróquia Sagrados Corações de Jesus e Maria' }, Dados.config && Dados.config.estilo); }
+  const PAROQUIA_PADRAO = {
+    appNome: 'Slides da Missa',
+    nome: 'Paróquia Sagrados Corações de Jesus e Maria',
+    subtitulo: 'Arquidiocese de Curitiba/PR · Bairro Hugo Lange',
+    site: 'https://musicospscjm.github.io/slides-missa/',
+    temaPadrao: 'light',
+    brasao: ''
+  };
+  let BRASAO_PADRAO_SRC = '';
+  function paroquia() {
+    return Object.assign({}, PAROQUIA_PADRAO, (Dados.config && Dados.config.paroquia) || {});
+  }
+  function temaEfetivo() {
+    const loc = lerLocal('tema', '');
+    if (loc === 'light' || loc === 'dark') return loc;
+    const pad = paroquia().temaPadrao || 'light';
+    if (pad === 'auto') {
+      return (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+    }
+    return pad === 'dark' ? 'dark' : 'light';
+  }
+  function aplicarTema() {
+    const t = temaEfetivo();
+    document.documentElement.setAttribute('data-theme', t);
+  }
+  function alternarTema() {
+    const atual = temaEfetivo();
+    const novo = atual === 'dark' ? 'light' : 'dark';
+    gravarLocal('tema', novo);
+    aplicarTema();
+    desenharAbas();
+  }
+  function aplicarIdentidade() {
+    const pq = paroquia();
+    const imgBr = $('#brasao');
+    if (imgBr) {
+      if (!BRASAO_PADRAO_SRC) BRASAO_PADRAO_SRC = imgBr.src;
+      const srcAlvo = (pq.brasao && pq.brasao.indexOf('data:image/') === 0) ? pq.brasao : BRASAO_PADRAO_SRC;
+      if (srcAlvo && imgBr.src !== srcAlvo) imgBr.src = srcAlvo;
+      imgBr.alt = 'Brasão — ' + (pq.nome || PAROQUIA_PADRAO.nome);
+    }
+    const elTit = $('.marca-txt strong');
+    if (elTit) elTit.textContent = pq.appNome || PAROQUIA_PADRAO.appNome;
+    const elPar = $('.marca-txt .paroquia');
+    if (elPar) {
+      limpa(elPar);
+      elPar.appendChild(h('i', { class: 'cruz', 'aria-hidden': 'true' }));
+      elPar.appendChild(document.createTextNode(pq.nome || PAROQUIA_PADRAO.nome));
+      elPar.appendChild(h('i', { class: 'cruz', 'aria-hidden': 'true' }));
+    }
+    document.title = pq.appNome || PAROQUIA_PADRAO.appNome;
+    aplicarTema();
+  }
+  function redimensionarBrasao(file) {
+    return new Promise(function (resolve, reject) {
+      const reader = new FileReader();
+      reader.onerror = function () { reject(new Error('Não foi possível ler a imagem.')); };
+      reader.onload = function () {
+        const img = new Image();
+        img.onerror = function () { reject(new Error('Arquivo de imagem inválido.')); };
+        img.onload = function () {
+          const max = 256;
+          const esc = Math.min(1, max / Math.max(img.width || 1, img.height || 1));
+          const w = Math.max(32, Math.round((img.width || max) * esc));
+          const hPx = Math.max(32, Math.round((img.height || max) * esc));
+          const cv = document.createElement('canvas');
+          cv.width = w; cv.height = hPx;
+          const ctx = cv.getContext('2d');
+          ctx.clearRect(0, 0, w, hPx);
+          ctx.drawImage(img, 0, 0, w, hPx);
+          let out = '';
+          try { out = cv.toDataURL('image/webp', 0.86); } catch (e) {}
+          if (!out || out.indexOf('data:image/webp') !== 0) out = cv.toDataURL('image/png');
+          resolve(out);
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
   // cores litúrgicas de alto contraste otimizadas para projeção em fundo preto
   const COR_SLIDE = { verde: '7CF5A8', roxo: 'DFB8FF', branco: 'FFE066', vermelho: 'FF948A', rosa: 'FFB6D9' };
   function estiloDaMissa() { return Object.assign({}, estilo(), { tituloDestaque: !!corDestaque() }); }   // o título da missa também vai na cor litúrgica
@@ -1949,7 +2029,7 @@
     const corHex = '#' + (C.COR_PRINT[caderno.cor] || C.COR_PRINT.verde);
     area.style.setProperty('--imp-cor', corHex);
     area.appendChild(h('header', { class: 'imp-cab' },
-      h('div', { class: 'imp-par' }, 'Paróquia Sagrados Corações de Jesus e Maria'),
+      h('div', { class: 'imp-par' }, paroquia().nome || 'Paróquia Sagrados Corações de Jesus e Maria'),
       h('h1', null, caderno.titulo || 'Missa'),
       h('div', { class: 'imp-sub' }, (caderno.dataBR ? caderno.dataBR + ' · ' : '') + 'Caderno de Cifras')));
     const corpo = h('div', { class: 'imp-corpo tam-' + op.tam + (op.colunas === 2 ? ' duas-col' : '') });
@@ -4910,7 +4990,7 @@
   }
 
   /* ───────────── aba: Ajustes (organizada em abas internas, restrita a Coordenadores/Admins) ───────────── */
-  function configAtual() { return { roteiro: JSON.parse(JSON.stringify(roteiro())), estilo: estilo(), salas: JSON.parse(JSON.stringify(salasTelao())) }; }
+  function configAtual() { return { roteiro: JSON.parse(JSON.stringify(roteiro())), estilo: estilo(), salas: JSON.parse(JSON.stringify(salasTelao())), paroquia: paroquia() }; }
   async function salvarAjustes(cfg) {
     try { await Dados.salvarConfig(cfg); } catch (e) { aviso(mensagemErro(e), 'erro'); }
   }
@@ -4942,6 +5022,7 @@
     const semDonoLista = missasSemDono();
 
     const SUB_ABAS = [
+      { k: 'paroquia', nome: '⛪ Paróquia' },
       { k: 'slides', nome: '🎨 Slides' },
       { k: 'roteiro', nome: '📋 Roteiro' }
     ];
@@ -4972,7 +5053,64 @@
       });
 
       limpa(painel);
-      if (S.ajustesAba === 'slides') {
+      if (S.ajustesAba === 'paroquia') {
+        const pq = cfg.paroquia;
+        const imgPrev = h('img', { class: 'aj-brasao-prev', src: (pq.brasao && pq.brasao.indexOf('data:image/') === 0) ? pq.brasao : ($('#brasao') ? $('#brasao').src : ''), alt: 'Prévia do brasão' });
+        const inpLogo = h('input', { type: 'file', id: 'aj-brasao-arq', accept: 'image/png,image/jpeg,image/webp,image/svg+xml', class: 'oculto', onchange: async function (e) {
+          const f = e.target.files && e.target.files[0];
+          e.target.value = '';
+          if (!f) return;
+          try {
+            const dataUrl = await redimensionarBrasao(f);
+            pq.brasao = dataUrl;
+            imgPrev.src = dataUrl;
+            await salvarAjustes(cfg);
+            aplicarIdentidade();
+            aviso('Brasão da paróquia atualizado!');
+          } catch (err) { aviso((err && err.message) || 'Erro ao carregar imagem.', 'erro'); }
+        } });
+        const atualizarIdent = function () {
+          grava();
+          setTimeout(aplicarIdentidade, 80);
+        };
+        painel.appendChild(h('div', { class: 'bloco' },
+          h('h2', null, 'Identidade e customização da Paróquia'),
+          h('p', { class: 'apagado' }, 'Personalize o nome, subtítulo, brasão e tema padrão. As alterações atualizam automaticamente o cabeçalho, o Telão Remoto, os PDFs e os manuais para todos os músicos.'),
+          h('div', { class: 'aj-brasao-box' },
+            imgPrev,
+            h('div', { class: 'aj-brasao-info' },
+              h('strong', null, 'Brasão / Logo da Paróquia'),
+              h('span', { class: 'apagado' }, 'Recomendado: imagem quadrada (PNG, JPG ou WebP). Redimensionada automaticamente.'),
+              h('div', { class: 'linha-botoes' },
+                h('label', { class: 'bt mini primario', for: 'aj-brasao-arq', tabindex: '0', role: 'button', onkeydown: function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inpLogo.click(); } } }, 'Trocar brasão'),
+                inpLogo,
+                pq.brasao ? h('button', { class: 'bt mini quieto', type: 'button', onclick: async function () {
+                  pq.brasao = '';
+                  imgPrev.src = BRASAO_PADRAO_SRC;
+                  await salvarAjustes(cfg);
+                  aplicarIdentidade();
+                  aviso('Brasão padrão restaurado.');
+                } }, 'Restaurar padrão') : null))),
+          h('div', { class: 'aj-paroquia-grid' },
+            h('label', { class: 'campo', for: 'aj-pq-app' }, h('span', null, 'Nome do sistema'),
+              h('input', { id: 'aj-pq-app', type: 'text', value: pq.appNome || '', placeholder: 'Slides da Missa', oninput: function (e) { pq.appNome = e.target.value; atualizarIdent(); } })),
+            h('label', { class: 'campo', for: 'aj-pq-nome' }, h('span', null, 'Nome da Paróquia'),
+              h('input', { id: 'aj-pq-nome', type: 'text', value: pq.nome || '', placeholder: 'Paróquia Sagrados Corações de Jesus e Maria', oninput: function (e) { pq.nome = e.target.value; atualizarIdent(); } })),
+            h('label', { class: 'campo', for: 'aj-pq-sub' }, h('span', null, 'Subtítulo / Diocese / Bairro'),
+              h('input', { id: 'aj-pq-sub', type: 'text', value: pq.subtitulo || '', placeholder: 'Arquidiocese de Curitiba/PR · Bairro Hugo Lange', oninput: function (e) { pq.subtitulo = e.target.value; grava(); } })),
+            h('label', { class: 'campo', for: 'aj-pq-site' }, h('span', null, 'Link oficial do site (usado nos manuais e WhatsApp)'),
+              h('input', { id: 'aj-pq-site', type: 'text', value: pq.site || '', placeholder: 'https://...', oninput: function (e) { pq.site = e.target.value; grava(); } })),
+            h('label', { class: 'campo', for: 'aj-pq-tema' }, h('span', null, 'Tema visual padrão'),
+              h('select', { id: 'aj-pq-tema', onchange: function (e) {
+                pq.temaPadrao = e.target.value;
+                localStorage.removeItem(CHAVE + 'tema');
+                grava();
+                setTimeout(function () { aplicarTema(); desenharAbas(); }, 80);
+              } },
+                h('option', { value: 'light', selected: (pq.temaPadrao || 'light') === 'light' }, '☀️ Modo Claro (padrão)'),
+                h('option', { value: 'dark', selected: pq.temaPadrao === 'dark' }, '🌙 Modo Escuro'),
+                h('option', { value: 'auto', selected: pq.temaPadrao === 'auto' }, '⚙️ Automático (seguir dispositivo)'))))));
+      } else if (S.ajustesAba === 'slides') {
         painel.appendChild(h('div', { class: 'bloco' }, h('h2', null, 'Como os slides saem'),
           h('div', { class: 'grade-opcoes' },
             h('label', { class: 'campo', for: 'aj-max' }, h('span', null, 'Tamanho máximo da letra'),
@@ -5208,72 +5346,170 @@
   }
 
   function abrirDetectorDuplicadas() {
-    const itens = Array.from(Dados.itens.values());
-    const pares = [];
-    const vistos = new Set();
-    const palavras = function (s) {
-      return C.normalizar(s).split(' ').filter(function (w) { return w.length >= 3; });
-    };
-    const jaccard = function (a, b) {
-      if (!a.length || !b.length) return 0;
-      const sa = new Set(a), sb = new Set(b);
-      let inter = 0;
-      sa.forEach(function (w) { if (sb.has(w)) inter++; });
-      return inter / (sa.size + sb.size - inter);
-    };
-    const meta = itens.map(function (it) {
-      return {
-        it: it,
-        tNorm: C.normalizar(it.titulo),
-        tWords: palavras(it.titulo),
-        cTexto: C.chaveTexto(it.texto)
-      };
-    });
-    for (let i = 0; i < meta.length; i++) {
-      for (let j = i + 1; j < meta.length; j++) {
-        const a = meta[i], b = meta[j];
-        let motivo = '';
-        if (a.tNorm && a.tNorm === b.tNorm) motivo = 'Título idêntico';
-        else if (a.cTexto && a.cTexto.length >= 24 && a.cTexto === b.cTexto) motivo = 'Letra idêntica';
-        else if (a.tNorm.length >= 8 && b.tNorm.length >= 8 && (a.tNorm.indexOf(b.tNorm) >= 0 || b.tNorm.indexOf(a.tNorm) >= 0) && a.it.parte === b.it.parte) motivo = 'Título muito parecido';
-        else if (a.it.parte === b.it.parte && jaccard(a.tWords, b.tWords) >= 0.72) motivo = 'Título semelhante';
-        if (motivo) {
-          const key = a.it.id < b.it.id ? (a.it.id + ':' + b.it.id) : (b.it.id + ':' + a.it.id);
-          if (!vistos.has(key)) { vistos.add(key); pares.push({ a: a.it, b: b.it, motivo: motivo }); }
+    const ignorados = new Set(lerLocal('dupIgnorados', []) || []);
+    const salvarIgnorados = function () { gravarLocal('dupIgnorados', Array.from(ignorados)); };
+    const expandidos = new Set();
+    let confirmandoId = '';
+
+    // Extrai números arábicos, ordinais (1º, 2ª) e numerais romanos isolados (I, II, III, IV, V, VI...)
+    const extrairMarcadoresNum = function (titulo) {
+      const s = String(titulo || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      const nums = [];
+      const re = /(?:^|[^A-Za-z0-9])(\d+[ºª°]?|(?:X{0,2}(?:IX|IV|V?I{1,3})|V|X))(?=$|[^A-Za-z0-9])/g;
+      let m;
+      while ((m = re.exec(s)) !== null) {
+        const tok = m[1];
+        if (/^\d/.test(tok)) {
+          nums.push('N:' + tok.replace(/[ºª°]/g, ''));
+        } else if (tok === tok.toUpperCase() && /^(?:I|II|III|IV|V|VI|VII|VIII|IX|X|XI|XII)$/.test(tok)) {
+          // Evita confundir "A" ou palavras; só aceita romanos em maiúsculas
+          nums.push('R:' + tok);
         }
       }
-    }
+      return nums.join('|');
+    };
 
-    const cont = h('div', { class: 'pin-form' });
-    if (!pares.length) {
-      cont.appendChild(h('p', { class: 'ok' }, '✓ Nenhuma música duplicada ou muito parecida encontrada no banco!'));
-    } else {
-      cont.appendChild(h('p', { class: 'apagado' }, 'Encontrei ' + plural(pares.length, 'possível duplicidade', 'possíveis duplicidades') + '. Compare cada par antes de apagar.'));
+    const calcularPares = function () {
+      const itens = Array.from(Dados.itens.values());
+      const pares = [];
+      const vistos = new Set();
+      const palavras = function (s) {
+        return C.normalizar(s).split(' ').filter(function (w) { return w.length >= 3; });
+      };
+      const jaccard = function (a, b) {
+        if (!a.length || !b.length) return 0;
+        const sa = new Set(a), sb = new Set(b);
+        let inter = 0;
+        sa.forEach(function (w) { if (sb.has(w)) inter++; });
+        return inter / (sa.size + sb.size - inter);
+      };
+      const meta = itens.map(function (it) {
+        return {
+          it: it,
+          tNorm: C.normalizar(it.titulo),
+          tWords: palavras(it.titulo),
+          cTexto: C.chaveTexto(it.texto),
+          nums: extrairMarcadoresNum(it.titulo)
+        };
+      });
+      for (let i = 0; i < meta.length; i++) {
+        for (let j = i + 1; j < meta.length; j++) {
+          const a = meta[i], b = meta[j];
+          const key = a.it.id < b.it.id ? (a.it.id + ':' + b.it.id) : (b.it.id + ':' + a.it.id);
+          if (vistos.has(key) || ignorados.has(key)) continue;
+
+          const letraIgual = a.cTexto && a.cTexto.length >= 24 && a.cTexto === b.cTexto;
+          const tituloIgual = a.tNorm && a.tNorm === b.tNorm;
+          // Se os títulos têm numerações diferentes (ex.: Oração Eucarística I vs III, 1º vs 2º Domingo, Cordeiro 1 vs 2)
+          // e a letra NÃO é idêntica, não é duplicata
+          const numsDiferentes = (a.nums || b.nums) && a.nums !== b.nums;
+
+          let motivo = '';
+          if (tituloIgual) motivo = 'Título idêntico';
+          else if (letraIgual) motivo = 'Letra idêntica';
+          else if (!numsDiferentes && a.it.parte === b.it.parte) {
+            if (a.tNorm.length >= 8 && b.tNorm.length >= 8 && (a.tNorm.indexOf(b.tNorm) >= 0 || b.tNorm.indexOf(a.tNorm) >= 0)) {
+              motivo = 'Título muito parecido';
+            } else if (jaccard(a.tWords, b.tWords) >= 0.72) {
+              motivo = 'Título semelhante';
+            }
+          }
+          if (motivo) {
+            vistos.add(key);
+            pares.push({ key: key, a: a.it, b: b.it, motivo: motivo });
+          }
+        }
+      }
+      return pares;
+    };
+
+    const cont = h('div', { class: 'pin-form dup-modal' });
+
+    const desenhar = function () {
+      const listaAnt = $('.dup-lista', cont);
+      const sc = listaAnt ? listaAnt.scrollTop : 0;
+      limpa(cont);
+
+      const pares = calcularPares();
+      const cab = h('div', { class: 'dup-topo-bar' },
+        h('p', { class: pares.length ? 'apagado' : 'ok' }, pares.length
+          ? ('Encontrei ' + plural(pares.length, 'possível duplicidade', 'possíveis duplicidades') + '. Clique em "Comparar" para ver o conteúdo lado a lado sem sair desta janela.')
+          : '✓ Nenhuma duplicidade encontrada no banco!'),
+        ignorados.size > 0 ? h('button', { class: 'bt quieto mini', type: 'button', onclick: function () {
+          ignorados.clear(); salvarIgnorados(); desenhar();
+          aviso('Pares marcados como "Não é duplicata" foram restaurados.');
+        } }, 'Restaurar ignorados (' + ignorados.size + ')') : null);
+      cont.appendChild(cab);
+
+      if (!pares.length) return;
+
       const lista = h('div', { class: 'dup-lista' });
+
       const cardItem = function (it) {
         const nSld = C.apararBrancos(C.parseTexto(it.texto)).length;
         const temCif = !!(it.cifra && it.cifra.trim());
+        const tom = temCif ? tomOriginalDoItem(it) : '';
+        const pedindoConf = confirmandoId === it.id;
+
+        const acoes = h('div', { class: 'linha-botoes' });
+        if (pedindoConf) {
+          acoes.appendChild(h('button', { class: 'bt mini perigo', type: 'button', onclick: async function () {
+            try {
+              await Dados.apagarItem(it.id);
+              confirmandoId = '';
+              aviso('"' + (it.titulo || 'Item') + '" apagado do banco.');
+              desenhar();
+            } catch (e) { aviso(mensagemErro(e), 'erro'); }
+          } }, 'Confirmar apagar'));
+          acoes.appendChild(h('button', { class: 'bt mini quieto', type: 'button', onclick: function () { confirmandoId = ''; desenhar(); } }, 'Cancelar'));
+        } else {
+          acoes.appendChild(h('button', { class: 'bt mini quieto', type: 'button', title: 'Abre no Banco para editar (fecha esta janela)', onclick: function () { fecharJanela(); editarItemNoBanco(it.id); } }, 'Editar no banco'));
+          if (podeEditarItem(it)) {
+            acoes.appendChild(h('button', { class: 'bt mini quieto perigo', type: 'button', onclick: function () { confirmandoId = it.id; desenhar(); } }, 'Apagar'));
+          }
+        }
+
         return h('div', { class: 'dup-item' },
           h('div', { class: 'dup-item-info' },
             h('strong', null, it.titulo || 'Sem nome'),
-            h('small', null, nomeDaParte(it.parte) + ' · ' + plural(nSld, 'slide', 'slides') + (temCif ? ' · ♪ cifra' : ' · sem cifra') + (it.oficial ? ' · ★ oficial' : ''))),
-          h('div', { class: 'linha-botoes' },
-            h('button', { class: 'bt mini', type: 'button', onclick: function () { fecharJanela(); editarItemNoBanco(it.id); } }, 'Abrir'),
-            podeEditarItem(it) ? h('button', { class: 'bt mini quieto perigo', type: 'button', onclick: async function () {
-              if (!(await confirmar('Apagar duplicada', 'Apagar "' + (it.titulo || 'Sem nome') + '" do banco?', 'Apagar', true))) { abrirDetectorDuplicadas(); return; }
-              try { await Dados.apagarItem(it.id); aviso('Item apagado.'); } catch (e) { aviso(mensagemErro(e), 'erro'); }
-              abrirDetectorDuplicadas();
-            } }, 'Apagar') : null));
+            h('small', null, nomeDaParte(it.parte) + ' · ' + plural(nSld, 'slide', 'slides') + (temCif ? (' · ♪ cifra' + (tom ? ' (' + tom + ')' : '')) : ' · sem cifra') + (it.oficial ? ' · ★ oficial' : ''))),
+          acoes);
       };
+
+      const renderColPreview = function (it) {
+        const txt = C.textoPuro(it.texto || '').trim();
+        const cif = String(it.cifra || '').trim();
+        return h('div', { class: 'dup-comp-col' },
+          h('strong', null, it.titulo || 'Sem nome'),
+          txt ? h('pre', { class: 'dup-comp-pre' }, txt) : h('p', { class: 'vazio' }, 'Sem letra de slides.'),
+          cif ? h('details', { class: 'ajuda' }, h('summary', null, 'Ver cifra (' + (tomOriginalDoItem(it) || '♪') + ')'), elCifraPre(cif)) : null);
+      };
+
       pares.forEach(function (par) {
-        lista.appendChild(h('div', { class: 'dup-par' },
-          h('div', { class: 'dup-motivo' }, par.motivo),
+        const aberto = expandidos.has(par.key);
+        const box = h('div', { class: 'dup-par' },
+          h('div', { class: 'dup-motivo' },
+            h('span', null, par.motivo),
+            h('div', { class: 'linha-botoes' },
+              h('button', { class: 'bt mini' + (aberto ? ' primario' : ''), type: 'button', onclick: function () {
+                if (aberto) expandidos.delete(par.key); else expandidos.add(par.key);
+                desenhar();
+              } }, aberto ? 'Ocultar conteúdo' : '👁 Comparar'),
+              h('button', { class: 'bt mini quieto', type: 'button', title: 'Ignorar este par nas próximas verificações', onclick: function () {
+                ignorados.add(par.key); salvarIgnorados(); desenhar();
+              } }, 'Não é duplicata'))),
           cardItem(par.a),
-          cardItem(par.b)));
+          cardItem(par.b),
+          aberto ? h('div', { class: 'dup-comp' }, renderColPreview(par.a), renderColPreview(par.b)) : null);
+        lista.appendChild(box);
       });
+
       cont.appendChild(lista);
-    }
-    abrirJanela('Detector de duplicadas', cont, { larga: true });
+      if (sc) lista.scrollTop = sc;
+    };
+
+    desenhar();
+    abrirJanela('Detector de duplicadas', cont, { extra: true });
   }
 
   /** Busca rápida global (Ctrl+K / Cmd+K) em músicas e missas */
@@ -7027,6 +7263,8 @@
       if (!ehMobTopo) {
         dir.appendChild(h('button', { type: 'button', class: 'bt bt-sync', title: 'Busca rápida em músicas e missas (Ctrl+K)', 'aria-label': 'Busca rápida', onclick: abrirBuscaRapida }, '🔍'));
       }
+      const escuroAtual = temaEfetivo() === 'dark';
+      dir.appendChild(h('button', { type: 'button', class: 'bt bt-sync bt-tema', title: escuroAtual ? 'Mudar para Modo Claro' : 'Mudar para Modo Escuro', 'aria-label': escuroAtual ? 'Ativar modo claro' : 'Ativar modo escuro', onclick: alternarTema }, escuroAtual ? '☀️' : '🌙'));
       if (Dados.modo === 'firebase') {
         const ehMob = ehMobTopo;
         dir.appendChild(h('button', { type: 'button', class: 'bt bt-coord', title: 'Abre esta tela como receptor do projetor (por sala)', onclick: abrirSeletorTelaoRemoto }, ehMob ? '📺' : '📺 Telão'));
@@ -7103,7 +7341,7 @@
         S.missa = JSON.parse(JSON.stringify(remota)); S.missa.escolhas = S.missa.escolhas || {}; S.missa.ativos = S.missa.ativos || {}; S.missa.tons = S.missa.tons || {};
         aplicarCor(); mostrarAba(); return;
       }
-      if (t.config) aplicarCor();
+      if (t.config) { aplicarIdentidade(); aplicarCor(); }
       if (t.auth && !digitando) { mostrarAba(); return; }
       if (!(t.itens || t.config)) return;
       if ((Dados.itens.size === 0) !== !!$('.chamada')) { if (!digitando) mostrarAba(); return; }
@@ -7134,7 +7372,7 @@
     atualizarModoMobile();
     const rotaHash = aplicarHashRota(location.hash);
     if (rotaHash) S.aba = rotaHash;
-    S.missa = novaMissa(); aplicarCor();
+    S.missa = novaMissa(); aplicarIdentidade(); aplicarCor();
     desenharAbas();
     $('#tela').appendChild(h('div', { class: 'carregando' }, 'Abrindo o seu banco…'));
     await iniciarDados();
@@ -7146,6 +7384,7 @@
       S.missa.escolhas = S.missa.escolhas || {}; S.missa.ativos = S.missa.ativos || {}; S.missa.tons = S.missa.tons || {};
     }
     if (quente.aba && ABAS.some(function (a) { return a.k === quente.aba; })) S.aba = quente.aba;
+    aplicarIdentidade();
     aplicarCor();
     Dados.ouvir(aoMudar);
     if (Dados.desatualizado) Dados.ouvir(function (tipo) {

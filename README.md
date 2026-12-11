@@ -136,6 +136,8 @@ Sistema web completo (PWA) para **montagem de slides litúrgicos (`.pptx`)**, **
 
 ## 📝 Histórico de Versões
 
+- **v8:** Redesign visual completo com **Modo Claro como padrão** (mais alternador `☀️/🌙` no topo), cabeçalho com efeito vidro fosco e abas em cápsula, cartões elevados em *Montar missa* e *Banco*, e nova sub-aba **⛪ Paróquia** dentro de *Ajustes* para customizar nome do sistema, nome da paróquia, subtítulo, link oficial, tema padrão e upload de brasão.
+- **v7.3:** Detector de duplicadas aprimorado — ignora falsos positivos com numerações diferentes (ex.: *Oração Eucarística I* vs *III*, *1º* vs *2º Domingo*, *1ª* vs *3ª Vela*, *Cordeiro 1* vs *2*), adiciona botão **👁 Comparar** lado a lado dentro do próprio modal, botão **Não é duplicata** e exclusão com confirmação inline sem fechar o popup.
 - **v7.2:** Correção de layout no Detector de Duplicadas (`.dup-par`) e reposicionamento de *Avisos paroquiais* antes do *Canto final*.
 - **v7.1:** Atualização completa de toda a documentação interna (*Como usar*, *Tour Guiado*, *Manual Completo*, *Manual Visual*, *Guia de Bolso* e *WhatsApp*).
 - **v7:** Capotraste individual no Modo Palco, modo *Só cifra (`C`)*, filtro *♪ Só músicas*, ajuste de margem (overscan) no Telão Remoto, limpeza de CifraClub (`✨ Limpar`), link de referência (`▶ Ouvir`), *Resumo p/ ensaio*, relatório *📊 Meu repertório* (por usuário), *Avisos paroquiais*, *Detector de duplicadas* e *Busca rápida (`Ctrl+K`)*.
