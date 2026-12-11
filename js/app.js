@@ -1692,12 +1692,51 @@
           if (!temTagEstrofes && estrofesDia) {
             cifCombinada = cifCombinada + '\n\n[Estrofes do dia]\n' + estrofesDia;
           }
-        } else {
-          if (textoDia) {
-            cifCombinada = '[' + (p.k === 'salmo' ? 'Refrão do dia' : 'Estrofe do dia') + ']\n' + textoDia + '\n\n' + cifCombinada;
-          }
-          if (estrofesDia) {
-            cifCombinada = cifCombinada + '\n\n[Estrofes do dia]\n' + estrofesDia;
+        } else if (textoDia || estrofesDia) {
+          const blocosBase = C.limparTextoCifra(mel.cifra).split(/\n\s*\n/).map(function (bl) {
+            const acs = [];
+            bl.split('\n').forEach(function (l) {
+              const a = C.analisarLinhaCifra(l);
+              if (a.tipo === 'cifra') acs.push(l);
+              else if (a.tipo === 'cifra_pref') acs.push(a.corpo);
+            });
+            return acs;
+          }).filter(function (acs) { return acs.length > 0; });
+
+          if (blocosBase.length) {
+            const acordesRefrao = blocosBase[0];
+            const acordesEstrofe = blocosBase.length > 1 ? blocosBase[1] : blocosBase[0];
+            const aplicarPadrao = function (linhasLetra, padrao) {
+              const res = [];
+              const n = linhasLetra.length;
+              for (let i = 0; i < n; i++) {
+                res.push(padrao[i % padrao.length]);
+                res.push(linhasLetra[i]);
+              }
+              return res.join('\n');
+            };
+            const partesOut = [];
+            if (textoDia) {
+              const blocosRef = textoDia.split(/\n\s*\n/).map(function (b) {
+                return b.split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
+              }).filter(function (ls) { return ls.length > 0; });
+              blocosRef.forEach(function (ls, idx) {
+                const cab = idx === 0 ? ('[' + (p.k === 'salmo' ? 'Refrão' : 'Aclamação') + ']\n') : '';
+                partesOut.push(cab + aplicarPadrao(ls, acordesRefrao));
+              });
+            }
+            if (estrofesDia) {
+              const blocosEst = estrofesDia.split(/\n\s*\n/).map(function (b) {
+                return b.split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
+              }).filter(function (ls) { return ls.length > 0; });
+              blocosEst.forEach(function (ls) {
+                partesOut.push(aplicarPadrao(ls, acordesEstrofe));
+              });
+            }
+            cifCombinada = partesOut.join('\n\n');
+          } else {
+            if (textoDia) cifCombinada = '[' + (p.k === 'salmo' ? 'Refrão do dia' : 'Estrofe do dia') + ']\n' + textoDia + '\n\n' + cifCombinada;
+            if (estrofesDia) cifCombinada = cifCombinada + '\n\n[Estrofes do dia]\n' + estrofesDia;
           }
         }
         return {

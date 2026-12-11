@@ -1194,7 +1194,7 @@
     const linhas = raw.split('\n');
     let tomDetectado = '';
     const out = [];
-    const reLixoCab = /^\s*(?:afina[çc][ãa]o|capotraste|composi[çc][ãa]o|visualiza[çc][õo]es|exibi[çc][õo]es|cifra\s*club|https?:\/\/|enviad[oa]\s+por|revis[ãa]o\s+por|impress[ãa]o|vers[ãa]o\s+principal)\b/i;
+    const reLixoCab = /^\s*(?:afina[çc][ãa]o|capotraste|composi[çc][ãa]o|visualiza[çc][õo]es|exibi[çc][õo]es|cifra\s*club|copiado\s+de|datacifra|https?:\/\/|enviad[oa]\s+por|revis[ãa]o\s+por|impress[ãa]o|vers[ãa]o\s+principal)\b/i;
     const reSepAcordes = /^\s*-{3,}\s*acordes\s*-{3,}\s*$/i;
     const reDiagAcorde = /^\s*[A-G][#b]?[A-Za-z0-9()#+\-°ºø\/]*\s*=\s*[0-9xX\s]{3,}$/;
     const reTabLinha = /^\s*[eEBGDAa]?\|[-0-9hHpPbBrRsS\/\\~xX()^\s|]{4,}\|?\s*$/;
