@@ -2387,3 +2387,152 @@ input[type="text"]:focus, input[type="search"]:focus, input[type="date"]:focus, 
   .secao { padding: 10px 10px 12px; }
   .cab-missa { padding: 12px; }
 }
+
+
+/* ============================================================================
+   ATUALIZAÇÃO V8.1: Correção da Prévia do Telão (.telao flex: none) +
+   Redesign do Modo Palco seguindo o Tema Claro (padrão) e Tema Escuro
+   ============================================================================ */
+
+/* ── 1) Correção crítica: prévia 16:9 nunca encolhe na coluna direita ── */
+.col-telao > .telao,
+.col-telao > .telao-nav,
+.col-telao > .telao-acoes,
+.col-telao > .faltas {
+  flex: none;
+}
+.col-telao > .telao {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+}
+.col-telao > .fita {
+  flex: 1 1 auto;
+  min-height: 110px;
+}
+
+/* ── 2) Redesign do Modo Palco: acompanha Modo Claro (padrão) e Modo Escuro ── */
+.palco {
+  background: var(--papel);
+  color: var(--tinta);
+  --p-bg: var(--papel);
+  --p-card: var(--folha);
+  --p-top: var(--topo-bg);
+  --p-txt: var(--tinta);
+  --p-apag: var(--apagado);
+  --p-lin: var(--linha);
+  --p-lin-f: var(--linha-forte);
+  --p-cor: var(--cor);
+  --p-cor-bg: var(--cor-suave);
+  --p-sobre: var(--sobre-cor);
+}
+.palco-topo {
+  background: var(--topo-bg);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--linha-forte);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, .06);
+  position: relative;
+}
+.palco-topo::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: var(--cor-forte);
+}
+.palco .bt {
+  background: var(--campo-bg);
+  border-color: var(--linha-forte);
+  color: var(--tinta);
+  border-radius: 9px;
+}
+.palco .bt:hover:not(:disabled) {
+  background: var(--folha);
+  border-color: var(--cor);
+}
+.palco .bt.primario {
+  background: var(--cor-forte);
+  border-color: var(--cor-borda);
+  color: var(--sobre-cor);
+}
+.palco .bt.ativo {
+  background: var(--cor-suave);
+  border-color: var(--cor);
+  color: var(--cor);
+}
+.palco .bt.alerta {
+  background: var(--perigo);
+  border-color: var(--perigo);
+  color: #FFFFFF;
+}
+.palco select,
+.palco .parte-tom,
+.palco .palco-rolar-grp,
+.palco .palco-relogio,
+.palco .palco-sala-tag,
+.palco .palco-rot-tom {
+  background: var(--campo-bg);
+  border-color: var(--linha-forte);
+  color: var(--tinta);
+}
+.palco .palco-sala-tag { color: var(--apagado); }
+.palco .palco-sala-tag.live { background: var(--cor-suave); border-color: var(--cor); color: var(--cor); }
+.palco .palco-sala-tag.follow { background: rgba(43, 102, 166, .14); border-color: var(--azul-rubrica); color: var(--azul-rubrica); }
+.palco .palco-cifra,
+.palco .palco-card,
+.palco .palco-roteiro {
+  background: var(--folha);
+  border-color: var(--linha);
+  box-shadow: var(--sombra-card);
+  border-radius: 14px;
+}
+.palco .palco-cifra-cab,
+.palco .palco-rot-cab {
+  background: var(--campo-bg);
+  border-bottom-color: var(--linha);
+}
+.palco .palco-est.ativa {
+  border-left-color: var(--cor);
+  background: var(--cor-suave);
+}
+.palco .palco-rot-item:hover {
+  background: var(--campo-bg);
+}
+.palco .palco-rot-item.sel {
+  background: var(--cor-suave);
+  border-left-color: var(--cor);
+}
+.palco .palco-badge-ar {
+  background: rgba(179, 20, 26, .14);
+  color: var(--perigo);
+}
+.palco .palco-badge-ar.preto {
+  background: rgba(197, 146, 0, .18);
+  color: var(--atencao);
+}
+.palco .palco-aviso-preto {
+  background: rgba(197, 146, 0, .16);
+  border-color: var(--atencao);
+  color: var(--atencao);
+}
+.palco .palco-aviso-vivo {
+  background: var(--cor-suave);
+  border-bottom-color: var(--cor);
+  color: var(--tinta);
+}
+.palco .palco-aviso-vivo strong { color: var(--cor); }
+.palco .palco-pe-aviso {
+  background: var(--folha);
+  border-color: var(--cor-forte);
+  color: var(--tinta);
+}
+.palco .palco-pe-aviso strong { color: var(--cor); }
+.palco .palco-rot-sheet {
+  background: var(--folha);
+  border-color: var(--linha-forte);
+}
+.palco .palco-rot-sheet-cab {
+  background: var(--campo-bg);
+  border-bottom-color: var(--linha);
+}
+.palco .palco-rot-sheet-cab strong { color: var(--tinta); }

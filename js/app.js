@@ -2597,6 +2597,11 @@
     const btPe = h('button', { class: 'bt bt-so-desktop', type: 'button', title: 'Ativa o controle pelo pé (mouse ou pedal): clique esquerdo avança, direito volta (atalho: M)', onclick: function (e) { e.currentTarget.blur(); alternarMousePe(); } }, 'Modo Pedal (M)');
     const btSoCifra = h('button', { class: 'bt' + (st.soCifra ? ' ativo' : ''), type: 'button', title: 'Oculta o painel de slides para a banda ver a cifra em tela inteira (atalho: C)', onclick: function (e) { e.currentTarget.blur(); alternarSoCifra(); } }, 'Só cifra');
     const btRotMob = h('button', { class: 'bt bt-palco-rot', type: 'button', title: 'Pular para qualquer música ou parte da missa', onclick: function (e) { e.currentTarget.blur(); abrirRoteiroMobile(); } }, '📋 Roteiro');
+    const btTemaPalco = h('button', { class: 'bt', type: 'button', title: 'Alternar entre Modo Claro e Modo Escuro', onclick: function (e) {
+      e.currentTarget.blur();
+      alternarTema();
+      btTemaPalco.textContent = temaEfetivo() === 'dark' ? '☀️' : '🌙';
+    } }, temaEfetivo() === 'dark' ? '☀️' : '🌙');
     const btSair = h('button', { class: 'bt quieto', type: 'button', onclick: function () { fechar(); } }, 'Sair (Esc)');
 
     const elAvisoVivo = h('div', { class: 'palco-aviso-vivo oculto' });
@@ -2626,7 +2631,7 @@
 
     el.appendChild(h('header', { class: 'palco-topo' },
       h('div', { class: 'palco-tit' }, h('strong', null, m.titulo || 'Missa'), elSalaTag, elRelogio),
-      h('div', { class: 'palco-ctrl' }, btRotMob, btSoCifra, btTx, btLinkTx, btSeguir, btEspera, btAlerta, btPreto, btTelao, btPe, btSair)));
+      h('div', { class: 'palco-ctrl' }, btRotMob, btSoCifra, btTx, btLinkTx, btSeguir, btEspera, btAlerta, btPreto, btTelao, btPe, btTemaPalco, btSair)));
     el.appendChild(elAvisoVivo);
 
     el.appendChild(h('div', { class: 'palco-corpo' },
@@ -6208,14 +6213,14 @@
     const passosTour = [
       {
         aba: 'montar', sel: null,
-        titulo: 'Bem-vindo ao Slides da Missa (v7)!',
-        texto: 'Em 1 minuto você vai conhecer todo o sistema: contas por usuário, Banco em 3 abas (Músicas, Melodias e Fixas), cifras com Capotraste, Modo Palco, Telão Remoto multi-salas e relatório pessoal de repertório.',
+        titulo: 'Bem-vindo ao Slides da Missa (v8)!',
+        texto: 'Em 1 minuto você vai conhecer o sistema com novo visual (Modo Claro padrão + alternador ☀️/🌙), Banco em 3 abas, Melodias/Estrofes do Salmo, Modo Palco, Telão multi-salas e customização da Paróquia.',
         dica: 'Use os botões Próximo / Voltar abaixo (ou as setas ← → do teclado).'
       },
       {
         aba: 'montar', sel: '#topo-dir',
-        titulo: '1. Busca Rápida (Ctrl+K), Telão e Conta',
-        texto: 'No canto superior direito você tem a lupa 🔍 (atalho Ctrl+K para buscar qualquer música ou missa), o botão "📺 Telão" (receptor do projetor com ajuste de margem/overscan) e sua Conta (Google ou e-mail/senha).',
+        titulo: '1. Busca (Ctrl+K), Tema ☀️/🌙, Telão e Conta',
+        texto: 'No cabeçalho redesenhado você tem a lupa 🔍 (Ctrl+K), o botão ☀️/🌙 para alternar entre Modo Claro (padrão) e Modo Escuro, o botão "📺 Telão" e sua Conta (Google ou e-mail/senha).',
         dica: 'Mesmo sem fazer login, o banco de músicas e as missas carregam para consulta e projeção local.'
       },
       {
@@ -6270,8 +6275,8 @@
     if (ehCoordenador()) {
       passosTour.push({
         aba: 'ajustes', sel: '.aj-tabs',
-        titulo: '10. Ajustes em 5 abas e Detector de Duplicadas',
-        texto: 'Os Ajustes ficam divididos em: Slides, Roteiro, Telão e Salas, Usuários e Backup e Sistema — onde você encontra Lixeira, cópia .json, Recalcular tons e o novo "Verificar duplicadas".',
+        titulo: '10. Ajustes em 6 abas (com ⛪ Paróquia e Duplicadas)',
+        texto: 'Os Ajustes agora trazem a aba ⛪ Paróquia (para trocar nome, subtítulo, brasão e tema padrão), além de Slides, Roteiro, Telão e Salas, Usuários e Backup e Sistema (com Lixeira e Detector de Duplicadas com comparação lado a lado).',
         dica: 'Pelo menu da sua conta, "Gerenciar usuários" já abre direto na aba Usuários!'
       });
     }
@@ -6533,7 +6538,7 @@
         brasao ? h('img', { src: brasao.src, alt: '' }) : null,
         h('div', null,
           h('small', null, 'Paróquia Sagrados Corações de Jesus e Maria · Arquidiocese de Curitiba/PR · Bairro Hugo Lange'),
-          h('h3', null, 'Manual Completo de Operação — Slides da Missa (v7)'),
+          h('h3', null, 'Manual Completo de Operação — Slides da Missa (v8)'),
           h('p', null, 'Guia definitivo para músicos, equipes de projeção, coordenadores e administradores: contas, Banco em 3 abas (Músicas, Melodias e Fixas), Estrofes do Salmo, Capotraste, Modo Só Cifra, Resumo de Ensaio, Meu Repertório, Telão multi-salas com overscan e solução de problemas.'),
           h('div', { class: 'man-links' },
             h('span', null, 'Site oficial: ', h('a', { href: SITE_OFICIAL, target: '_blank', rel: 'noopener' }, SITE_OFICIAL)),
@@ -6561,7 +6566,7 @@
           ['Montar missa', 'Tela principal: escolhe cantos, melodias de Salmo/Aclamação, estrofes só para o músico, avisos paroquiais, muda tons, baixa arquivos, gera resumo de ensaio e abre Meu Repertório.'],
           ['Banco', 'Separado em 3 abas: 🎵 Músicas (com letra, cifra e link YouTube), 🎶 Melodias (cifras reutilizáveis de Salmo/Aclamação) e 📜 Fixas (orações/respostas sem cifra).'],
           ['Importar', 'Lê arquivos .pptx antigos (PowerPoint ou Google Slides) e separa cada canto automaticamente sem redigitar nada.'],
-          ['Ajustes (Coord. / Admin)', 'Aparece apenas para Coordenadores e Administradores, organizada em 5 abas: Slides, Roteiro, Telão e Salas, Usuários e Backup/Sistema (com Detector de Duplicadas).'],
+          ['Ajustes (Coord. / Admin)', 'Aparece apenas para Coordenadores e Administradores, organizada em 6 abas: ⛪ Paróquia (identidade/brasão/tema), Slides, Roteiro, Telão e Salas, Usuários e Backup/Sistema (com Detector de Duplicadas).'],
           ['Como usar', 'Manual Completo, Manual Visual, Guia de Bolso (frente e verso), Guia passo a passo ilustrado, Tour Guiado na tela e mensagens para WhatsApp.']
         ])),
 
@@ -6639,7 +6644,7 @@
 
       h('section', { class: 'man-bloco' },
         h('h4', null, '7. Modo Palco, Capotraste, Só Cifra e Telão Multi-Salas'),
-        h('p', null, 'Ao clicar em ', h('strong', null, 'Modo Palco'), ', ele abre sempre em modo ', h('strong', null, 'Local · Ensaio'), ' (tema escuro, cifra transposta à esquerda com destaque automático da estrofe, prévia do slide e roteiro clicável à direita).'),
+        h('p', null, 'Ao clicar em ', h('strong', null, 'Modo Palco'), ', ele abre sempre em modo ', h('strong', null, 'Local · Ensaio'), ' seguindo o tema ativo (Claro por padrão, com botão ☀️/🌙 no topo para alternar na hora), com cifra transposta à esquerda, prévia do slide e roteiro clicável à direita.'),
         h('h5', null, 'Telão Remoto sem fio (PC, TV Box ou 2º aparelho) + Ajuste de Margem'),
         h('ol', null,
           h('li', null, h('strong', null, 'No projetor / TV Box: '), 'abra o link fixo da sala (ex.: ', cd('#telao/matriz'), ', ', cd('#telao/capela'), ' ou ', cd('#telao/salao'), ') em ', h('strong', null, 'Tela cheia (F)'), '. Se o projetor ou TV cortar as bordas da imagem, use o controle ', h('strong', null, 'Margem − / +'), ' (86% a 100%) na barra superior do Telão — o ajuste fica salvo naquele aparelho.'),
@@ -6678,9 +6683,10 @@
         ], true)),
 
       h('section', { class: 'man-bloco' },
-        h('h4', null, '9. Guia para Coordenadores e Administradores (Ajustes em 5 Abas)'),
-        h('p', null, 'A aba ', h('strong', null, 'Ajustes'), ' aparece exclusivamente para Coordenadores e Administradores e é organizada em cinco abas internas:'),
+        h('h4', null, '9. Guia para Coordenadores e Administradores (Ajustes em 6 Abas)'),
+        h('p', null, 'A aba ', h('strong', null, 'Ajustes'), ' aparece exclusivamente para Coordenadores e Administradores e é organizada em seis abas internas:'),
         elTabelaManual(['Aba de Ajustes', 'O que você configura e gerencia'], [
+          ['⛪ Paróquia', 'Customização completa: nome do sistema, nome da paróquia, subtítulo/bairro, link oficial, tema padrão (Claro/Escuro/Auto) e upload do brasão.'],
           ['🎨 Slides', 'Tamanho máximo da fonte (36 a 48 pt), MAIÚSCULAS, evitar quebra de verso, slide preto entre partes/fim e cor litúrgica nos títulos.'],
           ['📋 Roteiro', 'Ordem padrão das partes da missa, quais entram por padrão e escolha dos textos/orações fixas.'],
           ['📺 Telão e Salas', 'Criação/edição de salas (Matriz, Capela, Salão…), botão Copiar link de cada projetor, texto da Tela de Espera e ativação do código de 4 dígitos.'],
@@ -6719,7 +6725,7 @@
       h('header', { class: 'man-doc-cab' },
         brasao ? h('img', { src: brasao.src, alt: '' }) : null,
         h('div', null,
-          h('small', null, 'Guia Ilustrado de Operação (v7) · Ministérios de Música e Projeção'),
+          h('small', null, 'Guia Ilustrado de Operação (v8) · Ministérios de Música e Projeção'),
           h('h3', null, 'Como Operar o Slides da Missa'),
           h('p', null, 'Passo a passo visual com contas de usuário, Banco em 3 abas, Melodias e Estrofes do Salmo, Capotraste, Só Cifra, Telão multi-salas com overscan e checklist de missa.'),
           h('div', { class: 'man-links' },
@@ -6766,7 +6772,7 @@
           h('li', null, h('strong', null, 'Navegação e Modo Pedal (M): '), 'avance com botões, swipe no celular, setas/Espaço do teclado ou mouse/pedal no pé.'))),
 
       h('section', { class: 'man-bloco' },
-        h('h4', null, '6. Ajustes em 5 Abas e Detector de Duplicadas (Coord. e Admin)'),
+        h('h4', null, '6. Ajustes em 6 Abas e Detector de Duplicadas (Coord. e Admin)'),
         figBox('Figura 5 — Tela de Ajustes organizada em abas', svgAjustesAbas(), 'Figura 5 — Coordenadores/Admins gerenciam Slides, Roteiro, Telão/Salas, Usuários e Backup (com Lixeira e Verificar duplicadas).')),
 
       h('section', { class: 'man-bloco' },
@@ -6789,7 +6795,7 @@
     const faceFrente = h('section', { class: 'bolso-face' },
       h('div', { class: 'bolso-tag' },
         h('div', null,
-          h('strong', null, 'Slides da Missa · Guia de Bolso (v7)'),
+          h('strong', null, 'Slides da Missa · Guia de Bolso (v8)'),
           h('div', { style: 'font-size:.82rem;color:var(--apagado)' }, 'App: musicospscjm.github.io/slides-missa  ·  Salas: #telao/matriz · #telao/capela')),
         h('span', null, 'PÁG. 1 · FRENTE')),
       h('div', { class: 'man-destaque', style: 'font-size:.88rem;padding:8px 11px' },
@@ -6878,7 +6884,7 @@
       ].join('\n');
     }
     return [
-      '⛪ *Slides da Missa — Paróquia Sagrados Corações de Jesus e Maria (v7)*',
+      '⛪ *Slides da Missa — Paróquia Sagrados Corações de Jesus e Maria (v8)*',
       '',
       'Pessoal, o nosso sistema de slides e cifras foi atualizado com várias melhorias para montagem, ensaio e projeção:',
       '🔗 Site oficial: ' + SITE_OFICIAL,
@@ -6921,7 +6927,7 @@
         acoes.appendChild(h('button', { class: 'bt primario mini', type: 'button', onclick: function () { imprimirManualAtualizado(cfgImp.tit, cfgImp.cls, cfgImp.fn()); } }, cfgImp.lbl));
         const el = cfgImp.fn();
         corpoEl = h('div', { class: 'man-corpo' },
-          aba === 'bolso' ? h('p', { class: 'apagado', style: 'font-size:.88rem' }, 'Atualizado (v7) com Banco em 3 abas, Melodias/Estrofes do Salmo, Capotraste, Só Cifra, Overscan, Meu Repertório e atalhos. Ao imprimir/salvar PDF, Frente e Verso saem em 2 páginas.') : null,
+          aba === 'bolso' ? h('p', { class: 'apagado', style: 'font-size:.88rem' }, 'Atualizado (v8) com novo visual Claro/Escuro, aba ⛪ Paróquia, Banco em 3 abas, Melodias/Estrofes do Salmo, Capotraste, Só Cifra, Overscan, Meu Repertório e atalhos. Ao imprimir/salvar PDF, Frente e Verso saem em 2 páginas.') : null,
           el);
       } else {
         const ta = h('textarea', { class: 'wpp-box', spellcheck: 'true', 'aria-label': 'Texto da mensagem para WhatsApp' });
@@ -6988,7 +6994,7 @@
         n: 1, trilha: ['missa'], secao: 'Visão geral',
         titulo: 'Entendendo a barra superior em 10 segundos',
         resumo: 'No computador o cabeçalho fica sempre em 1 linha limpa; no celular o menu vai automaticamente para a barra inferior fixa.',
-        img: svgMapaApp, legenda: 'Mapa da barra superior atualizada (v7)',
+        img: svgMapaApp, legenda: 'Mapa da barra superior redesenhada (v8)',
         etapas: [
           [bol(1), h('span', null, tecla('Montar missa'), ' — Tela principal. Escolhe cantos, muda tons, revisa a prévia e baixa ou projeta.')],
           [bol(2), h('span', null, tecla('Banco'), ' — Dividido em 3 abas: ', tecla('🎵 Músicas'), ', ', tecla('🎶 Melodias'), ' (Salmo/Aclamação) e ', tecla('📜 Fixas'), ' (orações sem cifra).')],
@@ -7093,12 +7099,12 @@
       },
       {
         n: 9, trilha: ['grupo'], secao: 'Contas, Importar & Ajustes',
-        titulo: 'Importar .pptx, aprovar usuários e usar os Ajustes em 5 abas',
+        titulo: 'Importar .pptx, aprovar usuários e usar os Ajustes em 6 abas',
         resumo: 'Importação sem duplicatas, contas aprovadas por Admin e Ajustes limpos em abas (só para Coordenadores/Admins).',
-        img: svgAjustesAbas, legenda: 'Ajustes organizados em 5 abas internas (Slides, Roteiro, Telão e Salas, Usuários, Backup e Sistema)',
+        img: svgAjustesAbas, legenda: 'Ajustes organizados em 6 abas internas (Paróquia, Slides, Roteiro, Telão e Salas, Usuários, Backup e Sistema)',
         etapas: [
           [bol(1), h('span', null, 'APROVAR MÚSICOS (Admin): clique no seu nome no topo → ', tecla('Gerenciar usuários'), ' (abre direto em ', tecla('Ajustes → 👥 Usuários'), ') e clique em ', tecla('Aprovar'), ' ou troque o papel para Músico, Coordenador ou Administrador.')],
-          [bol(2), h('span', null, 'SALAS, LIXEIRA E DUPLICADAS: em ', tecla('📺 Telão e Salas'), ' crie/copie links de cada projetor; em ', tecla('💾 Backup e Sistema'), ' baixe cópia .json, abra a ', tecla('Lixeira'), ' ou rode ', tecla('Verificar duplicadas'), '.')],
+          [bol(2), h('span', null, 'PARÓQUIA, SALAS E DUPLICADAS: em ', tecla('⛪ Paróquia'), ' troque nome, brasão e tema padrão; em ', tecla('📺 Telão e Salas'), ' crie links de projetor; em ', tecla('💾 Backup e Sistema'), ' acesse a ', tecla('Lixeira'), ' ou ', tecla('Verificar duplicadas'), ' (com comparação lado a lado).')],
           [bol(3), h('span', null, 'IMPORTAR .PPTX: na aba ', tecla('Importar'), ', solte arquivos do PowerPoint (ou baixados do Google Slides como .pptx) — o sistema separa cada música e ignora o que já existe no banco.')]
         ],
         dica: 'Precisa virar Administrador usando o PIN do Coordenador? Faça login, clique no seu nome → Destravar com PIN Coord. → ★ Promover minha conta a Administrador.',
