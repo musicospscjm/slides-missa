@@ -136,6 +136,7 @@ Sistema web completo (PWA) para **montagem de slides litúrgicos (`.pptx`)**, **
 
 ## 📝 Histórico de Versões
 
+- **v8.5:** Correção de contraste na barra flutuante do **Modo Pedal / Mouse** (`.palco-pe-aviso`), que ficava com texto escuro sobre fundo escuro no Modo Claro.
 - **v8.4:** Modo Palco agora exibe partes fixas sem cifra como **Parte fixa / texto litúrgico** (sem o aviso *Música sem cifra cadastrada* e sem o botão *+ Adicionar cifra agora*, o mesmo para *Preces* e *Avisos paroquiais*).
 - **v8.3:** Mapeamento direto nas Melodias de Salmo/Aclamação — usa sempre as primeiras linhas de acordes na ordem exata da melodia base (se a estrofe tiver 4 versos e a melodia tiver 6, usa os 4 primeiros e descarta os 2 extras).
 - **v8.2:** Aplicação automática dos acordes da **Melodia base** diretamente sobre as linhas do **Refrão** e das **Estrofes do dia** (substituindo a letra antiga do Salmo/Aclamação), além de limpeza de rodapés do DataCifra em `✨ Limpar`.

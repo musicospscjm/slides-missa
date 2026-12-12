@@ -2521,12 +2521,13 @@ input[type="text"]:focus, input[type="search"]:focus, input[type="date"]:focus, 
   color: var(--tinta);
 }
 .palco .palco-aviso-vivo strong { color: var(--cor); }
-.palco .palco-pe-aviso {
+.palco-pe-aviso {
   background: var(--folha);
   border-color: var(--cor-forte);
   color: var(--tinta);
+  box-shadow: var(--sombra);
 }
-.palco .palco-pe-aviso strong { color: var(--cor); }
+.palco-pe-aviso strong { color: var(--cor); }
 .palco .palco-rot-sheet {
   background: var(--folha);
   border-color: var(--linha-forte);
