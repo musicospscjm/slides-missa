@@ -2537,3 +2537,71 @@ input[type="text"]:focus, input[type="search"]:focus, input[type="date"]:focus, 
   border-bottom-color: var(--linha);
 }
 .palco .palco-rot-sheet-cab strong { color: var(--tinta); }
+
+
+/* ============================================================================
+   ATUALIZAÇÃO V8.6: Cabeçalho do Modo Palco em 1 linha ao transmitir +
+   Contraste dos botões Próximo/Anterior no Modo Claro
+   ============================================================================ */
+
+/* 1) Cabeçalho do Modo Palco sempre em 1 linha no desktop/notebook */
+@media (min-width: 641px) {
+  .palco-topo {
+    flex-wrap: nowrap;
+    gap: 6px 10px;
+    padding: calc(7px + env(safe-area-inset-top, 0px)) 12px 7px;
+  }
+  .palco-tit {
+    flex: 0 1 auto;
+    min-width: 0;
+    gap: 6px;
+  }
+  .palco-tit strong {
+    max-width: 18vw;
+    font-size: 1.08rem;
+  }
+  .palco-ctrl {
+    flex: 0 1 auto;
+    min-width: 0;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 5px;
+  }
+  .palco-ctrl::-webkit-scrollbar { display: none; }
+  .palco-ctrl .bt {
+    flex: none;
+    white-space: nowrap;
+    min-height: 32px;
+    padding: 4px 9px;
+    font-size: .84rem;
+  }
+}
+
+/* 2) Contraste garantido nos botões do Modo Palco (hover, active e disabled) */
+.palco .bt.primario:hover:not(:disabled),
+.palco .bt.primario:focus-visible:not(:disabled) {
+  background: var(--cor-forte);
+  border-color: var(--cor-borda);
+  color: var(--sobre-cor);
+  filter: brightness(1.08);
+}
+.palco .bt.alerta:hover:not(:disabled),
+.palco .bt.alerta:focus-visible:not(:disabled) {
+  background: var(--perigo);
+  border-color: var(--perigo);
+  color: #FFFFFF;
+  filter: brightness(1.08);
+}
+.palco .bt.ativo:hover:not(:disabled),
+.palco .bt.ativo:focus-visible:not(:disabled) {
+  background: var(--cor-suave);
+  border-color: var(--cor);
+  color: var(--cor);
+}
+.palco .bt:disabled {
+  opacity: .52;
+  background: var(--campo-bg);
+  color: var(--apagado);
+  border-color: var(--linha-forte);
+}

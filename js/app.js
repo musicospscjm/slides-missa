@@ -1716,21 +1716,34 @@
               return res.join('\n');
             };
             const partesOut = [];
+            let blocoRefCifrado = '';
+            let refNormPrim = '';
             if (textoDia) {
               const blocosRef = textoDia.split(/\n\s*\n/).map(function (b) {
                 return b.split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
               }).filter(function (ls) { return ls.length > 0; });
+              if (blocosRef.length && blocosRef[0].length) {
+                refNormPrim = C.normalizar(blocosRef[0][0]);
+              }
+              const refCifPartes = [];
               blocosRef.forEach(function (ls, idx) {
                 const cab = idx === 0 ? ('[' + (p.k === 'salmo' ? 'Refrão' : 'Aclamação') + ']\n') : '';
-                partesOut.push(cab + aplicarPadrao(ls, acordesRefrao));
+                const bl = cab + aplicarPadrao(ls, acordesRefrao);
+                partesOut.push(bl);
+                refCifPartes.push(bl);
               });
+              blocoRefCifrado = refCifPartes.join('\n\n');
             }
             if (estrofesDia) {
+              const estNorm = C.normalizar(estrofesDia);
+              const jaRepeteRefrao = !!(refNormPrim && refNormPrim.length >= 6 && estNorm.indexOf(refNormPrim) >= 0);
+              const deveIntercalar = p.k === 'salmo' && !!blocoRefCifrado && !jaRepeteRefrao;
               const blocosEst = estrofesDia.split(/\n\s*\n/).map(function (b) {
                 return b.split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
               }).filter(function (ls) { return ls.length > 0; });
               blocosEst.forEach(function (ls) {
                 partesOut.push(aplicarPadrao(ls, acordesEstrofe));
+                if (deveIntercalar) partesOut.push(blocoRefCifrado);
               });
             }
             cifCombinada = partesOut.join('\n\n');
@@ -2552,7 +2565,7 @@
       rolando: false,
       soCifra: !!op.soCifra,
       soMusicas: !!op.soMusicas,
-      capos: {},
+      capos: Object.assign({}, lerLocal('palcoCapos_' + m.id, {}) || {}),
       transmitindo: false,
       seguindo: false,
       salaAtual: resolverSalaId(opcoesPalco.sala || S.palcoOp.ultimaSala || salaPadraoId()),
@@ -2649,8 +2662,8 @@
     const elSlideAtualBox = h('div', { class: 'palco-slide-atual' });
     const elBadgeAr = h('span', { class: 'palco-badge-ar' }, 'NO AR');
     const elContAr = h('span', null);
-    const btAnt = h('button', { class: 'bt', type: 'button', onclick: function (e) { e.currentTarget.blur(); irSlide(st.idx - 1); } }, '‹ Anterior');
-    const btProx = h('button', { class: 'bt primario', type: 'button', onclick: function (e) { e.currentTarget.blur(); irSlide(st.idx + 1); } }, 'Próximo ›');
+    const btAnt = h('button', { class: 'bt', type: 'button', onclick: function (e) { e.currentTarget.blur(); voltarOuRolar(); } }, '‹ Anterior');
+    const btProx = h('button', { class: 'bt primario', type: 'button', onclick: function (e) { e.currentTarget.blur(); avancarOuRolar(); } }, 'Próximo ›');
     const elProxSlide = h('div', { class: 'palco-prox-wrap' });
     const elRoteiro = h('div', { class: 'palco-roteiro' });
 
@@ -2697,8 +2710,8 @@
       const agora = Date.now();
       if (agora - st.ultimoPe < 320) return;
       st.ultimoPe = agora;
-      if (e.button === 0) irSlide(st.idx + 1);
-      else if (e.button === 2) irSlide(st.idx - 1);
+      if (e.button === 0) avancarOuRolar();
+      else if (e.button === 2) voltarOuRolar();
       else if (e.button === 1) alternarBlackout();
     });
     capaPe.addEventListener('contextmenu', function (e) { e.preventDefault(); e.stopPropagation(); });
@@ -3257,7 +3270,7 @@
         if (ct) ferr.appendChild(ct);
         if (cf.tomOrig) {
           const selCapo = h('select', { class: 'sel-capo' + (capoAtual ? ' ativo' : ''), 'aria-label': 'Capotraste (só no seu aparelho)', title: 'Mostra os acordes no formato do capotraste sem mudar o tom da missa',
-            onchange: function (e) { st.capos[parteK] = Number(e.target.value) || 0; desenharCifraPalco(false); } },
+            onchange: function (e) { const v = Number(e.target.value) || 0; if (v) st.capos[parteK] = v; else delete st.capos[parteK]; gravarLocal('palcoCapos_' + m.id, st.capos); desenharCifraPalco(false); } },
             [0, 1, 2, 3, 4, 5, 6, 7].map(function (n) {
               return h('option', { value: String(n), selected: n === capoAtual }, n === 0 ? 'Capo' : ('Capo ' + n));
             }));
@@ -3470,6 +3483,33 @@
       st.idx = clamped;
       atualizarTelaPalco();
     };
+    const rolarCifraPasso = function (dir) {
+      const passo = Math.max(140, Math.round(elCifraCorpo.clientHeight * 0.65));
+      try { elCifraCorpo.scrollBy({ top: dir * passo, behavior: 'smooth' }); }
+      catch (e) { elCifraCorpo.scrollTop += dir * passo; }
+    };
+    const avancarOuRolar = function () {
+      const cur = montada[st.idx];
+      const prox = montada[st.idx + 1] || null;
+      const fimDaParte = !cur || cur.separador || !prox || prox.parte !== cur.parte;
+      const faltaRolar = elCifraCorpo && (elCifraCorpo.scrollHeight - elCifraCorpo.clientHeight > 24) && (elCifraCorpo.scrollTop + elCifraCorpo.clientHeight < elCifraCorpo.scrollHeight - 20);
+      if (cur && !cur.separador && fimDaParte && faltaRolar && op.colunas !== 2) {
+        rolarCifraPasso(1);
+        return;
+      }
+      irSlide(st.idx + 1);
+    };
+    const voltarOuRolar = function () {
+      const cur = montada[st.idx];
+      const ant = montada[st.idx - 1] || null;
+      const inicioDaParte = !cur || cur.separador || !ant || ant.parte !== cur.parte || ant.separador;
+      const podeSubir = elCifraCorpo && elCifraCorpo.scrollTop > 20;
+      if (cur && !cur.separador && inicioDaParte && podeSubir && op.colunas !== 2) {
+        rolarCifraPasso(-1);
+        return;
+      }
+      irSlide(st.idx - 1);
+    };
     const alternarBlackout = function (forcar) {
       st.blackout = typeof forcar === 'boolean' ? forcar : !st.blackout;
       if (st.blackout) st.modoEspera = false;
@@ -3501,8 +3541,10 @@
       const tag = (e.target && e.target.tagName) || '';
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       const k = e.key;
-      if (k === 'ArrowRight' || k === 'PageDown' || k === ' ' || k === 'Enter') { e.preventDefault(); irSlide(st.idx + 1); }
-      else if (k === 'ArrowLeft' || k === 'PageUp' || k === 'Backspace') { e.preventDefault(); irSlide(st.idx - 1); }
+      if (k === 'ArrowRight' || k === 'PageDown' || k === ' ' || k === 'Enter') { e.preventDefault(); avancarOuRolar(); }
+      else if (k === 'ArrowLeft' || k === 'PageUp' || k === 'Backspace') { e.preventDefault(); voltarOuRolar(); }
+      else if (k === 'ArrowDown') { e.preventDefault(); rolarCifraPasso(1); }
+      else if (k === 'ArrowUp') { e.preventDefault(); rolarCifraPasso(-1); }
       else if (k === 'Home') { e.preventDefault(); irSlide(0); }
       else if (k === 'End') { e.preventDefault(); irSlide(montada.length - 1); }
       else if (k === 'b' || k === 'B' || k === '.') { e.preventDefault(); alternarBlackout(); }

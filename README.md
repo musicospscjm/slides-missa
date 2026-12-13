@@ -136,6 +136,8 @@ Sistema web completo (PWA) para **montagem de slides litúrgicos (`.pptx`)**, **
 
 ## 📝 Histórico de Versões
 
+- **v8.7:** No **Salmo**, o refrão (já cifrado) é repetido automaticamente após cada estrofe quando não estiver repetido na letra; no **Modo Palco**, avançar/voltar (pedal, teclado ou botões) rola a cifra até o fim antes de sair de partes de 1 slide, além das setas `↑` / `↓` para rolar a cifra a qualquer momento.
+- **v8.6:** Cabeçalho do Modo Palco travado em 1 linha no PC mesmo durante transmissão ao vivo, correção de contraste no hover dos botões *Próximo* e *Anterior* no Modo Claro, e persistência automática do **Capotraste** por música/missa.
 - **v8.5:** Correção de contraste na barra flutuante do **Modo Pedal / Mouse** (`.palco-pe-aviso`), que ficava com texto escuro sobre fundo escuro no Modo Claro.
 - **v8.4:** Modo Palco agora exibe partes fixas sem cifra como **Parte fixa / texto litúrgico** (sem o aviso *Música sem cifra cadastrada* e sem o botão *+ Adicionar cifra agora*, o mesmo para *Preces* e *Avisos paroquiais*).
 - **v8.3:** Mapeamento direto nas Melodias de Salmo/Aclamação — usa sempre as primeiras linhas de acordes na ordem exata da melodia base (se a estrofe tiver 4 versos e a melodia tiver 6, usa os 4 primeiros e descarta os 2 extras).
