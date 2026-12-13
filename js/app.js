@@ -1770,11 +1770,23 @@
         if (opSlide.aoVivo) {
           if (f.fonte === 'yt') {
             const ifr = mk('iframe', 'sl-vid', 'position:absolute;inset:0;width:100%;height:100%;border:0;background:#000;');
-            const orig = (location.origin && location.origin !== 'null') ? ('&origin=' + encodeURIComponent(location.origin)) : '';
-            ifr.src = 'https://www.youtube.com/embed/' + encodeURIComponent(f.id) + '?enablejsapi=1&autoplay=1&rel=0&modestbranding=1&playsinline=1' + orig;
             ifr.setAttribute('allow', 'autoplay; encrypted-media; fullscreen; picture-in-picture');
             ifr.setAttribute('allowfullscreen', '');
+            ifr.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
             ifr.setAttribute('data-vid-fonte', 'yt');
+            const orig = (location.origin && location.origin !== 'null') ? ('&origin=' + encodeURIComponent(location.origin)) : '';
+            ifr.src = 'https://www.youtube.com/embed/' + encodeURIComponent(f.id) + '?enablejsapi=1&widgetid=1&autoplay=1&rel=0&modestbranding=1&playsinline=1' + orig;
+            ifr.addEventListener('load', function () {
+              const handshake = function () {
+                try {
+                  if (ifr.contentWindow) {
+                    ifr.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*');
+                  }
+                } catch (e) {}
+              };
+              handshake();
+              setTimeout(handshake, 500);
+            });
             el.appendChild(ifr);
             return;
           }
@@ -2717,16 +2729,54 @@
         raiz.classList.add('inativo');
       }, 4000);
     };
-    const toggleFs = function () {
+    let fechou = false;
+    let tAutoFs = 0;
+    const pedirFs = function () {
       try {
-        if (!document.fullscreenElement) raiz.requestFullscreen();
+        if (document.fullscreenElement || fechou) return Promise.resolve();
+        const fn = raiz.requestFullscreen || raiz.webkitRequestFullscreen;
+        if (fn) {
+          const p = fn.call(raiz);
+          if (p && typeof p.catch === 'function') return p;
+        }
+      } catch (e) { /* ok */ }
+      return Promise.resolve();
+    };
+    const removerFallbackFs = function () {
+      document.removeEventListener('pointerdown', aoPrimeiroToqueFs, true);
+      document.removeEventListener('keydown', aoPrimeiroToqueFs, true);
+    };
+    const aoPrimeiroToqueFs = function (e) {
+      if (fechou || document.fullscreenElement) { removerFallbackFs(); return; }
+      if (e && e.target && e.target.closest && e.target.closest('.remoto-bar')) return;
+      removerFallbackFs();
+      pedirFs().catch(function () {});
+    };
+    const toggleFs = function () {
+      clearTimeout(tAutoFs);
+      removerFallbackFs();
+      try {
+        if (!document.fullscreenElement) pedirFs().catch(function () {});
         else document.exitFullscreen();
       } catch (e) { /* ok */ }
     };
     const aoFs = function () {
+      if (document.fullscreenElement) {
+        clearTimeout(tAutoFs);
+        removerFallbackFs();
+      }
       btFs.textContent = document.fullscreenElement ? 'Sair da tela cheia' : 'Tela cheia';
     };
     document.addEventListener('fullscreenchange', aoFs);
+    tAutoFs = setTimeout(function () {
+      if (fechou || document.fullscreenElement) return;
+      pedirFs().catch(function () {
+        if (!fechou && !document.fullscreenElement) {
+          document.addEventListener('pointerdown', aoPrimeiroToqueFs, true);
+          document.addEventListener('keydown', aoPrimeiroToqueFs, true);
+        }
+      });
+    }, 5000);
     raiz.addEventListener('mousemove', mostrarBar);
     raiz.addEventListener('touchstart', mostrarBar, { passive: true });
     raiz.addEventListener('dblclick', toggleFs);
@@ -2741,12 +2791,16 @@
       if (!container || !cmd || !cmd.acao) return;
       const ifr = container.querySelector('iframe.sl-vid');
       if (ifr && ifr.contentWindow) {
+        const sendYt = function (func, args) {
+          ifr.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*');
+          ifr.contentWindow.postMessage(JSON.stringify({ event: 'command', func: func, args: args || [], id: 1, channel: 'widget' }), '*');
+        };
         const mapa = { play: 'playVideo', pause: 'pauseVideo', mute: 'mute', unmute: 'unMute' };
         if (cmd.acao === 'restart') {
-          ifr.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'seekTo', args: [0, true] }), '*');
-          ifr.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'playVideo', args: [] }), '*');
+          sendYt('seekTo', [0, true]);
+          sendYt('playVideo', []);
         } else if (mapa[cmd.acao]) {
-          ifr.contentWindow.postMessage(JSON.stringify({ event: 'command', func: mapa[cmd.acao], args: [] }), '*');
+          sendYt(mapa[cmd.acao], []);
         }
       }
       const vid = container.querySelector('video.sl-vid');
@@ -2864,6 +2918,9 @@
     document.addEventListener('keydown', aoTecla, true);
 
     const fechar = function () {
+      fechou = true;
+      clearTimeout(tAutoFs);
+      removerFallbackFs();
       clearTimeout(tIdle);
       clearInterval(intPresenca);
       clearInterval(intContagem);
@@ -3447,12 +3504,16 @@
           if (box) {
             const ifr = box.querySelector('iframe.sl-vid');
             if (ifr && ifr.contentWindow) {
+              const sendYt = function (func, args) {
+                ifr.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*');
+                ifr.contentWindow.postMessage(JSON.stringify({ event: 'command', func: func, args: args || [], id: 1, channel: 'widget' }), '*');
+              };
               const mapa = { play: 'playVideo', pause: 'pauseVideo', mute: 'mute', unmute: 'unMute' };
               if (acao === 'restart') {
-                ifr.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'seekTo', args: [0, true] }), '*');
-                ifr.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'playVideo', args: [] }), '*');
+                sendYt('seekTo', [0, true]);
+                sendYt('playVideo', []);
               } else if (mapa[acao]) {
-                ifr.contentWindow.postMessage(JSON.stringify({ event: 'command', func: mapa[acao], args: [] }), '*');
+                sendYt(mapa[acao], []);
               }
             }
             const vid = box.querySelector('video.sl-vid');
