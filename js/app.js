@@ -2777,6 +2777,8 @@
     const executarCmdYt = function (player, acao) {
       if (!player || !acao) return;
       try {
+        const stAt = player.getPlayerState ? player.getPlayerState() : -1;
+        const tocando = stAt === 1 || stAt === 3;
         if (acao === 'play') {
           player.playVideo();
           setTimeout(function () {
@@ -2787,10 +2789,29 @@
               }
             } catch (e) {}
           }, 450);
-        } else if (acao === 'pause') player.pauseVideo();
-        else if (acao === 'mute') player.mute();
-        else if (acao === 'unmute') player.unMute();
-        else if (acao === 'restart') { player.seekTo(0, true); player.playVideo(); }
+        } else if (acao === 'pause') {
+          player.pauseVideo();
+        } else if (acao === 'mute') {
+          if (player.setVolume) player.setVolume(0);
+          if (player.mute) player.mute();
+          if (tocando) {
+            setTimeout(function () {
+              try { if (player.getPlayerState && player.getPlayerState() !== 1 && player.getPlayerState() !== 3) player.playVideo(); } catch (e) {}
+            }, 180);
+          }
+        } else if (acao === 'unmute') {
+          if (player.unMute) player.unMute();
+          if (player.setVolume) player.setVolume(100);
+          if (tocando) {
+            player.playVideo();
+            setTimeout(function () {
+              try { if (player.getPlayerState && player.getPlayerState() !== 1 && player.getPlayerState() !== 3) player.playVideo(); } catch (e) {}
+            }, 220);
+          }
+        } else if (acao === 'restart') {
+          player.seekTo(0, true);
+          player.playVideo();
+        }
       } catch (e) {}
     };
 
@@ -3095,6 +3116,7 @@
     const btPreto = h('button', { class: 'bt', type: 'button', title: 'Deixa o telão todo preto sem perder o slide atual (atalho: B)', onclick: function (e) { e.currentTarget.blur(); alternarBlackout(); } }, 'Tela preta (B)');
     const btPe = h('button', { class: 'bt bt-so-desktop', type: 'button', title: 'Ativa o controle pelo pé (mouse ou pedal): clique esquerdo avança, direito volta (atalho: M)', onclick: function (e) { e.currentTarget.blur(); alternarMousePe(); } }, 'Modo Pedal (M)');
     const btSoCifra = h('button', { class: 'bt' + (st.soCifra ? ' ativo' : ''), type: 'button', title: 'Oculta o painel de slides para a banda ver a cifra em tela inteira (atalho: C)', onclick: function (e) { e.currentTarget.blur(); alternarSoCifra(); } }, 'Só cifra');
+    const btSoLetra = h('button', { class: 'bt' + (st.soLetra ? ' ativo' : ''), type: 'button', title: 'Esconde os acordes e deixa só a letra grande (ideal para cantores e salmistas · atalho: L)', onclick: function (e) { e.currentTarget.blur(); alternarSoLetra(); } }, st.soLetra ? '🎤 Só letra ✓' : '🎤 Só letra');
     const btRotMob = h('button', { class: 'bt bt-palco-rot', type: 'button', title: 'Pular para qualquer música ou parte da missa', onclick: function (e) { e.currentTarget.blur(); abrirRoteiroMobile(); } }, '📋 Roteiro');
     const btTemaPalco = h('button', { class: 'bt', type: 'button', title: 'Alternar entre Modo Claro e Modo Escuro', onclick: function (e) {
       e.currentTarget.blur();
@@ -3131,7 +3153,7 @@
 
     el.appendChild(h('header', { class: 'palco-topo' },
       h('div', { class: 'palco-tit' }, h('strong', null, m.titulo || 'Missa'), elSalaTag, elRelogio),
-      h('div', { class: 'palco-ctrl' }, btRotMob, btSoCifra, btTx, btLinkTx, btSeguir, btEspera, btContagem, btAlerta, btPreto, btTelao, btPe, btTemaPalco, btSair)));
+      h('div', { class: 'palco-ctrl' }, btRotMob, btSoCifra, btSoLetra, btTx, btLinkTx, btSeguir, btEspera, btContagem, btAlerta, btPreto, btTelao, btPe, btTemaPalco, btSair)));
     el.appendChild(elAvisoVivo);
 
     el.appendChild(h('div', { class: 'palco-corpo' },
@@ -3700,7 +3722,7 @@
         '<script src="https://www.youtube.com/iframe_api" async></scr' + 'ipt>' +
         '<script>' +
         'window.__ytP=null;window.__ytPend="";' +
-        'function __execYt(p,a){if(!p||!a)return;try{if(a==="play"){p.playVideo();setTimeout(function(){try{if(p.getPlayerState&&p.getPlayerState()!==1&&p.getPlayerState()!==3){p.mute();p.playVideo();}}catch(e){}},450);}else if(a==="pause"){p.pauseVideo();}else if(a==="mute"){p.mute();}else if(a==="unmute"){p.unMute();}else if(a==="restart"){p.seekTo(0,true);p.playVideo();}}catch(e){}}' +
+        'function __execYt(p,a){if(!p||!a)return;try{var st=p.getPlayerState?p.getPlayerState():-1;var toc=(st===1||st===3);if(a==="play"){p.playVideo();setTimeout(function(){try{if(p.getPlayerState&&p.getPlayerState()!==1&&p.getPlayerState()!==3){p.mute();p.playVideo();}}catch(e){}},450);}else if(a==="pause"){p.pauseVideo();}else if(a==="mute"){if(p.setVolume)p.setVolume(0);if(p.mute)p.mute();if(toc){setTimeout(function(){try{if(p.getPlayerState&&p.getPlayerState()!==1&&p.getPlayerState()!==3)p.playVideo();}catch(e){}},180);}}else if(a==="unmute"){if(p.unMute)p.unMute();if(p.setVolume)p.setVolume(100);if(toc){p.playVideo();setTimeout(function(){try{if(p.getPlayerState&&p.getPlayerState()!==1&&p.getPlayerState()!==3)p.playVideo();}catch(e){}},220);}}else if(a==="restart"){p.seekTo(0,true);p.playVideo();}}catch(e){}}' +
         'window.__initVid=function(){if(window.__ytP){try{window.__ytP.destroy();}catch(e){}window.__ytP=null;}var box=document.getElementById("proj-palco");if(!box)return;var host=box.querySelector(".sl-vid-host[data-yt-id]");if(!host)return;var vidId=host.getAttribute("data-yt-id");var go=function(){if(!host.isConnected||!window.YT||!window.YT.Player)return;var d=document.createElement("div");d.style.cssText="width:100%;height:100%";host.innerHTML="";host.appendChild(d);window.__ytP=new window.YT.Player(d,{width:"100%",height:"100%",videoId:vidId,playerVars:{autoplay:1,rel:0,modestbranding:1,playsinline:1},events:{onReady:function(ev){var a=window.__ytPend||"play";window.__ytPend="";__execYt(ev.target,a);}}});};if(window.YT&&window.YT.Player){go();}else{var t=0,iv=setInterval(function(){t++;if(window.YT&&window.YT.Player){clearInterval(iv);go();}else if(t>40||!host.isConnected){clearInterval(iv);}},200);}};' +
         'window.__cmdVid=function(a){var box=document.getElementById("proj-palco");if(!box)return;if(window.__ytP&&typeof window.__ytP.playVideo==="function"){__execYt(window.__ytP,a);}else if(box.querySelector(".sl-vid-host[data-yt-id]")){window.__ytPend=a;}var vid=box.querySelector("video.sl-vid");if(vid){if(a==="play"){vid.play().catch(function(){vid.muted=true;vid.play().catch(function(){});});}else if(a==="pause"){vid.pause();}else if(a==="mute"){vid.muted=true;}else if(a==="unmute"){vid.muted=false;}else if(a==="restart"){vid.currentTime=0;vid.play().catch(function(){});}}};' +
         '</scr' + 'ipt></body></html>';
@@ -3826,11 +3848,6 @@
       ferr.appendChild(h('button', { class: 'bt mini', type: 'button', title: 'Diminuir letra da cifra', onclick: function (e) { e.currentTarget.blur(); op.fs = Math.max(11, (op.fs || 16) - 1); salvarOp(); elCifraCorpo.style.setProperty('--p-fs', op.fs + 'px'); } }, 'A−'));
       ferr.appendChild(h('button', { class: 'bt mini', type: 'button', title: 'Aumentar letra da cifra', onclick: function (e) { e.currentTarget.blur(); op.fs = Math.min(26, (op.fs || 16) + 1); salvarOp(); elCifraCorpo.style.setProperty('--p-fs', op.fs + 'px'); } }, 'A+'));
       if (temCifra) {
-        ferr.appendChild(h('button', { class: 'bt mini' + (st.soLetra ? ' ativo' : ''), type: 'button', title: 'Esconde os acordes e deixa só a letra grande (ideal para cantores e salmistas · atalho: L)', onclick: function (e) {
-          e.currentTarget.blur();
-          st.soLetra = !st.soLetra; op.soLetra = st.soLetra; salvarOp();
-          desenharCifraPalco(false);
-        } }, st.soLetra ? '🎤 Só letra ✓' : '🎤 Só letra'));
         ferr.appendChild(h('button', { class: 'bt mini' + (op.colunas === 2 ? ' ativo' : ''), type: 'button', title: 'Exibir cifra em 2 colunas para caber sem rolar', onclick: function (e) { e.currentTarget.blur(); op.colunas = op.colunas === 2 ? 1 : 2; salvarOp(); desenharCifraPalco(false); } }, op.colunas === 2 ? '1 col' : '2 col'));
         const dotBpm = h('i', { class: 'bpm-dot' + (st.bpmAtivo ? ' on' : '') });
         const lblBpm = h('span', { class: 'palco-vel', title: 'Andamento em BPM (metrônomo visual silencioso)' }, st.bpmValor + '');
@@ -4078,6 +4095,7 @@
       const clamped = Math.max(0, Math.min(montada.length - 1, novo));
       if (clamped === st.idx && !st.blackout) return;
       st.remotoDesenho = null;
+      st.vidCmd = null;
       st.idx = clamped;
       atualizarTelaPalco();
     };
@@ -4127,6 +4145,14 @@
     };
     el.classList.toggle('so-cifra', st.soCifra);
     if (st.soCifra) btSoCifra.textContent = 'Mostrar slides';
+    const alternarSoLetra = function (forcar) {
+      st.soLetra = typeof forcar === 'boolean' ? forcar : !st.soLetra;
+      op.soLetra = st.soLetra; salvarOp();
+      btSoLetra.classList.toggle('ativo', st.soLetra);
+      btSoLetra.textContent = st.soLetra ? '🎤 Só letra ✓' : '🎤 Só letra';
+      elCifraCorpo.classList.toggle('so-letra', st.soLetra);
+      desenharCifraPalco(false);
+    };
     const alternarMousePe = function (forcar) {
       st.mousePe = typeof forcar === 'boolean' ? forcar : !st.mousePe;
       btPe.classList.toggle('ativo', st.mousePe);
@@ -4150,7 +4176,7 @@
       else if (k === 'r' || k === 'R') { e.preventDefault(); alternarRolagem(); }
       else if (k === 'm' || k === 'M') { e.preventDefault(); alternarMousePe(); }
       else if (k === 'c' || k === 'C') { e.preventDefault(); alternarSoCifra(); }
-      else if (k === 'l' || k === 'L') { e.preventDefault(); st.soLetra = !st.soLetra; op.soLetra = st.soLetra; salvarOp(); desenharCifraPalco(false); }
+      else if (k === 'l' || k === 'L') { e.preventDefault(); alternarSoLetra(); }
       else if (k === 'Escape') {
         e.preventDefault();
         if (st.mousePe) alternarMousePe(false);

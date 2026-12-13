@@ -136,6 +136,7 @@ Sistema web completo (PWA) para **montagem de slides litúrgicos (`.pptx`)**, **
 
 ## 📝 Histórico de Versões
 
+- **v9.5:** Correção nos botões **🔇 Mudo** e **🔊 Som** dos vídeos do YouTube (ajustam volume/mute mantendo a reprodução ativa sem pausar o vídeo) e botão **🎤 Só letra** movido para a barra superior do Modo Palco ao lado de *Só cifra* para ficar sempre visível.
 - **v9.4:** Troca do controle de YouTube para a **API oficial `YT.Player`** (`youtube.com/iframe_api`) na **Tela 2 (HDMI)** e no **Telão Remoto**, com fallback automático de mudo caso o navegador bloqueie autoplay com som sem clique prévio.
 - **v9.3:** Correção do controle remoto de vídeos (**▶ Play / ⏸ Pause / Mudo / Reinício**) na **Tela 2 (HDMI)** — comandos agora são disparados de dentro da própria janela do projetor (`window.parent` do iframe do YouTube), resolvendo o bloqueio silencioso da API do YouTube.
 - **v9.2:** **Tela cheia automática após 5 segundos** ao abrir o Telão Remoto (com fallback para ativar no primeiro toque/clique/tecla caso o navegador bloqueie tela cheia sem interação prévia).
