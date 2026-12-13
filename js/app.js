@@ -3500,30 +3500,8 @@
       agendarEnvioRemoto();
       if (st.winTelao && !st.winTelao.closed) {
         try {
-          const box = st.winTelao.document.getElementById('proj-palco');
-          if (box) {
-            const ifr = box.querySelector('iframe.sl-vid');
-            if (ifr && ifr.contentWindow) {
-              const sendYt = function (func, args) {
-                ifr.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*');
-                ifr.contentWindow.postMessage(JSON.stringify({ event: 'command', func: func, args: args || [], id: 1, channel: 'widget' }), '*');
-              };
-              const mapa = { play: 'playVideo', pause: 'pauseVideo', mute: 'mute', unmute: 'unMute' };
-              if (acao === 'restart') {
-                sendYt('seekTo', [0, true]);
-                sendYt('playVideo', []);
-              } else if (mapa[acao]) {
-                sendYt(mapa[acao], []);
-              }
-            }
-            const vid = box.querySelector('video.sl-vid');
-            if (vid) {
-              if (acao === 'play') vid.play().catch(function () {});
-              else if (acao === 'pause') vid.pause();
-              else if (acao === 'mute') vid.muted = true;
-              else if (acao === 'unmute') vid.muted = false;
-              else if (acao === 'restart') { vid.currentTime = 0; vid.play().catch(function () {}); }
-            }
+          if (typeof st.winTelao.__cmdVid === 'function') {
+            st.winTelao.__cmdVid(acao);
           }
         } catch (e) { /* ok */ }
       }
@@ -3641,6 +3619,7 @@
           const slEl = elSlideNoDoc(wdoc, des, { aoVivo: true });
           if (usarFadeProj) slEl.classList.add('fade-in');
           box.appendChild(slEl);
+          if (typeof st.winTelao.__initVid === 'function') st.winTelao.__initVid();
         }
         if (st.alertaTexto && st.alertaTexto.trim()) {
           const al = wdoc.createElement('div');
@@ -3676,7 +3655,8 @@
         '@keyframes projFade{from{opacity:0}to{opacity:1}}.fade-in{animation:projFade .26s ease-out}' +
         '</style></head><body>' +
         '<div id="proj-bar"><span>Arraste esta janela para o projetor</span><button id="proj-fs" type="button">Tela cheia</button></div>' +
-        '<div id="proj-palco"></div></body></html>';
+        '<div id="proj-palco"></div>' +
+        '<script>window.__cmdVid=function(acao){var box=document.getElementById("proj-palco");if(!box)return;var ifr=box.querySelector("iframe.sl-vid");if(ifr&&ifr.contentWindow){var sendYt=function(fn,args){ifr.contentWindow.postMessage(JSON.stringify({event:"listening",id:1,channel:"widget"}),"*");ifr.contentWindow.postMessage(JSON.stringify({event:"command",func:fn,args:args||[],id:1,channel:"widget"}),"*");};var mapa={play:"playVideo",pause:"pauseVideo",mute:"mute",unmute:"unMute"};if(acao==="restart"){sendYt("seekTo",[0,true]);sendYt("playVideo",[]);}else if(mapa[acao]){sendYt(mapa[acao],[]);}}var vid=box.querySelector("video.sl-vid");if(vid){if(acao==="play"){vid.play().catch(function(){vid.muted=true;vid.play().catch(function(){});});}else if(acao==="pause"){vid.pause();}else if(acao==="mute"){vid.muted=true;}else if(acao==="unmute"){vid.muted=false;}else if(acao==="restart"){vid.currentTime=0;vid.play().catch(function(){});}}};window.__initVid=function(){var box=document.getElementById("proj-palco");if(!box)return;var ifr=box.querySelector("iframe.sl-vid");if(ifr){ifr.addEventListener("load",function(){var hs=function(){try{if(ifr.contentWindow)ifr.contentWindow.postMessage(JSON.stringify({event:"listening",id:1,channel:"widget"}),"*");}catch(e){}};hs();setTimeout(hs,500);});}};</scr' + 'ipt></body></html>';
       w.document.open();
       w.document.write(htmlProj);
       w.document.close();
