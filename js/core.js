@@ -106,7 +106,7 @@
      *linha → negrito (refrão / povo)      # linha → título azul
      > linha → fala do padre / rubrica     < linha → crédito no rodapé
      _ → linha vazia no mesmo slide        {trecho} → trecho azul dentro da linha            */
-  function novoSlide() { return { branco: false, linhas: [], credito: [], imagens: [], videos: [] }; }
+  function novoSlide() { return { branco: false, linhas: [], credito: [], imagens: [] }; }
 
   function partirRuns(txt) {
     const runs = []; let buf = '', azul = false;
@@ -121,7 +121,6 @@
     return runs;
   }
   const RE_IMG = /^\[img:([A-Za-z0-9_-]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\]$/;
-  const RE_VID = /^\[vid:(yt|local):([A-Za-z0-9_-]+)(?:\s+(.+))?\]$/;
 
   function parseTexto(texto) {
     const slides = []; let atual = null;
@@ -129,20 +128,18 @@
       if (!atual) return;
       while (atual.linhas.length && atual.linhas[0].k === 'v') atual.linhas.shift();
       while (atual.linhas.length && atual.linhas[atual.linhas.length - 1].k === 'v') atual.linhas.pop();
-      if (atual.linhas.length || atual.credito.length || atual.imagens.length || (atual.videos && atual.videos.length)) slides.push(atual);
+      if (atual.linhas.length || atual.credito.length || atual.imagens.length) slides.push(atual);
       atual = null;
     };
     const linhas = String(texto == null ? '' : texto).replace(/\r\n?/g, '\n').split('\n');
     for (const bruta of linhas) {
       const t = bruta.replace(/[   ]/g, ' ').trim();
       if (t === '') { fecha(); continue; }
-      if (/^-{3,}$/.test(t)) { fecha(); slides.push({ branco: true, linhas: [], credito: [], imagens: [], videos: [] }); continue; }
+      if (/^-{3,}$/.test(t)) { fecha(); slides.push({ branco: true, linhas: [], credito: [], imagens: [] }); continue; }
       if (!atual) atual = novoSlide();
       if (t === '_') { atual.linhas.push({ k: 'v', b: false, runs: [] }); continue; }
       const mi = RE_IMG.exec(t);
       if (mi) { atual.imagens.push({ id: mi[1], x: +mi[2], y: +mi[3], w: +mi[4], h: +mi[5] }); continue; }
-      const mv = RE_VID.exec(t);
-      if (mv) { atual.videos.push({ fonte: mv[1], id: mv[2], titulo: (mv[3] || '').trim() }); continue; }
       let k = 'n', b = false, resto = t;
       const c0 = resto[0];
       if (c0 === '\\' && resto.length > 1) resto = resto.slice(1);
@@ -165,7 +162,7 @@
     if (l.k === 't') return '# ' + corpo;
     if (l.k === 'f') return '> ' + corpo;
     if (l.b) return '*' + corpo;
-    if (/^[*#><\\_]/.test(corpo) || /^-{3,}$/.test(corpo) || /^\[(?:img|vid):/.test(corpo)) corpo = '\\' + corpo;
+    if (/^[*#><\\_]/.test(corpo) || /^-{3,}$/.test(corpo) || /^\[img:/.test(corpo)) corpo = '\\' + corpo;
     return corpo;
   }
   /** slides (modelo) → texto marcado */
@@ -176,7 +173,6 @@
       const ls = s.linhas.map(linhaParaTexto);
       for (const c of s.credito || []) ls.push('< ' + c);
       for (const im of s.imagens || []) ls.push('[img:' + im.id + ' ' + [im.x, im.y, im.w, im.h].map(function (n) { return (+n).toFixed(3).replace(/\.?0+$/, ''); }).join(' ') + ']');
-      for (const vd of s.videos || []) ls.push('[vid:' + vd.fonte + ':' + vd.id + (vd.titulo ? (' ' + vd.titulo) : '') + ']');
       if (ls.length) blocos.push(ls.join('\n'));
     }
     return blocos.join('\n\n');
@@ -293,9 +289,6 @@
     for (const im of s.imagens || []) {
       formas.push({ tipo: 'img', id: im.id, x: Math.round(im.x * EMU_POL), y: Math.round(im.y * EMU_POL), cx: Math.round(im.w * EMU_POL), cy: Math.round(im.h * EMU_POL) });
     }
-    for (const vd of s.videos || []) {
-      formas.push({ tipo: 'vid', fonte: vd.fonte, id: vd.id, titulo: vd.titulo || '', x: 0, y: 0, cx: SLD.cx, cy: SLD.cy });
-    }
     return { branco: false, pt: aj.pt, estourou: !!aj.estourou, linhasVisuais: aj.n, formas: formas };
   }
 
@@ -397,12 +390,6 @@
   function xmlSlide(d, mapaImg) {
     let id = 1; let formas = '';
     for (const f of d.formas) {
-      if (f.tipo === 'vid') {
-        id++;
-        const rotV = f.fonte === 'yt' ? ('VÍDEO (YOUTUBE): https://youtu.be/' + f.id) : ('VÍDEO LOCAL: ' + (f.titulo || f.id));
-        formas += xmlForma({ tipo: 'texto', papel: 'corpo', ph: true, x: CAIXA.x, y: CAIXA.y, cx: CAIXA.cx, cy: CAIXA.cy, ancora: 'ctr', ins: INS, paras: [{ algn: 'ctr', esp: 130, pt: 32, runs: [{ t: f.titulo ? ('VÍDEO: ' + f.titulo.toUpperCase()) : 'VÍDEO NO TELÃO', b: true, i: false, a: true }] }, { algn: 'ctr', esp: 120, pt: 22, runs: [{ t: rotV, b: false, i: false, a: false }] }] }, id);
-        continue;
-      }
       if (f.tipo === 'img' && !(mapaImg && mapaImg[f.id])) continue;
       id++;
       formas += xmlForma(f, id, mapaImg && mapaImg[f.id]);
