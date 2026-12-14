@@ -1229,32 +1229,96 @@
     return { texto: textoFinal, tom: tomDetectado || detectarTom(textoFinal) || '' };
   }
   function extrairLetraDaCifra(cifra) {
-    const linhas = String(cifra || '').replace(/\r\n?/g, '\n').split('\n');
-    const saida = [];
+    const limpa = limparCifraCifraClub(cifra).texto || String(cifra || '').replace(/\r\n?/g, '\n');
+    const linhas = limpa.split('\n');
+    const reInstr = /^\s*(?:\[?\s*(?:intro(?:du[çc][ãa]o)?|solo|instrumental|interl[úu]dio|tab|parte\s+\d+\s+de\s+\d+|dedilhado|batida|ritmo|ponte\s+instrumental|final\s+instrumental)\b[^\]]*\]?\s*:?\s*)$/i;
+
+    // 1) Coleta blocos de letra, ignorando linhas vazias falsas entre cifra/intro e letra
+    const blocos = [];
+    let atual = null;
     let emRefrao = false;
+    let ultimoTipo = '';
+    const fecharBloco = function (porSecao) {
+      if (atual && atual.linhas.length) {
+        atual.aposSecao = !!porSecao;
+        blocos.push(atual);
+      }
+      atual = null;
+    };
+
     for (let i = 0; i < linhas.length; i++) {
       const l = linhas[i];
-      const a = analisarLinhaCifra(l);
-      if (a.tipo === 'tom' || a.tipo === 'cifra' || a.tipo === 'cifra_pref') continue;
-      if (a.tipo === 'secao') {
-        const norm = normalizar(l);
-        emRefrao = norm.indexOf('REFRAO') >= 0 || norm.indexOf('CORO') >= 0;
-        if (saida.length && saida[saida.length - 1] !== '') saida.push('');
+      const trim = l.trim();
+      if (!trim) {
+        // Só quebra bloco se a última linha significativa foi letra (não cifra/seção/intro)
+        if (ultimoTipo === 'letra') {
+          fecharBloco(false);
+          emRefrao = false;
+        }
+        ultimoTipo = 'vazia';
         continue;
       }
-      if (a.tipo === 'vazia') {
-        if (saida.length && saida[saida.length - 1] !== '') saida.push('');
-        emRefrao = false;
+      if (reInstr.test(trim)) {
+        ultimoTipo = 'cifra';
+        continue;
+      }
+      const a = analisarLinhaCifra(l);
+      if (a.tipo === 'tom' || a.tipo === 'cifra' || a.tipo === 'cifra_pref') {
+        ultimoTipo = 'cifra';
+        continue;
+      }
+      if (a.tipo === 'secao') {
+        fecharBloco(true);
+        const norm = normalizar(l);
+        if (norm.indexOf('INTRO') >= 0 || norm.indexOf('SOLO') >= 0 || norm.indexOf('INSTRUMENTAL') >= 0) {
+          ultimoTipo = 'cifra';
+          continue;
+        }
+        emRefrao = norm.indexOf('REFRAO') >= 0 || norm.indexOf('CORO') >= 0;
+        ultimoTipo = 'secao';
         continue;
       }
       let txt = a.tipo === 'inline' ? l.replace(RE_INLINE_AC, '') : l;
       txt = txt.replace(/\s+/g, ' ').trim();
       if (!txt) continue;
-      saida.push(emRefrao ? '*' + txt : txt);
+      if (!atual) atual = { refrao: emRefrao, linhas: [], porSecao: ultimoTipo === 'secao' };
+      atual.linhas.push(txt);
+      ultimoTipo = 'letra';
     }
-    while (saida.length && saida[0] === '') saida.shift();
-    while (saida.length && saida[saida.length - 1] === '') saida.pop();
-    return saida.join('\n');
+    fecharBloco(false);
+
+    if (!blocos.length) return '';
+
+    // 2) Se a cifra veio com linha em branco entre quase todo verso (espaçamento duplo do CifraClub),
+    //    reagrupa blocos de 1 linha em estrofes de até 4 linhas
+    const qtdUm = blocos.filter(function (b) { return b.linhas.length === 1; }).length;
+    let finais = [];
+    if (blocos.length >= 4 && (qtdUm / blocos.length) >= 0.6) {
+      let acc = null;
+      blocos.forEach(function (b) {
+        if (b.linhas.length === 1 && acc && acc.refrao === b.refrao && !b.porSecao && acc.linhas.length < 4) {
+          acc.linhas.push(b.linhas[0]);
+        } else {
+          if (acc) finais.push(acc);
+          acc = { refrao: b.refrao, linhas: b.linhas.slice(), porSecao: b.porSecao };
+        }
+      });
+      if (acc) finais.push(acc);
+    } else {
+      // 3) Caso normal: junta eventuais linhas órfãs (1 linha solta sem marcador de seção) no bloco anterior se couber (<=4 linhas)
+      blocos.forEach(function (b) {
+        const ant = finais.length ? finais[finais.length - 1] : null;
+        if (b.linhas.length === 1 && !b.porSecao && ant && ant.refrao === b.refrao && ant.linhas.length <= 3) {
+          ant.linhas.push(b.linhas[0]);
+        } else {
+          finais.push({ refrao: b.refrao, linhas: b.linhas.slice(), porSecao: b.porSecao });
+        }
+      });
+    }
+
+    return finais.map(function (b) {
+      return b.linhas.map(function (t) { return b.refrao ? '*' + t : t; }).join('\n');
+    }).join('\n\n');
   }
 
   /* ───────────── exportação do Caderno de Cifras (.txt, .docx, .html) ───────────── */

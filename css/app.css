@@ -2605,3 +2605,156 @@ input[type="text"]:focus, input[type="search"]:focus, input[type="date"]:focus, 
   color: var(--apagado);
   border-color: var(--linha-forte);
 }
+
+
+/* ============================================================================
+   ATUALIZAÇÃO V9 (LIMPA): Guia Litúrgico, Avisos com Imagem/Semana,
+   Canto Extra no Roteiro do Modo Palco e Fade no Telão
+   ============================================================================ */
+
+/* Guia Litúrgico por Tempo / Solenidade */
+.guia-lit {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-radius: var(--raio);
+  border: 1px solid var(--cor-borda);
+  background: var(--cor-suave);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.guia-lit-topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+.guia-lit-topo strong {
+  font-size: .92rem;
+  color: var(--cor);
+}
+.guia-lit-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.guia-tag {
+  font-size: .76rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--papel);
+  border: 1px solid var(--linha-forte);
+  color: var(--texto-2);
+}
+.guia-tag.ok {
+  color: var(--ok);
+  border-color: var(--ok);
+}
+.guia-tag.alerta {
+  color: var(--perigo);
+  border-color: var(--perigo);
+}
+.guia-lit-dica {
+  margin: 0;
+  font-size: .85rem;
+  line-height: 1.4;
+  color: var(--texto-2);
+}
+.guia-lit-acao {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 2px;
+}
+
+/* Barra de mídia e compartilhamento em Avisos paroquiais */
+.parte-escolha.tipo-avisos {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.avisos-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.avisos-bar .bt.mini {
+  min-height: 32px;
+  font-size: .82rem;
+}
+
+/* Ações compactas no cabeçalho do Roteiro do Modo Palco (+ Canto extra / Só músicas) */
+.palco-rot-acoes {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* Modal Canto de Emergência (+ Canto extra) */
+.emerg-lista {
+  max-height: 48vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 4px;
+}
+.emerg-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding: 9px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--linha-forte);
+  background: var(--papel);
+  color: var(--texto);
+  cursor: pointer;
+  transition: border-color .15s, background .15s;
+}
+.emerg-item:hover {
+  border-color: var(--cor);
+  background: var(--cor-suave);
+}
+.emerg-txt {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.emerg-txt strong {
+  font-size: .92rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.emerg-txt small {
+  font-size: .78rem;
+  color: var(--apagado);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.emerg-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.emerg-go {
+  font-size: .8rem;
+  font-weight: 700;
+  color: var(--cor);
+}
+
+/* Transição suave (Fade) no Telão Remoto */
+@keyframes v9-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.remoto-palco .fade-in {
+  animation: v9-fade-in .26s ease-out;
+}

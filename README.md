@@ -136,6 +136,7 @@ Sistema web completo (PWA) para **montagem de slides litúrgicos (`.pptx`)**, **
 
 ## 📝 Histórico de Versões
 
+- **v9:** **Guia Litúrgico por Tempo / Solenidade** na montagem da missa (regras de Glória/Aleluia, dicas de escolha, aplicação da cor/Glória em 1 clique e pré-filtro no Banco); **extração de slides da cifra aprimorada** (elimina quebras de linha falsas e limpa marcações instrumentais); **+ Canto extra** no roteiro do Modo Palco para projetar um canto de emergência sem sair do ar (sem poluir o topo); **🖼️ Imagens 16:9** nos avisos e no Banco + **📢 Avisos da Semana** compartilhados; **✨ Fade suave** no Telão e **📡 Reconexão automática** caso o Wi-Fi oscile.
 - **v8.7:** No **Salmo**, o refrão (já cifrado) é repetido automaticamente após cada estrofe quando não estiver repetido na letra; no **Modo Palco**, avançar/voltar (pedal, teclado ou botões) rola a cifra até o fim antes de sair de partes de 1 slide, além das setas `↑` / `↓` para rolar a cifra a qualquer momento.
 - **v8.6:** Cabeçalho do Modo Palco travado em 1 linha no PC mesmo durante transmissão ao vivo, correção de contraste no hover dos botões *Próximo* e *Anterior* no Modo Claro, e persistência automática do **Capotraste** por música/missa.
 - **v8.5:** Correção de contraste na barra flutuante do **Modo Pedal / Mouse** (`.palco-pe-aviso`), que ficava com texto escuro sobre fundo escuro no Modo Claro.
