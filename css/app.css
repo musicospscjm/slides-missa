@@ -2903,3 +2903,14 @@ input[type="text"]:focus, input[type="search"]:focus, input[type="date"]:focus, 
     break-inside: avoid;
   }
 }
+
+
+/* Correção v9.2: pílula de tom legível no modal + Canto extra (Modo Claro e Escuro) */
+.emerg-meta .palco-rot-tom {
+  background: var(--cor-suave);
+  border: 1px solid var(--cor-borda);
+  color: var(--cor);
+  font-size: .78rem;
+  font-weight: 700;
+  padding: 2px 9px;
+}

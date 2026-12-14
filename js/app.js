@@ -2607,7 +2607,7 @@
       const opTxt = d.operadorNome ? (' · ' + d.operadorNome) : '';
       const chAtual = d.modoEspera
         ? ('espera|' + (d.esperaTexto || '') + '|' + (d.titulo || ''))
-        : ('slide|' + (d.blackout ? 'blk' : (d.missaId + ':' + d.idx + ':' + (d.textoNorm || ''))) + '|' + (d.corDestaque || ''));
+        : ('slide|' + (d.emissorId || '') + '|' + (d.blackout ? 'blk' : (d.missaId + ':' + d.idx + ':' + (d.separador ? 1 : 0) + ':' + (d.textoNorm || '') + ':' + (d.desenho && d.desenho.formas ? d.desenho.formas.length : 0))) + '|' + (d.corDestaque || ''));
       if (d.modoEspera) {
         elTxt.textContent = 'Tela de espera (' + salaNome + '): ' + (d.titulo || 'Missa') + opTxt;
         if (chAtual !== ultimaChaveRender) {
@@ -3038,6 +3038,8 @@
       encerrarOuvinteTx();
       atualizarBotoesRemoto();
       if (st.transmitindo) {
+        falhasRemoto = 0;
+        clearTimeout(tRetryRemoto);
         st.inicioTx = Date.now();
         st.unsubTx = Dados.ouvirTelao(st.salaAtual, function (d) {
           if (!st.transmitindo || !d) return;
@@ -3590,11 +3592,16 @@
       if (!novos.length) { aviso('Não foi possível montar os slides deste canto.', 'erro'); return; }
       const inserirEm = Math.min(montada.length, st.idx + 1);
       const bloco = [];
-      if (estM.pretoEntre) bloco.push({ parte: pk, nome: nomeEx, desenho: { branco: true, pt: 0, formas: [] }, separador: true });
+      const curAtual = montada[st.idx];
+      const proxExist = montada[inserirEm];
+      const precisaAntes = estM.pretoEntre && (!curAtual || !curAtual.separador);
+      const precisaDepois = estM.pretoEntre && proxExist && !proxExist.separador;
+      if (precisaAntes) bloco.push({ parte: pk, nome: nomeEx, desenho: { branco: true, pt: 0, formas: [] }, separador: true });
       novos.forEach(function (s) { bloco.push(s); });
+      if (precisaDepois) bloco.push({ parte: proxExist.parte, nome: proxExist.nome, desenho: { branco: true, pt: 0, formas: [] }, separador: true });
       montada.splice.apply(montada, [inserirEm, 0].concat(bloco));
       reconstruirListaRoteiro();
-      const destino = estM.pretoEntre ? (inserirEm + 1) : inserirEm;
+      const destino = precisaAntes ? (inserirEm + 1) : inserirEm;
       st.blackout = false;
       st.modoEspera = false;
       irSlide(destino);
@@ -4660,27 +4667,35 @@
   function textoDoRoteiro(modoEnsaio) {
     const m = S.missa, uso = usoDosItens(), linhas = [];
     const cab = (m.titulo || 'Missa').trim() + (m.data ? ' — ' + dataBR(m.data) : '');
+    const tInfo = m.tempo && TEMPOS_MAP[m.tempo];
     if (modoEnsaio) {
       linhas.push('🎶 *ENSAIO — ' + cab + '*');
       if (m.ministerio) linhas.push('👥 ' + m.ministerio.trim());
+      if (tInfo) linhas.push('📖 Tempo: ' + tInfo.nome);
       linhas.push('');
     } else {
+      // Copiar roteiro: versão limpa e enxuta (ideal para padre, comentarista ou secretaria)
       linhas.push(cab);
+      if (m.ministerio) linhas.push(m.ministerio.trim());
+      linhas.push('');
     }
+    let semCifra = 0;
     roteiro().forEach(function (p) {
       const r = resolver(p, m, uso);
       if (!r.ativo || !r.texto.trim()) return;
       if (p.k === 'avisos') return;
       if (r.tipo === 'item') {
         if (!ehParteFixaSemCifra(p.k)) {
-          const tm = r.item.cifra && r.item.cifra.trim() ? tomDaParte(p, m, r.item) : '';
+          const temC = !!(r.item.cifra && r.item.cifra.trim());
+          if (!temC) semCifra++;
+          const tm = temC ? tomDaParte(p, m, r.item) : '';
           if (modoEnsaio) {
-            linhas.push('*' + p.nome + ':* ' + (r.item.titulo || '') + (tm ? ' *(Tom: ' + tm + ')*' : ''));
+            linhas.push('• *' + p.nome + ':* ' + (r.item.titulo || '') + (tm ? ' — *Tom: ' + tm + '*' : ' _(sem cifra)_'));
             if (r.item.obs && r.item.obs.trim()) linhas.push('   ↳ _' + r.item.obs.trim() + '_');
             const lk = normalizarLinkMidia(r.item.link);
             if (lk) linhas.push('   ▶ ' + lk);
           } else {
-            linhas.push(p.nome + ': ' + (r.item.titulo || '') + (tm ? ' (Tom: ' + tm + ')' : ''));
+            linhas.push(p.nome + ': ' + (r.item.titulo || ''));
           }
         } else if (!modoEnsaio && p.k === 'oracao_eucaristica') {
           linhas.push(r.item.titulo || p.nome);
@@ -4690,17 +4705,21 @@
         const tm = (cf && cf.cifra && cf.cifra.trim()) ? tomDaParte(p, m, { tom: cf.tomOrig, cifra: cf.cifra }) : '';
         const prim = C.textoPuro(r.texto).split('\n').filter(Boolean)[0] || '';
         if (modoEnsaio) {
-          linhas.push('*' + p.nome + ':* ' + prim + (tm ? ' *(Tom: ' + tm + ')*' : ''));
+          linhas.push('• *' + p.nome + ':* ' + prim + (tm ? ' — *Tom: ' + tm + '*' : ''));
           if (cf && cf.origem === 'melodia' && cf.item) {
             linhas.push('   ↳ _Melodia: ' + (cf.item.titulo || '') + (cf.item.obs ? ' · ' + cf.item.obs : '') + '_');
             const lk = normalizarLinkMidia(cf.item.link);
             if (lk) linhas.push('   ▶ ' + lk);
           }
         } else {
-          linhas.push(p.nome + ': ' + prim + (tm ? ' (Tom: ' + tm + ')' : ''));
+          linhas.push(p.nome + ': ' + prim);
         }
       }
     });
+    if (modoEnsaio && semCifra > 0) {
+      linhas.push('');
+      linhas.push('⚠️ _' + semCifra + (semCifra === 1 ? ' canto ainda sem cifra no banco.' : ' cantos ainda sem cifra no banco.') + '_');
+    }
     return linhas.join('\n');
   }
   async function copiarRoteiro() {
