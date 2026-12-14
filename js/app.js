@@ -7340,6 +7340,247 @@
     abrirJanela('Manuais oficiais & Guia de Bolso', cont, { extra: true });
   }
 
+
+  function imprimirGuiaLiturgia() {
+    document.body.classList.add('imprimindo-guia');
+    const titOrig = document.title;
+    document.title = 'Guia de Liturgia para Músicos - Slides da Missa';
+    const limpar = function () {
+      document.body.classList.remove('imprimindo-guia');
+      document.title = titOrig;
+      window.removeEventListener('afterprint', limpar);
+    };
+    window.addEventListener('afterprint', limpar);
+    window.print();
+  }
+
+  function telaLiturgia() {
+    const brasao = $('#brasao');
+    const SECOES = [
+      { k: 'tudo', nome: 'Tudo' },
+      { k: 'fixos', nome: '🚫 Textos que não mudam' },
+      { k: 'momentos', nome: '🎵 Momentos da Missa' },
+      { k: 'tempos', nome: '📅 Tempos e Cores' },
+      { k: 'praticas', nome: '🎸 Postura e Equipe' }
+    ];
+    let secSel = 'tudo';
+
+    const TEXTOS_IMUTAVEIS = [
+      {
+        titulo: 'Santo (Sanctus)',
+        ref: 'IGMR 79b · 3ª ed. Missal Romano',
+        regra: 'Letra 100% imutável',
+        texto: 'Faz parte da Oração Eucarística — é o canto dos anjos com toda a Igreja. Nunca substitua por versões livres, não acrescente refrões inventados e não altere o texto oficial ("Santo, Santo, Santo, Senhor Deus do universo! O céu e a terra proclamam a vossa glória. Hosana nas alturas! Bendito o que vem em nome do Senhor. Hosana nas alturas!").'
+      },
+      {
+        titulo: 'Cordeiro de Deus (Agnus Dei)',
+        ref: 'IGMR 83 · 3ª ed. Missal Romano',
+        regra: 'Texto fixo oficial',
+        texto: 'Acompanha a fração do pão. Nunca troque por outro canto nem mude a letra ("Cordeiro de Deus, que tirais o pecado do mundo, tende piedade de nós / dai-nos a paz"). Pode ser repetido quantas vezes forem necessárias durante a fração do pão, sempre encerrando com "dai-nos a paz".'
+      },
+      {
+        titulo: 'Glória (Hino de Louvor)',
+        ref: 'IGMR 53',
+        regra: 'Não parafrasear nem substituir',
+        texto: 'Hino antiquíssimo e venerável da Igreja. O texto oficial do Missal nunca pode ser substituído por outro canto de louvor genérico ou versões que cortam/inventam trechos. Não se canta no Advento nem na Quaresma (exceto em Solenidades e Festas).'
+      },
+      {
+        titulo: 'Ato Penitencial (Kyrie)',
+        ref: 'IGMR 51–52',
+        regra: 'Respeitar a fórmula do Missal',
+        texto: 'Não substitua por músicas genéricas que não expressam pedido de perdão ou que inventam diálogos fora do rito. Quando houver aspersão da água (especialmente no Tempo Pascal), o canto de aspersão substitui o Ato Penitencial.'
+      },
+      {
+        titulo: 'Salmo Responsorial',
+        ref: 'IGMR 61 · Lecionário',
+        regra: 'É Palavra de Deus — não trocar',
+        texto: 'O Salmo faz parte da Liturgia da Palavra e dialoga diretamente com a 1ª Leitura. Não se deve trocar o Salmo do dia por outro canto ou por um salmo aleatório (apenas os salmos comuns previstos no Lecionário podem substituir em casos excepcionais). Deve ser proclamado/cantado do ambão.'
+      },
+      {
+        titulo: 'Aclamação Memorial e Grande Amém',
+        ref: '3ª ed. Missal Romano',
+        regra: 'Fórmulas atualizadas e vigor',
+        texto: 'Respeite as respostas exatas da 3ª edição do Missal Romano ("Anunciamos, Senhor, a vossa morte...", "Todas as vezes que comemos deste pão...", "Salvador do mundo, salvai-nos..."). Ao final da Doxologia ("Por Cristo, com Cristo..."), o Grande Amém é a aclamação mais importante do povo — cante com firmeza!'
+      }
+    ];
+
+    const MOMENTOS_MISSA = [
+      {
+        parte: '1. Canto de Entrada',
+        papel: 'Abre a celebração, une a assembleia e introduz no mistério do dia ou tempo litúrgico (IGMR 47).',
+        evitar: 'Evite cantos excessivamente individualistas ("eu e Jesus") ou fora do tempo litúrgico. Encerre quando o padre chegar ao altar e o beijar/incensar.'
+      },
+      {
+        parte: '2. Salmo Responsorial',
+        papel: 'Resposta orante à 1ª Leitura. Use melodias que valorizem a clareza do texto e permitam que o povo cante o refrão com facilidade.',
+        evitar: 'Evite melodias difíceis demais para a assembleia ou tocar instrumentos altos cobrindo a voz do salmista.'
+      },
+      {
+        parte: '3. Aclamação ao Evangelho',
+        papel: 'Acolhe Cristo presente na Palavra. Sempre inclua o versículo próprio do dia (cantado ou recitado entre os Aleluias).',
+        evitar: 'Na Quaresma, NUNCA se canta "Aleluia" — use "Louvor e glória a ti, Senhor" ou "Glória e louvor a vós, ó Cristo".'
+      },
+      {
+        parte: '4. Preparação das Oferendas (Ofertório)',
+        papel: 'Acompanha a procissão do pão, do vinho e da coleta (IGMR 74). Fala de oferta, trabalho humano, partilha e doação.',
+        evitar: 'Evite cantos que já falam da consagração como acontecida — o pão e o vinho ainda não foram consagrados! Não precisa estender o canto depois que o altar já está pronto.'
+      },
+      {
+        parte: '5. Canto de Comunhão',
+        papel: 'Expressa a união dos que comungam em Cristo (IGMR 86). Deve ter caráter processional, eucarístico e ligação com o Evangelho do dia.',
+        evitar: 'Evite cantos de animação agitados ou substituir o canto eucarístico por canto mariano (deixe cantos a Nossa Senhora para o Final ou Ação de Graças).'
+      },
+      {
+        parte: '6. Ação de Graças / Silêncio Sagrado',
+        papel: 'O silêncio após a comunhão é parte essencial da liturgia (IGMR 45, 88). Não é obrigatório cantar.',
+        evitar: 'Se houver canto pós-comunhão, que seja breve, suave e orante — nunca um "show" longo que quebra o recolhimento.'
+      },
+      {
+        parte: '7. Canto Final (Envio)',
+        papel: 'Envia a assembleia em missão no mundo com alegria (ou homenageia Nossa Senhora / o padroeiro).',
+        evitar: 'Nunca comece a tocar antes da bênção final e da despedida ("Ide em paz..."). Não precisa cantar todas as 6 estrofes depois que o padre já saiu.'
+      }
+    ];
+
+    const TABELA_TEMPOS = [
+      ['Tempo Comum', 'Verde', 'Sim (domingos)', 'Sim', 'Equilibrado, em sintonia com o Evangelho do domingo.'],
+      ['Advento', 'Roxo (Rosa 3º Dom)', 'Não', 'Sim', 'Espera e vigilância. Não antecipar cantos de Natal; instrumentos com sobriedade.'],
+      ['Tempo do Natal', 'Branco / Ouro', 'Sim', 'Sim', 'Alegre, festivo e luminoso celebrando a Encarnação.'],
+      ['Quaresma', 'Roxo (Rosa 4º Dom)', 'Não', 'Não', 'Conversão e penitência. IGMR 313: instrumentos só para sustentar o canto (sem solos/bateria pesada).'],
+      ['Tempo Pascal', 'Branco / Ouro', 'Sim', 'Sim (forte)', 'Ressurreição e vida nova. Pode usar Aspersão no Ato Penitencial e Sequência na Páscoa.'],
+      ['Pentecostes / Mártires', 'Vermelho', 'Sim', 'Sim', 'Festivo; em Pentecostes inclui a Sequência antes da Aclamação ao Evangelho.'],
+      ['Solenidades e Festas', 'Branco (ou Vermelho)', 'Sim (sempre!)', 'Sim*', 'Mesmo caindo no Advento/Quaresma, canta-se o Glória (na Quaresma ainda omite o Aleluia).']
+    ];
+
+    const BOAS_PRATICAS = [
+      {
+        ico: '👥', titulo: 'A assembleia é o coro principal',
+        texto: 'O ministério de música existe para servir o canto do povo, não para se apresentar. Escolha tons confortáveis para a igreja inteira cantar (evite extremos muito agudos) e mantenha o andamento firme, sem paradinhas que confundem quem está nos bancos.'
+      },
+      {
+        ico: '🤫', titulo: 'Respeite o silêncio e a voz do padre',
+        texto: 'O silêncio sagrado (IGMR 45) também é música litúrgica. Não faça "fundo musical" dedilhado durante as leituras, a homilia ou a Oração Eucarística, a menos que o celebrante peça expressamente.'
+      },
+      {
+        ico: '🎚️', titulo: 'Voz sempre acima dos instrumentos',
+        texto: 'Na missa, o texto cantado é oração. Na passagem de som, garanta que as vozes estejam limpas e nítidas acima do violão, teclado ou bateria. Se o povo não entende a letra, o volume dos instrumentos está alto demais.'
+      },
+      {
+        ico: '⏰', titulo: 'Chegue cedo e teste antes do povo entrar',
+        texto: 'Afine instrumentos, passe o som, confira os tons e teste o Telão Remoto / Tela 2 com antecedência. Evite afinar violão com som aberto ou ficar testando microfone durante o recolhimento antes da missa.'
+      },
+      {
+        ico: '📺', titulo: 'Projeção limpa e sem atraso',
+        texto: 'Passe o slide 1 a 2 segundos antes de começar a frase seguinte para o povo ler a tempo. Use Tela Preta (B) nas leituras e na homilia para evitar distração visual, e Espera (W) antes da celebração.'
+      },
+      {
+        ico: '🙏', titulo: 'Participação ativa na Missa',
+        texto: 'Músico também é assembleia: escute as leituras e a homilia com atenção (sem ficar conversando, mexendo no celular ou trocando cifras durante a consagração) e participe da comunhão com reverência.'
+      }
+    ];
+
+    const filtrosEl = h('div', { class: 'guia-filtros', role: 'tablist', 'aria-label': 'Seções do guia litúrgico' });
+    const corpoEl = h('div', { class: 'lit-corpo' });
+
+    const desenhar = function () {
+      limpa(filtrosEl);
+      SECOES.forEach(function (s) {
+        filtrosEl.appendChild(h('button', {
+          type: 'button', role: 'tab',
+          class: 'guia-filtro' + (secSel === s.k ? ' sel' : ''),
+          'aria-selected': secSel === s.k ? 'true' : 'false',
+          onclick: function () { secSel = s.k; desenhar(); }
+        }, s.nome));
+      });
+
+      limpa(corpoEl);
+
+      if (secSel === 'tudo' || secSel === 'fixos') {
+        corpoEl.appendChild(h('div', { class: 'lit-secao' },
+          h('div', { class: 'lit-sec-cab' },
+            h('h3', null, '🚫 Textos que NÃO podem ser alterados (Ordinário da Missa)'),
+            h('p', { class: 'apagado' }, 'Estes textos são oficiais da Igreja (3ª edição do Missal Romano / IGMR). A melodia pode variar, mas a letra deve permanecer fiel.')),
+          h('div', { class: 'lit-grid' },
+            TEXTOS_IMUTAVEIS.map(function (it) {
+              return h('article', { class: 'lit-card alerta' },
+                h('div', { class: 'lit-card-topo' },
+                  h('strong', null, it.titulo),
+                  h('span', { class: 'lit-badge perigo' }, it.regra)),
+                h('small', { class: 'lit-ref' }, it.ref),
+                h('p', null, it.texto));
+            }))));
+      }
+
+      if (secSel === 'tudo' || secSel === 'momentos') {
+        corpoEl.appendChild(h('div', { class: 'lit-secao' },
+          h('div', { class: 'lit-sec-cab' },
+            h('h3', null, '🎵 Cada momento da Missa: o que cantar e o que evitar'),
+            h('p', { class: 'apagado' }, 'Guia prático para escolher o repertório certo para cada parte do rito.')),
+          h('div', { class: 'lit-lista-momentos' },
+            MOMENTOS_MISSA.map(function (mm) {
+              return h('article', { class: 'lit-momento' },
+                h('strong', null, mm.parte),
+                h('p', null, h('span', { class: 'lit-lbl ok' }, 'Função: '), mm.papel),
+                h('p', null, h('span', { class: 'lit-lbl alerta' }, 'Atenção: '), mm.evitar));
+            }))));
+      }
+
+      if (secSel === 'tudo' || secSel === 'tempos') {
+        corpoEl.appendChild(h('div', { class: 'lit-secao' },
+          h('div', { class: 'lit-sec-cab' },
+            h('h3', null, '📅 Tempos Litúrgicos, Cores e Regras Rápidas'),
+            h('p', { class: 'apagado' }, 'Na aba Montar missa você pode selecionar o Tempo / Solenidade para aplicar a cor e o Glória automaticamente.')),
+          h('div', { class: 'lit-tabela-wrap' },
+            h('table', { class: 'lit-tabela' },
+              h('thead', null, h('tr', null,
+                h('th', null, 'Tempo / Celebração'),
+                h('th', null, 'Cor'),
+                h('th', null, 'Glória'),
+                h('th', null, 'Aleluia'),
+                h('th', null, 'Orientações musicais'))),
+              h('tbody', null, TABELA_TEMPOS.map(function (row) {
+                return h('tr', null,
+                  h('td', null, h('strong', null, row[0])),
+                  h('td', null, row[1]),
+                  h('td', { class: row[2].indexOf('Não') === 0 ? 'lit-nao' : 'lit-sim' }, row[2]),
+                  h('td', { class: row[3].indexOf('Não') === 0 ? 'lit-nao' : 'lit-sim' }, row[3]),
+                  h('td', null, row[4]));
+              }))))));
+      }
+
+      if (secSel === 'tudo' || secSel === 'praticas') {
+        corpoEl.appendChild(h('div', { class: 'lit-secao' },
+          h('div', { class: 'lit-sec-cab' },
+            h('h3', null, '🎸 Boas práticas para o Ministério de Música'),
+            h('p', { class: 'apagado' }, 'Dicas de ouro de postura, som e projeção para uma celebração bonita e orante.')),
+          h('div', { class: 'lit-grid' },
+            BOAS_PRATICAS.map(function (bp) {
+              return h('article', { class: 'lit-card' },
+                h('div', { class: 'lit-card-topo' },
+                  h('strong', null, bp.ico + ' ' + bp.titulo)),
+                h('p', null, bp.texto));
+            }))));
+      }
+    };
+
+    desenhar();
+
+    return h('section', { class: 'ajuda-tela lit-tela' },
+      h('div', { class: 'ajuda-cab' },
+        brasao ? h('img', { class: 'brasao', src: brasao.src, alt: '', width: '82', height: '82' }) : null,
+        h('div', null,
+          h('h2', null, 'Guia de Liturgia para Músicos'),
+          h('p', { class: 'apagado' }, 'Referência rápida baseada na Instrução Geral do Missal Romano (IGMR), na 3ª edição do Missal Romano e nas orientações da CNBB para a música litúrgica.'),
+          h('div', { class: 'guia-topo-acoes' },
+            h('button', { class: 'bt primario', type: 'button', onclick: function () { irPara('montar'); } }, '🎼 Voltar para Montar missa'),
+            h('button', { class: 'bt', type: 'button', onclick: function () {
+              if (secSel !== 'tudo') { secSel = 'tudo'; desenhar(); }
+              setTimeout(imprimirGuiaLiturgia, 60);
+            } }, '🖨️ Imprimir / Salvar PDF')))),
+      filtrosEl,
+      corpoEl);
+  }
+
   function imprimirGuiaPassoAPasso() {
     document.body.classList.add('imprimindo-guia');
     const titOrig = document.title;
@@ -7378,7 +7619,7 @@
         etapas: [
           [bol(1), h('span', null, tecla('Montar missa'), ' — Tela principal. Escolhe cantos, muda tons, revisa a prévia e baixa ou projeta.')],
           [bol(2), h('span', null, tecla('Banco'), ' — Dividido em 3 abas: ', tecla('🎵 Músicas'), ', ', tecla('🎶 Melodias'), ' (Salmo/Aclamação) e ', tecla('📜 Fixas'), ' (orações sem cifra).')],
-          [bol(3), h('span', null, tecla('Importar'), ' e ', tecla('Ajustes*'), ' — Importa arquivos ', tecla('.pptx'), ' antigos. A aba ', tecla('Ajustes'), ' aparece só para Coordenadores e Admins.')],
+          [bol(3), h('span', null, tecla('Importar'), ', ', tecla('📖 Liturgia'), ' e ', tecla('Ajustes*'), ' — Importa ', tecla('.pptx'), ', consulta o Guia Litúrgico para músicos e (para Coordenadores/Admins) configura os Ajustes.')],
           [bol(4), h('span', null, tecla('📺 Telão'), ' — Abre o seletor de sala (Matriz, Capela, Salão…) no PC/TV Box do projetor com código de 4 dígitos.')],
           [bol(5), h('span', null, tecla('👤 Conta'), ' — Login Google ou e-mail/senha. Sem login o app abre em ', tecla('Modo visualização'), ' com todo o banco disponível para consulta e download.')]
         ],
@@ -7404,7 +7645,7 @@
         img: svgCabecalhoMissa, legenda: 'Cabeçalho da tela Montar missa e ações rápidas',
         etapas: [
           [bol(1), h('span', null, 'Digite o nome em ', tecla('Celebração'), ' (ex.: "2º Domingo do Advento") — vira o 1º slide! Preencha Horário/Ministério e Data.')],
-          [bol(2), h('span', null, 'Clique na bolinha da ', tecla('Cor litúrgica'), ' (Verde, Roxo, Branco/Ouro, Vermelho ou Rosa). Ela muda o visual do app e pinta títulos/rubricas no projetor.')],
+          [bol(2), h('span', null, 'Escolha o ', tecla('Tempo / Solenidade'), ' para ver as regras de Glória/Aleluia, dicas de repertório e aplicar a ', tecla('Cor litúrgica'), ' com 1 clique (o Banco também pré-filtra pelo tempo escolhido).')],
           [bol(3), h('span', null, 'Use ', tecla('Duplicar missa'), ' para repetir um roteiro em outro horário, ', tecla('Ocultar fixas'), ' (salvo na sua conta!) para focar só nos cantos, e ', tecla('Missas anteriores'), ' para ver ', tecla('Minhas missas'), ' ou ', tecla('Todas'), '.')],
           [bol(4), h('span', null, 'Se quiser uma trava numérica extra, use ', tecla('🔒 Proteger com PIN'), '.')]
         ],
@@ -7434,7 +7675,7 @@
           [bol(3), h('span', null, 'Toda música com cifra ganha o seletor ', tecla('−  G ★  +'), ' (★ indica o tom original). Todos os acordes são transpostos mantendo o alinhamento.')],
           [bol(4), h('span', null, 'Quer ajustar a cifra de uma música já escolhida? Clique no botão ', tecla('♪'), ' ao lado do tom.')]
         ],
-        dica: 'As partes fixas já entram no automático (você pode escondê-las com Ocultar fixas). No final do roteiro existe também o bloco opcional Avisos paroquiais.'
+        dica: 'As partes fixas entram no automático (esconda com Ocultar fixas). Em Avisos paroquiais (antes do Canto final), você pode inserir 🖼️ + Imagem 16:9 e puxar/salvar 📢 Avisos da Semana.'
       },
       {
         n: 6, trilha: ['missa', 'cifras'], secao: 'Conferir e baixar',
@@ -7457,8 +7698,8 @@
         etapas: [
           [bol(1), h('span', null, 'Clique em ', tecla('Novo item'), ' (ou clique em qualquer música da lista à esquerda para editar).')],
           [bol(2), h('span', null, 'Preencha ', tecla('Título'), ', ', tecla('Parte da missa'), ', marque os ', tecla('Tempos litúrgicos'), ' e alterne entre ', tecla('Slides (letra)'), ' e ', tecla('Cifra'), '.')],
-          [bol(3), h('span', null, 'Na aba ', tecla('Slides (letra)'), ', pule uma linha em branco para criar novo slide e use os botões ', tecla('Refrão'), ', ', tecla('Título'), ' e ', tecla('Padre'), '.')],
-          [bol(4), h('span', null, 'Dica rápida: cole do CifraClub na aba ', tecla('Cifra'), ', clique em ', tecla('✨ Limpar'), ', adicione o ', tecla('Link de referência'), ' (YouTube) e clique em ', tecla('Extrair letra para os slides'), '. Em ', tecla('🎶 Melodias'), ', salve só a cifra base com ', tecla('{{REFRAO}}'), ' / ', tecla('{{ESTROFES}}'), '.')]
+          [bol(3), h('span', null, 'Na aba ', tecla('Slides (letra)'), ', pule uma linha em branco para criar novo slide e use os botões ', tecla('Refrão'), ', ', tecla('Título'), ', ', tecla('Padre'), ' e ', tecla('🖼️ Imagem'), '.')],
+          [bol(4), h('span', null, 'Dica rápida: cole do CifraClub na aba ', tecla('Cifra'), ', clique em ', tecla('✨ Limpar'), ' e em ', tecla('Extrair letra para os slides'), ' (já remove quebras extras e marcações de Intro/Solo). Em ', tecla('🎶 Melodias'), ', salve a cifra base com ', tecla('{{REFRAO}}'), ' / ', tecla('{{ESTROFES}}'), '.')]
         ],
         dica: 'Cada edição salva registra automaticamente quem alterou e quando (rodapé do editor).',
         acao: { txt: 'Ir para o Banco', fn: function () { irPara('banco'); } }
@@ -7472,7 +7713,7 @@
           [bol(1), h('span', null, 'SEM FIO POR SALA: no PC/TV Box do projetor, abra o link da sala (ex.: ', tecla('#telao/matriz'), ') em ', tecla('Tela cheia (F)'), '. No seu aparelho, abra ', tecla('Modo Palco'), ' → ', tecla('Transmitir Telão'), ', escolha a sala e digite o ', tecla('código de 4 dígitos'), ' exibido no projetor.')],
           [bol(2), h('span', null, 'ESPERA E AVISO NO RODAPÉ: aperte ', tecla('W'), ' (', tecla('Espera'), ') para exibir o brasão antes da missa; clique em ', tecla('Aviso'), ' para disparar um comunicado no rodapé sem sair do slide atual.')],
           [bol(3), h('span', null, 'BANDA, CAPOTRASTE, SÓ CIFRA & PEDAL: outros músicos ligam ', tecla('Seguir ao vivo'), ', ativam ', tecla('Só cifra (C)'), ' (tela cheia) e escolhem seu ', tecla('Capo 1–7'), ' individual. Use ', tecla('♪ Só músicas'), ' no roteiro de ensaio e ', tecla('Margem − / +'), ' no projetor se cortar bordas.')],
-          [bol(4), h('span', null, 'TROCA DE EQUIPES: ao fim da missa, feche o Modo Palco — o projetor volta ao brasão e código, pronto para a equipe seguinte sem ninguém encostar no PC/TV Box.')]
+          [bol(4), h('span', null, 'CANTO EXTRA, FADE E RECONEXÃO: surgiu um canto fora do roteiro? Clique em ', tecla('+ Canto extra'), ' no painel do Roteiro para projetar na hora sem sair do ar. O Telão usa transição suave (fade) e reconecta sozinho se o Wi-Fi oscilar.')]
         ],
         alerta: 'Para projeção por cabo direto no notebook (sem internet), use Win + P → Estender e clique em Tela 2 (HDMI).',
         acao: { txt: 'Abrir Modo Palco desta missa', fn: function () { irPara('montar'); setTimeout(function () { abrirModoPalco(); }, 80); } }
@@ -7575,6 +7816,7 @@
     { k: 'montar', nome: 'Montar missa', curto: 'Missa', ico: '🎼', tela: telaMontar },
     { k: 'banco', nome: 'Banco', curto: 'Banco', ico: '📚', tela: telaBanco },
     { k: 'importar', nome: 'Importar', curto: 'Importar', ico: '📥', tela: telaImportar },
+    { k: 'liturgia', nome: 'Liturgia', curto: 'Liturgia', ico: '📖', tela: telaLiturgia },
     { k: 'ajustes', nome: 'Ajustes', curto: 'Ajustes', ico: '⚙️', tela: telaAjustes, soCoord: true },
     { k: 'ajuda', nome: 'Como usar', curto: 'Ajuda', ico: '❓', tela: telaAjuda }
   ];
@@ -7753,7 +7995,9 @@
             h('span', { class: 'guia-tag ' + (g.gloria ? 'ok' : 'alerta') }, g.gloria ? '✓ Com Glória' : '✗ Sem Glória'),
             h('span', { class: 'guia-tag ' + (g.aleluia ? 'ok' : 'alerta') }, g.aleluia ? '✓ Com Aleluia' : '✗ Sem Aleluia'))),
         h('p', { class: 'guia-lit-dica' }, g.dica),
-        (!travada && rotAplicar.length) ? h('div', { class: 'guia-lit-acao' },
+        h('div', { class: 'guia-lit-acao' },
+          h('button', { class: 'bt mini quieto', type: 'button', onclick: function () { irPara('liturgia'); } }, '📖 Guia de Liturgia completo'),
+          (!travada && rotAplicar.length) ?
           h('button', { class: 'bt mini primario', type: 'button', onclick: function () {
             if (precisaCor) {
               m.cor = g.cor; aplicarCor();
@@ -7766,7 +8010,7 @@
             }
             missaMudou(); desenharRoteiro(); desenharTelao(); desenharGuiaLit();
             aviso('Ajustes do tempo litúrgico aplicados!');
-          } }, 'Aplicar ' + rotAplicar.join(' e '))) : null));
+          } }, 'Aplicar ' + rotAplicar.join(' e ')) : null)));
     };
     desenharGuiaLit();
     desenharRoteiro(); desenharTelao();

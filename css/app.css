@@ -2758,3 +2758,148 @@ input[type="text"]:focus, input[type="search"]:focus, input[type="date"]:focus, 
 .remoto-palco .fade-in {
   animation: v9-fade-in .26s ease-out;
 }
+
+
+/* ============================================================================
+   ATUALIZAÇÃO V9.1: Aba Guia de Liturgia para Músicos
+   ============================================================================ */
+.lit-corpo {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.lit-secao {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.lit-sec-cab h3 {
+  margin: 0 0 4px;
+  font-size: 1.12rem;
+  color: var(--texto);
+}
+.lit-sec-cab p {
+  margin: 0;
+  font-size: .9rem;
+}
+.lit-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 12px;
+}
+.lit-card {
+  background: var(--papel);
+  border: 1px solid var(--linha-forte);
+  border-radius: var(--raio);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.lit-card.alerta {
+  border-left: 4px solid var(--perigo);
+}
+.lit-card-topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.lit-card-topo strong {
+  font-size: .98rem;
+  color: var(--texto);
+}
+.lit-badge {
+  font-size: .74rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.lit-badge.perigo {
+  background: rgba(180, 35, 24, .12);
+  color: var(--perigo);
+  border: 1px solid rgba(180, 35, 24, .35);
+}
+.lit-ref {
+  font-size: .76rem;
+  color: var(--apagado);
+}
+.lit-card p {
+  margin: 2px 0 0;
+  font-size: .88rem;
+  line-height: 1.5;
+  color: var(--texto-2);
+}
+.lit-lista-momentos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+  gap: 10px;
+}
+.lit-momento {
+  background: var(--papel);
+  border: 1px solid var(--linha-forte);
+  border-radius: var(--raio);
+  padding: 13px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.lit-momento strong {
+  font-size: .96rem;
+  color: var(--cor);
+}
+.lit-momento p {
+  margin: 0;
+  font-size: .87rem;
+  line-height: 1.48;
+  color: var(--texto-2);
+}
+.lit-lbl {
+  font-weight: 700;
+}
+.lit-lbl.ok { color: var(--ok); }
+.lit-lbl.alerta { color: var(--perigo); }
+
+.lit-tabela-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--linha-forte);
+  border-radius: var(--raio);
+  background: var(--papel);
+}
+.lit-tabela {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .86rem;
+}
+.lit-tabela th,
+.lit-tabela td {
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--linha);
+  vertical-align: top;
+}
+.lit-tabela th {
+  background: var(--campo-bg);
+  font-weight: 700;
+  color: var(--texto);
+  white-space: nowrap;
+}
+.lit-tabela tr:last-child td { border-bottom: 0; }
+.lit-sim { font-weight: 700; color: var(--ok); white-space: nowrap; }
+.lit-nao { font-weight: 700; color: var(--perigo); white-space: nowrap; }
+
+.guia-lit-acao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+@media print {
+  body.imprimindo-guia .lit-card,
+  body.imprimindo-guia .lit-momento {
+    break-inside: avoid;
+  }
+}
