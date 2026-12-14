@@ -2646,11 +2646,11 @@ input[type="text"]:focus, input[type="search"]:focus, input[type="date"]:focus, 
   border-radius: 999px;
   background: var(--papel);
   border: 1px solid var(--linha-forte);
-  color: var(--texto-2);
+  color: var(--apagado);
 }
 .guia-tag.ok {
-  color: var(--ok);
-  border-color: var(--ok);
+  color: var(--certo);
+  border-color: var(--certo);
 }
 .guia-tag.alerta {
   color: var(--perigo);
@@ -2660,7 +2660,7 @@ input[type="text"]:focus, input[type="search"]:focus, input[type="date"]:focus, 
   margin: 0;
   font-size: .85rem;
   line-height: 1.4;
-  color: var(--texto-2);
+  color: var(--apagado);
 }
 .guia-lit-acao {
   display: flex;
@@ -2712,7 +2712,7 @@ input[type="text"]:focus, input[type="search"]:focus, input[type="date"]:focus, 
   border-radius: 9px;
   border: 1px solid var(--linha-forte);
   background: var(--papel);
-  color: var(--texto);
+  color: var(--tinta);
   cursor: pointer;
   transition: border-color .15s, background .15s;
 }
@@ -2776,7 +2776,7 @@ input[type="text"]:focus, input[type="search"]:focus, input[type="date"]:focus, 
 .lit-sec-cab h3 {
   margin: 0 0 4px;
   font-size: 1.12rem;
-  color: var(--texto);
+  color: var(--tinta);
 }
 .lit-sec-cab p {
   margin: 0;
@@ -2808,7 +2808,7 @@ input[type="text"]:focus, input[type="search"]:focus, input[type="date"]:focus, 
 }
 .lit-card-topo strong {
   font-size: .98rem;
-  color: var(--texto);
+  color: var(--tinta);
 }
 .lit-badge {
   font-size: .74rem;
@@ -2829,7 +2829,7 @@ input[type="text"]:focus, input[type="search"]:focus, input[type="date"]:focus, 
   margin: 2px 0 0;
   font-size: .88rem;
   line-height: 1.5;
-  color: var(--texto-2);
+  color: var(--apagado);
 }
 .lit-lista-momentos {
   display: grid;
@@ -2853,12 +2853,12 @@ input[type="text"]:focus, input[type="search"]:focus, input[type="date"]:focus, 
   margin: 0;
   font-size: .87rem;
   line-height: 1.48;
-  color: var(--texto-2);
+  color: var(--apagado);
 }
 .lit-lbl {
   font-weight: 700;
 }
-.lit-lbl.ok { color: var(--ok); }
+.lit-lbl.ok { color: var(--certo); }
 .lit-lbl.alerta { color: var(--perigo); }
 
 .lit-tabela-wrap {
@@ -2882,11 +2882,11 @@ input[type="text"]:focus, input[type="search"]:focus, input[type="date"]:focus, 
 .lit-tabela th {
   background: var(--campo-bg);
   font-weight: 700;
-  color: var(--texto);
+  color: var(--tinta);
   white-space: nowrap;
 }
 .lit-tabela tr:last-child td { border-bottom: 0; }
-.lit-sim { font-weight: 700; color: var(--ok); white-space: nowrap; }
+.lit-sim { font-weight: 700; color: var(--certo); white-space: nowrap; }
 .lit-nao { font-weight: 700; color: var(--perigo); white-space: nowrap; }
 
 .guia-lit-acao {
@@ -2956,4 +2956,53 @@ body.modo-mobile .app-ver {
   font-family: ui-monospace, Menlo, Consolas, monospace;
   font-size: .7rem;
   font-weight: 700;
+}
+
+
+/* Ajustes v9.4: Telão Remoto limpo e legível também no celular (retrato e paisagem) */
+@media (max-width: 720px) {
+  .remoto-bar {
+    top: calc(8px + env(safe-area-inset-top, 0px));
+    max-width: 96vw;
+    padding: 8px 10px;
+    border-radius: 16px;
+    gap: 6px;
+    font-size: 12.5px;
+  }
+  .remoto-st {
+    width: 100%;
+    justify-content: center;
+    text-align: center;
+    flex-wrap: wrap;
+    font-size: 12px;
+  }
+  .remoto-bar .bt,
+  .remoto-bar select {
+    min-height: 30px;
+    padding: 3px 9px;
+    font-size: .78rem;
+  }
+  .remoto-espera {
+    gap: 10px;
+    padding: 16px 14px 72px;
+  }
+  .remoto-espera img {
+    width: min(22vw, 110px);
+    height: min(22vw, 110px);
+  }
+  .remoto-espera h1 {
+    font-size: clamp(1rem, 4.6vw, 1.5rem);
+    max-width: 94%;
+  }
+  .remoto-espera p {
+    font-size: clamp(.82rem, 3.4vw, 1rem);
+    max-width: 92%;
+  }
+  .remoto-pin-box {
+    right: 50%;
+    transform: translateX(50%);
+    bottom: 10px;
+    align-items: center;
+    padding: 6px 14px;
+  }
 }

@@ -41,9 +41,11 @@ service cloud.firestore {
     // escrita só usuário aprovado; músicas oficiais só Coordenador/Admin
     match /itens/{id} {
       allow read: if true;
-      allow create: if aprovado() && (request.resource.data.oficial == false || ehCoord());
-      allow update, delete: if ehCoord()
-                            || (aprovado() && resource.data.oficial == false && request.resource.data.oficial == false);
+      allow create: if aprovado() && (request.resource.data.get('oficial', false) == false || ehCoord());
+      allow update: if ehCoord()
+                    || (aprovado() && resource.data.get('oficial', false) == false && request.resource.data.get('oficial', false) == false);
+      allow delete: if ehCoord()
+                    || (aprovado() && resource.data.get('oficial', false) == false);
     }
 
     // Missas: leitura pública (guia anônima carrega tudo em modo visualização);
@@ -88,7 +90,8 @@ service cloud.firestore {
                           || resource.data.get('operadorUid', '') == request.auth.uid
                           || (request.time.toMillis() - resource.data.get('heartbeat', 0)) > 60000
                        ))
-                    || (resource.data.get('ativo', false) == false
+                    || ((resource.data.get('ativo', false) == false
+                         || (request.time.toMillis() - resource.data.get('heartbeat', 0)) > 60000)
                         && request.resource.data.keys().hasOnly(['codigoPareamento', 'telaOnlineEm', 'ativo'])
                         && request.resource.data.ativo == false);
       allow delete: if ehCoord();

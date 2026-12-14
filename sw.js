@@ -1,8 +1,10 @@
-const CACHE = 'slides-missa-v33';
+const CACHE = 'slides-missa-v34';
 const ATIVOS = [
   './',
   './index.html',
   './manifest.json',
+  './icon-192.png',
+  './icon-512.png',
   './css/app.css',
   './js/assets.js',
   './js/core.js',

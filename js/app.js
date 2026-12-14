@@ -59,16 +59,19 @@
     const tecla = function (e) { if (e.key === 'Escape') { e.stopPropagation(); fechar(); } };
     document.addEventListener('keydown', tecla, true);
     $('#janelas').appendChild(fundo);
-    janelaAtual = { fundo: fundo, tecla: tecla, foco: quemTinhaFoco };
+    janelaAtual = { fundo: fundo, tecla: tecla, foco: quemTinhaFoco, onCleanup: opcoes.onCleanup || null };
     const alvo = caixa.querySelector('[data-foco]') || caixa.querySelector('input,textarea,select,button.primario') || caixa.querySelector('button');
     if (alvo) setTimeout(function () { alvo.focus(); }, 30);
     return caixa;
   }
   function fecharJanela() {
     if (!janelaAtual) return;
-    document.removeEventListener('keydown', janelaAtual.tecla, true);
-    janelaAtual.fundo.remove();
-    const f = janelaAtual.foco; janelaAtual = null;
+    const j = janelaAtual;
+    janelaAtual = null;
+    document.removeEventListener('keydown', j.tecla, true);
+    j.fundo.remove();
+    if (typeof j.onCleanup === 'function') { try { j.onCleanup(); } catch (e) {} }
+    const f = j.foco;
     if (f && f.focus && document.contains(f)) { try { f.focus({ preventScroll: true }); } catch (e) { f.focus(); } }
   }
   /** pergunta de confirmação (o navegador não mostra confirm() aqui dentro) */
@@ -490,10 +493,16 @@
   Dados.lerTelao = async function (sala) {
     if (Dados.modo !== 'firebase' || !Dados.fb) return null;
     const s = String(sala || salaPadraoId()).replace(/[^A-Za-z0-9_-]/g, '') || salaPadraoId();
+    const ref = Dados.fb.doc('telao/' + s);
     try {
-      const snap = await Dados.fb.doc('telao/' + s).get();
+      const snap = await ref.get({ source: 'server' });
       return snap.exists ? snap.data() : null;
-    } catch (e) { return null; }
+    } catch (e) {
+      try {
+        const snapCache = await ref.get();
+        return snapCache.exists ? snapCache.data() : null;
+      } catch (e2) { return null; }
+    }
   };
   Dados.ouvirTelao = function (sala, cb, onErr) {
     if (Dados.modo !== 'firebase' || !Dados.fb) return function () {};
@@ -881,15 +890,22 @@
     const ls = salasTelao();
     return ls.length ? ls[0].id : 'matriz';
   }
+  function encontrarSalaCadastrada(s) {
+    const salas = salasTelao();
+    if (!salas.length) return null;
+    const bruto = String(s || '').trim().replace(/^\/+|\/+$/g, '');
+    if (!bruto || bruto.toLowerCase() === 'principal') return salas[0];
+    if (!/^[A-Za-z0-9_-]+$/.test(bruto)) return null;
+    const low = bruto.toLowerCase();
+    return salas.find(function (x) { return x.id.toLowerCase() === low; }) || null;
+  }
   function nomeDaSala(id) {
-    const s = String(id || '');
-    const ach = salasTelao().filter(function (x) { return x.id === s; })[0];
-    return ach ? ach.nome : (s === 'principal' ? salasTelao()[0].nome : (s || salasTelao()[0].nome));
+    const ach = encontrarSalaCadastrada(id);
+    return ach ? ach.nome : (salasTelao()[0] ? salasTelao()[0].nome : 'Igreja Matriz');
   }
   function resolverSalaId(s) {
-    const norm = String(s || '').replace(/[^A-Za-z0-9_-]/g, '');
-    if (!norm || norm === 'principal') return salaPadraoId();
-    return norm;
+    const ach = encontrarSalaCadastrada(s);
+    return ach ? ach.id : salaPadraoId();
   }
   function nomeUsuarioAtual() {
     if (Dados.perfil && Dados.perfil.nome) return Dados.perfil.nome;
@@ -1306,7 +1322,7 @@
     return base;
   }
   function estilo() { return Object.assign({ max: 48, maiusc: true, evitarQuebra: 0, pretoEntre: true, pretoNoFim: false, corNosSlides: true, exigirPareamento: true, transicaoSuave: true, msgEspera: paroquia().nome || 'Paróquia Sagrados Corações de Jesus e Maria' }, Dados.config && Dados.config.estilo); }
-  const APP_VERSAO = 'v9.3';
+  const APP_VERSAO = 'v9.4';
   const PAROQUIA_PADRAO = {
     appNome: 'Slides da Missa',
     nome: 'Paróquia Sagrados Corações de Jesus e Maria',
@@ -2440,8 +2456,17 @@
 
   function salaEstaAoVivo(d) {
     if (!d || !d.ativo) return false;
-    const ref = d.heartbeat || d.atualizado || 0;
-    return (Date.now() - ref) < 48000;
+    const ref = Number(d.heartbeat || d.atualizado || 0);
+    if (!ref) return false;
+    const diff = Date.now() - ref;
+    return diff > -300000 && diff < 55000;
+  }
+  function telaoEstaOnline(d) {
+    if (!d || salaEstaAoVivo(d)) return false;
+    const ts = Number(d.telaOnlineEm || 0);
+    if (!ts || !d.codigoPareamento) return false;
+    const diff = Date.now() - ts;
+    return diff > -300000 && diff < 180000;
   }
 
   function elTelaEspera(titulo, subtitulo, salaNome, codigoPin) {
@@ -2478,20 +2503,51 @@
   }
 
   let remotoAtivo = null;
+  function limparUrlTelao() {
+    try {
+      const url = new URL(location.href);
+      url.searchParams.delete('telao');
+      url.hash = '#' + (S.aba || 'montar');
+      history.replaceState(null, '', url.pathname + url.search + url.hash);
+    } catch (e) {
+      try { history.replaceState(null, '', '#' + (S.aba || 'montar')); } catch (e2) {}
+    }
+  }
+
   function abrirTelaoRemoto(sala) {
     if (palcoAtivo) palcoAtivo.fechar();
     if (remotoAtivo) remotoAtivo.fechar();
     if (Dados.modo !== 'firebase' || !Dados.fb) {
+      limparUrlTelao();
       aviso('O Telão Remoto precisa do banco online (Firebase) conectado.', 'erro');
       return;
     }
-    const salaNorm = resolverSalaId(sala);
-    const salaNome = nomeDaSala(salaNorm);
+
+    // Validação estrita da sala: impede abrir ou criar salas inexistentes por erro de digitação (ex.: #telao/mateiz)
+    const salasDisp = salasTelao();
+    const salaBruta = String(sala || '').trim();
+    const salaAchada = encontrarSalaCadastrada(salaBruta);
+    if (!salaAchada) {
+      limparUrlTelao();
+      aviso('A sala "' + salaBruta + '" não existe. Escolha uma sala cadastrada abaixo.', 'erro');
+      abrirSeletorTelaoRemoto();
+      return;
+    }
+    const salaNorm = salaAchada.id;
+    const salaNome = salaAchada.nome;
     const codigoLocal = gerarCodigoPareamento();
     try {
       const alvoHash = '#telao/' + salaNorm;
-      if (location.hash !== alvoHash) history.replaceState(null, '', alvoHash);
-    } catch (e) { /* ok */ }
+      const temQueryTelao = /[?&]telao(?:=|&|$)/i.test(location.search || '');
+      if (location.hash !== alvoHash || temQueryTelao) {
+        const url = new URL(location.href);
+        url.searchParams.delete('telao');
+        url.hash = alvoHash;
+        history.replaceState(null, '', url.pathname + url.search + url.hash);
+      }
+    } catch (e) {
+      try { history.replaceState(null, '', '#telao/' + salaNorm); } catch (e2) {}
+    }
 
     let overscan = Number(lerLocal('telaoOverscan', 100));
     if (!overscan || overscan < 86 || overscan > 100) overscan = 100;
@@ -2505,15 +2561,15 @@
     };
     aplicarOverscan(overscan);
     const elDot = h('span', { class: 'palco-dot' });
-    const elTxt = h('span', null, salaNome + ' · aguardando transmissão…');
-    const salasDisp = salasTelao();
+    const elTxt = h('span', null, salaNome + ' · conectando…');
     const selSala = salasDisp.length > 1 ? h('select', { 'aria-label': 'Trocar sala do telão', onclick: function (e) { e.stopPropagation(); }, onchange: function (e) { abrirTelaoRemoto(e.target.value); } },
       salasDisp.map(function (sl) { return h('option', { value: sl.id, selected: sl.id === salaNorm }, sl.nome); })) : null;
     const ctrlMargem = h('div', { class: 'remoto-margem', onclick: function (e) { e.stopPropagation(); } },
       h('button', { class: 'bt', type: 'button', title: 'Diminuir área (evita cortar bordas)', onclick: function () { aplicarOverscan(overscan - 2); } }, '−'),
       lblMargem,
       h('button', { class: 'bt', type: 'button', title: 'Aumentar área até 100%', onclick: function () { aplicarOverscan(overscan + 2); } }, '+'));
-    const btFs = h('button', { class: 'bt primario', type: 'button', onclick: function (e) { e.stopPropagation(); toggleFs(); } }, 'Tela cheia');
+    const suportaFs = !!(document.documentElement && (document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen));
+    const btFs = suportaFs ? h('button', { class: 'bt primario', type: 'button', onclick: function (e) { e.stopPropagation(); toggleFs(); } }, 'Tela cheia') : null;
     const btCopiar = h('button', { class: 'bt', type: 'button', title: 'Copia o link direto deste Telão Remoto', onclick: async function (e) {
       e.stopPropagation();
       const url = linkTelaoRemoto(salaNorm);
@@ -2526,13 +2582,12 @@
       selSala, ctrlMargem, btFs, btCopiar, btSair);
     const raiz = h('div', { class: 'remoto', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Telão Remoto — ' + salaNome }, elPalco, elBar);
 
+    let fechou = false;
     let wakeLock = null;
     const pedirWake = async function () {
       try { if (navigator.wakeLock && navigator.wakeLock.request) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) { /* ok */ }
     };
     pedirWake();
-    const aoVis = function () { if (document.visibilityState === 'visible') pedirWake(); };
-    document.addEventListener('visibilitychange', aoVis);
 
     let tIdle = 0;
     const mostrarBar = function () {
@@ -2546,59 +2601,102 @@
     };
     const toggleFs = function () {
       try {
-        if (!document.fullscreenElement) raiz.requestFullscreen();
-        else document.exitFullscreen();
+        if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+          const fn = raiz.requestFullscreen || raiz.webkitRequestFullscreen;
+          if (fn) {
+            const p = fn.call(raiz);
+            if (p && typeof p.catch === 'function') p.catch(function () {});
+          }
+        } else {
+          const ex = document.exitFullscreen || document.webkitExitFullscreen;
+          if (ex) ex.call(document);
+        }
       } catch (e) { /* ok */ }
     };
     const aoFs = function () {
-      btFs.textContent = document.fullscreenElement ? 'Sair da tela cheia' : 'Tela cheia';
+      if (btFs) btFs.textContent = (document.fullscreenElement || document.webkitFullscreenElement) ? 'Sair da tela cheia' : 'Tela cheia';
     };
     document.addEventListener('fullscreenchange', aoFs);
+    document.addEventListener('webkitfullscreenchange', aoFs);
     raiz.addEventListener('mousemove', mostrarBar);
     raiz.addEventListener('touchstart', mostrarBar, { passive: true });
-    raiz.addEventListener('dblclick', toggleFs);
+    if (suportaFs) raiz.addEventListener('dblclick', toggleFs);
     mostrarBar();
 
     let ultimoDado = null;
+    let recebeuPrimeiroSnap = false;
+    let publicandoPresenca = false;
+    let presencaOk = false;
     let ultimoEmissor = '', ultimoSeq = -1;
-    const publicarPresencaOciosa = function () {
-      if (ultimoDado && salaEstaAoVivo(ultimoDado)) return;
-      Dados.fb.doc('telao/' + salaNorm).set({
-        ativo: false,
-        codigoPareamento: codigoLocal,
-        telaOnlineEm: Date.now()
-      }, { merge: true }).catch(function () {});
-    };
-
     let ultimaChaveRender = '';
+
     const montarComFade = function (novoEl, usarFade) {
       if (usarFade) novoEl.classList.add('fade-in');
       limpa(elPalco);
       elPalco.appendChild(novoEl);
     };
 
-    const desenharEstado = function (d) {
+    const atualizarStatusOcioso = function (msgExtra) {
+      elDot.className = 'palco-dot' + (presencaOk ? ' follow' : '');
+      const pinTxt = estilo().exigirPareamento !== false ? (' · cód. ' + codigoLocal) : '';
+      elTxt.textContent = salaNome + (msgExtra ? (' · ' + msgExtra) : (presencaOk ? (' · pronto p/ transmitir' + pinTxt) : (' · conectando' + pinTxt)));
+    };
+
+    const publicarPresencaOciosa = function (forcar) {
+      if (fechou || !recebeuPrimeiroSnap) return;
+      if (ultimoDado && salaEstaAoVivo(ultimoDado)) return;
+      if (publicandoPresenca && !forcar) return;
+      publicandoPresenca = true;
+      // Sem { merge: true }: envia exatamente as 3 chaves permitidas nas regras do Firestore (funciona sem login no celular/TV Box)
+      Dados.fb.doc('telao/' + salaNorm).set({
+        ativo: false,
+        codigoPareamento: codigoLocal,
+        telaOnlineEm: Date.now()
+      }).then(function () {
+        publicandoPresenca = false;
+        if (fechou || (ultimoDado && salaEstaAoVivo(ultimoDado))) return;
+        presencaOk = true;
+        atualizarStatusOcioso('');
+      }).catch(function (e) {
+        publicandoPresenca = false;
+        if (fechou || (ultimoDado && salaEstaAoVivo(ultimoDado))) return;
+        presencaOk = false;
+        console.warn('presenca telao', e);
+        if (e && e.code === 'permission-denied') {
+          atualizarStatusOcioso('aguardando liberação (atualize firestore.rules ou aguarde 60s)');
+        } else {
+          atualizarStatusOcioso('sem sinal — tentando reconectar…');
+        }
+      });
+    };
+
+    const desenharEstado = function (d, doServidor) {
+      if (fechou) return;
+      if (doServidor) recebeuPrimeiroSnap = true;
       ultimoDado = d;
-      if (d && d.emissorId && typeof d.seq === 'number') {
+      const vivo = salaEstaAoVivo(d);
+      if (vivo && d.emissorId && typeof d.seq === 'number') {
         if (d.emissorId === ultimoEmissor && d.seq < ultimoSeq) return;
         ultimoEmissor = d.emissorId;
         ultimoSeq = d.seq;
-      } else if (!d || !d.ativo) {
+      } else if (!vivo) {
         ultimoEmissor = '';
         ultimoSeq = -1;
       }
       const usarFade = d && typeof d.transicaoSuave === 'boolean' ? d.transicaoSuave : (estilo().transicaoSuave !== false);
-      if (!d || !d.ativo) {
-        elDot.className = 'palco-dot';
-        elTxt.textContent = salaNome + ' · aguardando transmissão (cód. ' + codigoLocal + ')';
+      if (!vivo) {
         const pinExibir = estilo().exigirPareamento !== false ? codigoLocal : '';
         const chOciosa = 'ocioso|' + (estilo().msgEspera || '') + '|' + pinExibir;
         if (chOciosa !== ultimaChaveRender) {
           ultimaChaveRender = chOciosa;
           montarComFade(elTelaEspera(estilo().msgEspera || 'Paróquia Sagrados Corações de Jesus e Maria', salaNome + ' · Telão pronto', salaNome, pinExibir), usarFade);
         }
-        if (!d || d.codigoPareamento !== codigoLocal || !d.telaOnlineEm || (Date.now() - d.telaOnlineEm > 30000)) {
-          publicarPresencaOciosa();
+        if (recebeuPrimeiroSnap) {
+          const precisaPublicar = !d || d.ativo || d.codigoPareamento !== codigoLocal || !d.telaOnlineEm || (Date.now() - Number(d.telaOnlineEm) > 22000);
+          if (precisaPublicar) publicarPresencaOciosa(false);
+          else { presencaOk = true; atualizarStatusOcioso(''); }
+        } else {
+          atualizarStatusOcioso('conectando…');
         }
         return;
       }
@@ -2634,20 +2732,45 @@
         alertaAnt.remove();
       }
     };
+
+    const aoVis = function () {
+      if (document.visibilityState === 'visible') {
+        pedirWake();
+        if (recebeuPrimeiroSnap && !(ultimoDado && salaEstaAoVivo(ultimoDado))) {
+          publicarPresencaOciosa(true);
+        }
+      }
+    };
+    document.addEventListener('visibilitychange', aoVis);
+
     const aoOnlineRemoto = function () {
-      if (ultimoDado) desenharEstado(ultimoDado);
-      else publicarPresencaOciosa();
+      if (ultimoDado && salaEstaAoVivo(ultimoDado)) desenharEstado(ultimoDado, true);
+      else if (recebeuPrimeiroSnap) publicarPresencaOciosa(true);
     };
     const aoOfflineRemoto = function () {
+      presencaOk = false;
       elDot.className = 'palco-dot';
       elTxt.textContent = salaNome + ' · sem Wi-Fi, aguardando reconectar…';
     };
     window.addEventListener('online', aoOnlineRemoto);
     window.addEventListener('offline', aoOfflineRemoto);
-    desenharEstado(null);
-    const intPresenca = setInterval(publicarPresencaOciosa, 45000);
 
-    const unsub = Dados.ouvirTelao(salaNorm, desenharEstado, function (e) {
+    // Desenha tela de espera inicial sem gravar no Firestore antes do 1º snapshot (não derruba transmissão ativa)
+    desenharEstado(null, false);
+
+    // A cada 20s renova presença ociosa ou libera transmissão travada (>55s sem heartbeat)
+    const intPresenca = setInterval(function () {
+      if (fechou || !recebeuPrimeiroSnap) return;
+      if (ultimoDado && ultimoDado.ativo && !salaEstaAoVivo(ultimoDado)) {
+        desenharEstado(ultimoDado, true);
+      } else if (!(ultimoDado && salaEstaAoVivo(ultimoDado))) {
+        publicarPresencaOciosa(false);
+      }
+    }, 20000);
+
+    const unsub = Dados.ouvirTelao(salaNorm, function (d) {
+      desenharEstado(d, true);
+    }, function (e) {
       if (e && e.code === 'permission-denied') {
         aviso('Falta liberar a coleção "telao" nas Regras do Firestore no painel do Firebase.', 'erro');
       } else {
@@ -2655,26 +2778,40 @@
       }
     });
 
+    // Garantia extra no iPhone/celular: se o stream inicial demorar >3s, busca estado direto do servidor
+    const tInitServer = setTimeout(function () {
+      if (fechou || recebeuPrimeiroSnap) return;
+      Dados.lerTelao(salaNorm).then(function (d) {
+        if (!fechou && !recebeuPrimeiroSnap) desenharEstado(d, true);
+      }).catch(function () {});
+    }, 3000);
+
     const aoTecla = function (e) {
-      if (e.key === 'f' || e.key === 'F') { e.preventDefault(); toggleFs(); }
-      else if (e.key === 'Escape' && !document.fullscreenElement) { e.preventDefault(); fechar(); }
+      if ((e.key === 'f' || e.key === 'F') && suportaFs) { e.preventDefault(); toggleFs(); }
+      else if (e.key === 'Escape' && !document.fullscreenElement && !document.webkitFullscreenElement) { e.preventDefault(); fechar(); }
     };
     document.addEventListener('keydown', aoTecla, true);
 
     const fechar = function () {
+      fechou = true;
       clearTimeout(tIdle);
+      clearTimeout(tInitServer);
       clearInterval(intPresenca);
       try { unsub(); } catch (e) { /* ok */ }
       document.removeEventListener('keydown', aoTecla, true);
       document.removeEventListener('visibilitychange', aoVis);
       document.removeEventListener('fullscreenchange', aoFs);
+      document.removeEventListener('webkitfullscreenchange', aoFs);
       window.removeEventListener('online', aoOnlineRemoto);
       window.removeEventListener('offline', aoOfflineRemoto);
-      try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) { /* ok */ }
+      try {
+        if (document.fullscreenElement) document.exitFullscreen();
+        else if (document.webkitFullscreenElement && document.webkitExitFullscreen) document.webkitExitFullscreen();
+      } catch (e) { /* ok */ }
       try { if (wakeLock) wakeLock.release(); } catch (e) { /* ok */ }
       raiz.remove();
       remotoAtivo = null;
-      try { if (location.hash.indexOf('#telao') === 0) history.replaceState(null, '', '#' + (S.aba || 'montar')); } catch (e) { /* ok */ }
+      if (location.hash.indexOf('#telao') === 0 || /[?&]telao(?:=|&|$)/i.test(location.search || '')) limparUrlTelao();
     };
 
     document.body.appendChild(raiz);
@@ -2734,13 +2871,14 @@
     const uso = usoDosItens();
     const mapaPartes = {};
     let listaRoteiro = [];
+    let vistos = {};
     let extraSeq = 0;
     roteiro().forEach(function (p) {
       mapaPartes[p.k] = { parte: p, r: resolver(p, m, uso) };
     });
     const reconstruirListaRoteiro = function () {
       listaRoteiro = [];
-      const vistos = {};
+      vistos = {};
       montada.forEach(function (x, i) {
         if (!vistos[x.parte]) {
           const info = mapaPartes[x.parte];
@@ -2948,7 +3086,8 @@
             await Dados.enviarTelao(st.salaAtual, payload);
             if (falhasRemoto > 0) {
               falhasRemoto = 0;
-              atualizarAvisoVivo();
+              elAvisoVivo.className = 'palco-aviso-vivo oculto';
+              limpa(elAvisoVivo);
               aviso('Conexão com o Telão restabelecida!');
             }
           } catch (e) {
@@ -3040,6 +3179,10 @@
       st.pendenteRemoto = false;
       encerrarOuvinteTx();
       atualizarBotoesRemoto();
+      if (!st.seguindo) {
+        elAvisoVivo.className = 'palco-aviso-vivo oculto';
+        limpa(elAvisoVivo);
+      }
       if (st.transmitindo) {
         falhasRemoto = 0;
         clearTimeout(tRetryRemoto);
@@ -3073,13 +3216,24 @@
     const abrirModalSalaPalco = async function (intencao) {
       if (!podeRemoto) return;
       const salas = salasTelao();
+      let modalAberto = true;
+      const unsubs = [];
+      const limparOuvintes = function () {
+        modalAberto = false;
+        while (unsubs.length) {
+          const u = unsubs.pop();
+          try { u(); } catch (e) {}
+        }
+      };
+
       const wrap = h('div', { class: 'pin-form' }, h('p', { class: 'apagado' }, 'Verificando status das salas ao vivo…'));
-      abrirJanela(intencao === 'transmitir' ? 'Transmitir para o Telão' : 'Seguir Telão ao vivo', wrap);
+      abrirJanela(intencao === 'transmitir' ? 'Transmitir para o Telão' : 'Seguir Telão ao vivo', wrap, { onCleanup: limparOuvintes });
 
       const estados = await Promise.all(salas.map(async function (sl) {
         const d = await Dados.lerTelao(sl.id);
         return { sala: sl, dado: d };
       }));
+      if (!modalAberto) return;
 
       // Se for "seguir" e houver apenas 1 sala ao vivo, conecta direto sem clique extra
       if (intencao === 'seguir') {
@@ -3103,7 +3257,7 @@
         const ocupada = salaEstaAoVivo(d) && d.emissorId !== st.emissorId;
         const mesmoOperador = !!(ocupada && d && d.operadorUid && Dados.usuario && d.operadorUid === Dados.usuario.uid);
         const podeAssumir = ehAdmin() || mesmoOperador;
-        const pinTela = (!ocupada && d && d.codigoPareamento && d.telaOnlineEm && (Date.now() - d.telaOnlineEm < 150000)) ? String(d.codigoPareamento) : '';
+        const pinTela = (!ocupada && telaoEstaOnline(d)) ? String(d.codigoPareamento) : '';
         const precisaPin = estilo().exigirPareamento !== false && !!pinTela && st.codigosPareados[sl.id] !== pinTela;
 
         if (!ocupada && !precisaPin) {
@@ -3153,41 +3307,57 @@
         abrirJanela('Parear com ' + sl.nome, box);
       };
 
-      limpa(wrap);
-      wrap.appendChild(h('p', { class: 'apagado' }, intencao === 'transmitir'
-        ? 'Escolha para qual sala você vai enviar os slides. O sistema avisa automaticamente se outra pessoa já estiver no ar.'
-        : 'Escolha qual sala você quer acompanhar. Suas cifras vão mudar automaticamente conforme os slides passam no telão.'));
       const lista = h('div', { class: 'sala-lista' });
-      estados.forEach(function (item) {
-        const sl = item.sala, d = item.dado;
-        const ocupada = salaEstaAoVivo(d) && d.emissorId !== st.emissorId;
-        const telaPronta = !ocupada && d && d.codigoPareamento && d.telaOnlineEm && (Date.now() - d.telaOnlineEm < 150000);
-        const cls = ocupada ? ' ocupada' : (telaPronta ? ' online' : '');
-        const badge = ocupada
-          ? h('span', { class: 'sala-badge ocupada' }, '🔴 Ao vivo: ' + (d.operadorNome || 'Em uso'))
-          : (telaPronta ? h('span', { class: 'sala-badge pronta' }, '🟢 Projetor ligado · aguardando') : h('span', { class: 'sala-badge livre' }, '⚪ Livre'));
-        const det = ocupada
-          ? (d.titulo ? ('Missa: ' + d.titulo + ' · Slide ' + ((d.idx || 0) + 1) + '/' + (d.total || '?')) : 'Transmissão ativa')
-          : (telaPronta ? 'Exibindo código de pareamento na tela' : 'Nenhum projetor conectado agora (pode iniciar antes)');
-        const acoes = h('div', { class: 'linha-botoes' });
-        if (intencao === 'transmitir') {
-          const mesmoOp = !!(ocupada && d && d.operadorUid && Dados.usuario && d.operadorUid === Dados.usuario.uid);
-          if (ocupada) {
-            acoes.appendChild(h('button', { class: 'bt mini primario', type: 'button', onclick: function () { fecharJanela(); alternarSeguir(true, sl.id); } }, 'Acompanhar'));
-            if (ehAdmin() || mesmoOp) {
-              acoes.appendChild(h('button', { class: 'bt mini quieto perigo', type: 'button', onclick: function () { tentarIniciarTx(item); } }, mesmoOp ? 'Retomar' : 'Assumir (Admin)'));
+      const desenharListaSalas = function () {
+        if (!modalAberto) return;
+        limpa(lista);
+        estados.forEach(function (item) {
+          const sl = item.sala, d = item.dado;
+          const ocupada = salaEstaAoVivo(d) && d.emissorId !== st.emissorId;
+          const telaPronta = !ocupada && telaoEstaOnline(d);
+          const cls = ocupada ? ' ocupada' : (telaPronta ? ' online' : '');
+          const badge = ocupada
+            ? h('span', { class: 'sala-badge ocupada' }, '🔴 Ao vivo: ' + (d.operadorNome || 'Em uso'))
+            : (telaPronta ? h('span', { class: 'sala-badge pronta' }, '🟢 Projetor ligado · aguardando') : h('span', { class: 'sala-badge livre' }, '⚪ Livre'));
+          const det = ocupada
+            ? (d.titulo ? ('Missa: ' + d.titulo + ' · Slide ' + ((d.idx || 0) + 1) + '/' + (d.total || '?')) : 'Transmissão ativa')
+            : (telaPronta ? (estilo().exigirPareamento !== false ? 'Exibindo código de pareamento na tela' : 'Telão aberto e pronto para receber slides') : 'Nenhum projetor conectado agora (pode iniciar antes)');
+          const acoes = h('div', { class: 'linha-botoes' });
+          if (intencao === 'transmitir') {
+            const mesmoOp = !!(ocupada && d && d.operadorUid && Dados.usuario && d.operadorUid === Dados.usuario.uid);
+            if (ocupada) {
+              acoes.appendChild(h('button', { class: 'bt mini primario', type: 'button', onclick: function () { fecharJanela(); alternarSeguir(true, sl.id); } }, 'Acompanhar'));
+              if (ehAdmin() || mesmoOp) {
+                acoes.appendChild(h('button', { class: 'bt mini quieto perigo', type: 'button', onclick: function () { tentarIniciarTx(item); } }, mesmoOp ? 'Retomar' : 'Assumir (Admin)'));
+              }
+            } else {
+              acoes.appendChild(h('button', { class: 'bt mini primario', type: 'button', onclick: function () { tentarIniciarTx(item); } }, 'Transmitir aqui'));
             }
           } else {
-            acoes.appendChild(h('button', { class: 'bt mini primario', type: 'button', onclick: function () { tentarIniciarTx(item); } }, 'Transmitir aqui'));
+            acoes.appendChild(h('button', { class: 'bt mini ' + (ocupada ? 'primario' : ''), type: 'button', onclick: function () { fecharJanela(); alternarSeguir(true, sl.id); } }, ocupada ? 'Seguir ao vivo' : 'Aguardar nesta sala'));
           }
-        } else {
-          acoes.appendChild(h('button', { class: 'bt mini ' + (ocupada ? 'primario' : ''), type: 'button', onclick: function () { fecharJanela(); alternarSeguir(true, sl.id); } }, ocupada ? 'Seguir ao vivo' : 'Aguardar nesta sala'));
-        }
-        lista.appendChild(h('div', { class: 'sala-card' + cls },
-          h('div', { class: 'sala-info' }, h('strong', null, sl.nome), badge, h('small', null, det)),
-          acoes));
-      });
+          lista.appendChild(h('div', { class: 'sala-card' + cls },
+            h('div', { class: 'sala-info' }, h('strong', null, sl.nome), badge, h('small', null, det)),
+            acoes));
+        });
+      };
+
+      limpa(wrap);
+      wrap.appendChild(h('p', { class: 'apagado' }, intencao === 'transmitir'
+        ? 'Escolha para qual sala você vai enviar os slides. O status atualiza em tempo real assim que o projetor/celular abrir o Telão.'
+        : 'Escolha qual sala você quer acompanhar. Suas cifras vão mudar automaticamente conforme os slides passam no telão.'));
       wrap.appendChild(lista);
+      desenharListaSalas();
+
+      // Escuta em tempo real cada sala enquanto o modal estiver aberto
+      estados.forEach(function (item) {
+        const u = Dados.ouvirTelao(item.sala.id, function (novoD) {
+          if (!modalAberto) return;
+          item.dado = novoD;
+          desenharListaSalas();
+        }, function () {});
+        unsubs.push(u);
+      });
     };
 
     const abrirModalAlertaPalco = function () {
@@ -3970,7 +4140,46 @@
       h('button', { class: 'bt primario', type: 'button', id: 'bt-palco-fixo', onclick: abrirModoPalco }, 'Modo Palco'),
       h('button', { class: 'bt', type: 'button', id: 'bt-cifras-fixo', onclick: abrirCadernoCifras }, 'Cifras'),
       h('button', { class: 'bt', type: 'button', id: 'bt-baixar-fixo', onclick: baixarPptx }, 'Baixar .pptx')));
-    setTimeout(function () { desenharRoteiro(); desenharTelao(); }, 0);
+    const desenharGuiaLit = function () {
+      const box = $('#guia-lit-box', raiz);
+      if (!box) return;
+      limpa(box);
+      const g = m.tempo && GUIA_LIT[m.tempo];
+      if (!g) return;
+      const tInfo = TEMPOS_MAP[m.tempo];
+      const gloriaAtivo = !(m.ativos && m.ativos.gloria === false);
+      const precisaCor = g.cor && m.cor !== g.cor && !(m.cor === 'rosa' && (m.tempo === 'advento' || m.tempo === 'quaresma')) && !(m.cor === 'vermelho' && m.tempo === 'solenidades');
+      const precisaGloria = (g.gloria === false && gloriaAtivo) || (g.gloria === true && !gloriaAtivo);
+      const rotAplicar = [];
+      if (precisaCor) rotAplicar.push('cor ' + (CORES.find(function (c) { return c.k === g.cor; }) || { nome: g.cor }).nome.toLowerCase());
+      if (precisaGloria) rotAplicar.push(g.gloria ? 'ativar Glória' : 'ocultar Glória');
+
+      box.appendChild(h('div', { class: 'guia-lit' },
+        h('div', { class: 'guia-lit-topo' },
+          h('strong', null, '📖 ' + (tInfo ? tInfo.nome : m.tempo)),
+          h('div', { class: 'guia-lit-tags' },
+            h('span', { class: 'guia-tag' }, 'Cor: ' + g.corTxt),
+            h('span', { class: 'guia-tag ' + (g.gloria ? 'ok' : 'alerta') }, g.gloria ? '✓ Com Glória' : '✗ Sem Glória'),
+            h('span', { class: 'guia-tag ' + (g.aleluia ? 'ok' : 'alerta') }, g.aleluia ? '✓ Com Aleluia' : '✗ Sem Aleluia'))),
+        h('p', { class: 'guia-lit-dica' }, g.dica),
+        h('div', { class: 'guia-lit-acao' },
+          h('button', { class: 'bt mini quieto', type: 'button', onclick: function () { irPara('liturgia'); } }, '📖 Guia de Liturgia completo'),
+          (!travada && rotAplicar.length) ?
+          h('button', { class: 'bt mini primario', type: 'button', onclick: function () {
+            if (precisaCor) {
+              m.cor = g.cor; aplicarCor();
+              raiz.querySelectorAll('.cor').forEach(function (b) { b.setAttribute('aria-checked', b.classList.contains('cor-' + g.cor) ? 'true' : 'false'); });
+              const n = $('#cor-nome'); if (n) n.textContent = (CORES.find(function (c) { return c.k === g.cor; }) || CORES[0]).nome;
+            }
+            if (precisaGloria) {
+              m.ativos = m.ativos || {};
+              m.ativos.gloria = !!g.gloria;
+            }
+            missaMudou(); desenharRoteiro(); desenharTelao(); desenharGuiaLit();
+            aviso('Ajustes do tempo litúrgico aplicados!');
+          } }, 'Aplicar ' + rotAplicar.join(' e ')) : null)));
+    };
+    setTimeout(function () { desenharGuiaLit(); desenharRoteiro(); desenharTelao(); }, 0);
     return raiz;
   }
 
@@ -5507,7 +5716,7 @@
             h('label', { class: 'campo', for: 'aj-pq-tema' }, h('span', null, 'Tema visual padrão'),
               h('select', { id: 'aj-pq-tema', onchange: function (e) {
                 pq.temaPadrao = e.target.value;
-                localStorage.removeItem(CHAVE + 'tema');
+                try { localStorage.removeItem(CHAVE + 'tema'); } catch (errLs) {}
                 grava();
                 setTimeout(function () { aplicarTema(); desenharAbas(); }, 80);
               } },
@@ -5679,7 +5888,7 @@
                 gravarLocal('firebase', parsed); aviso('Conectando ao Firebase…'); location.reload();
               } }, Dados.modo === 'firebase' ? 'Atualizar conexão' : 'Conectar ao Firebase'),
               (credAtual && credAtual.origem === 'local') ? h('button', { class: 'bt quieto perigo', type: 'button', onclick: function () {
-                localStorage.removeItem(CHAVE + 'firebase'); location.reload();
+                try { localStorage.removeItem(CHAVE + 'firebase'); } catch (errLs) {} location.reload();
               } }, 'Desconectar') : null)));
         }
       }
@@ -6657,7 +6866,7 @@
         aba: 'montar', sel: '.telao-acoes',
         titulo: '7. Modo Palco, Resumo de Ensaio e Meu Repertório',
         texto: 'Aqui você abre o "Modo Palco" (agora com Capotraste, modo "Só cifra" [C] para a banda e filtro "♪ Só músicas"), baixa .pptx e cifras, copia o "Resumo p/ ensaio" (com tons, obs e links do YouTube) e consulta "📊 Meu repertório" (suas mais tocadas e esquecidas).',
-        dica: 'No Modo Palco, clique em "Transmitir Telão" e digite o código de 4 dígitos do projetor. Também tem Espera (W), Aviso no rodapé, Tela preta (B) e Modo Pedal (M).'
+        dica: 'No Modo Palco, clique em "Transmitir Telão" (detecta projetores e celulares em tempo real) e digite os 4 dígitos. Tem também + Canto extra no roteiro, Espera (W), Aviso, Tela preta (B), Fade, Reconexão automática e Pedal (M).'
       },
       {
         aba: 'banco', sel: '.banco-filtros',
@@ -7048,9 +7257,9 @@
         h('p', null, 'Ao clicar em ', h('strong', null, 'Modo Palco'), ', ele abre sempre em modo ', h('strong', null, 'Local · Ensaio'), ' seguindo o tema ativo (Claro por padrão, com botão ☀️/🌙 no topo para alternar na hora), com cifra transposta à esquerda, prévia do slide e roteiro clicável à direita.'),
         h('h5', null, 'Telão Remoto sem fio (PC, TV Box ou 2º aparelho) + Ajuste de Margem'),
         h('ol', null,
-          h('li', null, h('strong', null, 'No projetor / TV Box: '), 'abra o link fixo da sala (ex.: ', cd('#telao/matriz'), ', ', cd('#telao/capela'), ' ou ', cd('#telao/salao'), ') em ', h('strong', null, 'Tela cheia (F)'), '. Se o projetor ou TV cortar as bordas da imagem, use o controle ', h('strong', null, 'Margem − / +'), ' (86% a 100%) na barra superior do Telão — o ajuste fica salvo naquele aparelho.'),
-          h('li', null, h('strong', null, 'Pareamento por código de 4 dígitos: '), 'no aparelho do músico, clique em ', h('strong', null, 'Transmitir Telão'), ', escolha a sala e digite os 4 dígitos exibidos no projetor. O contador mostra ', h('strong', null, '· Telão ✓'), ' confirmando cada slide.'),
-          h('li', null, h('strong', null, 'Trava de operador e queda de sinal: '), 'apenas um ', h('strong', null, 'Administrador'), ' pode assumir uma sala em uso. Se o aparelho do operador perder sinal por mais de ', h('strong', null, '60 segundos'), ', a sala libera automaticamente.')),
+          h('li', null, h('strong', null, 'No projetor, TV Box ou 2º celular: '), 'abra o link exato de uma sala cadastrada (ex.: ', cd('#telao/matriz'), ', ', cd('#telao/capela'), ' ou ', cd('#telao/salao'), ') ou clique em ', h('strong', null, '📺 Telão'), ' no topo para escolher. Links com nome de sala digitado errado são bloqueados automaticamente e abrem o seletor de salas válidas. Ative ', h('strong', null, 'Tela cheia (F)'), ' e ajuste ', h('strong', null, 'Margem − / +'), ' (86% a 100%) se a TV/projetor cortar bordas.'),
+          h('li', null, h('strong', null, 'Detecção em tempo real + código de 4 dígitos: '), 'assim que o projetor/celular abre o Telão (mesmo sem login), ele publica sua presença e o painel ', h('strong', null, 'Transmitir Telão'), ' muda ao vivo para ', h('strong', null, '🟢 Projetor ligado · aguardando'), '. Escolha a sala, digite os 4 dígitos (ou ', h('strong', null, 'Transmitir sem código'), ' para Coordenadores) e acompanhe ', h('strong', null, '· Telão ✓'), ' confirmando cada slide.'),
+          h('li', null, h('strong', null, 'Trava de operador, queda de sinal e troca segura: '), 'apenas um ', h('strong', null, 'Administrador'), ' pode assumir uma sala em uso. Abrir o Telão no meio de uma missa já entra direto no slide atual sem derrubar quem está transmitindo; e se o operador ficar sem sinal por mais de ', h('strong', null, '60 segundos'), ', o projetor volta sozinho para a Tela de Espera com novo código.')),
         h('h5', null, 'Ferramentas exclusivas para músicos e banda no Modo Palco'),
         h('ul', null,
           h('li', null, h('strong', null, 'Seletor de Capotraste (Capo 1 a 7): '), 'ao lado do tom na cifra, mostra os acordes no formato fácil de tocar (ex.: ', cd('Soando em A · Capo 2 (formato G)'), ') apenas no seu aparelho, sem alterar o tom salvo da missa para o restante da banda.'),
@@ -7110,7 +7319,9 @@
           ['Não aparece botão "Assumir" quando tento transmitir no Telão', 'Outro operador está transmitindo nessa sala agora. Só Administradores podem assumir uma sala em uso; clique em "Acompanhar" (e ative "Só cifra" [C]) para sua cifra seguir os slides.'],
           ['Quem estava projetando ficou sem bateria ou sem internet', 'Aguarde 60 segundos sem sinal daquele aparelho — a sala libera automaticamente e qualquer músico aprovado consegue assumir a projeção.'],
           ['O Wi-Fi da igreja caiu no meio da missa', 'Não feche a aba! O cache offline (PWA) mantém a missa aberta para suas cifras e para Tela 2 (HDMI). Quando a internet voltar, toque em "Offline · Reconectar" (ou ↻).'],
-          ['Pediu código de 4 dígitos ao clicar em Transmitir Telão', 'Olhe o canto inferior direito da tela do projetor/TV Box daquela sala e digite os 4 números. Coordenadores/Admins também veem a opção "Transmitir sem código".'],
+          ['Pediu código de 4 dígitos ao clicar em Transmitir Telão', 'Olhe o canto inferior direito da tela do projetor/TV Box/celular daquela sala e digite os 4 números. Coordenadores/Admins também veem a opção "Transmitir sem código".'],
+          ['Digitei o link do Telão errado (ex.: #telao/mateiz)', 'O sistema bloqueia salas inexistentes para evitar telas fantasmas e abre automaticamente o seletor com as salas cadastradas.'],
+          ['Abri o Telão no celular/TV Box mas apareceu "Livre" ao transmitir', 'Confira se os dois aparelhos estão na mesma sala (ex.: Matriz), se o Wi-Fi está ativo e se a barra do Telão mostra "pronto p/ transmitir". Em atualizações de segurança, publique também o arquivo firestore.rules no Console do Firebase.'],
           ['Saiu atualização nova mas meu navegador ainda mostra a tela antiga', 'No computador, pressione Ctrl + Shift + R. No celular, feche o app/aba totalmente e abra de novo.'],
           ['Um slide ficou com a letra pequena demais no projetor', 'Há versos demais no mesmo slide. Abra a música na aba Banco e dê um Enter (linha em branco) no meio da estrofe para dividir em dois slides.']
         ], true)));
@@ -7136,7 +7347,7 @@
 
       h('section', { class: 'man-bloco' },
         h('h4', null, '1. Visão geral: salas independentes e trava de operador'),
-        h('p', null, 'Cada igreja ou capela tem sua própria sala de telão (#telao/matriz, #telao/capela, #telao/salao) com ajuste de margem/overscan (86% a 100%). O código de 4 dígitos exibido no projetor impede que alguém em casa derrube a missa, e a trava de operador impede atropelos.'),
+        h('p', null, 'Cada igreja ou capela tem sua própria sala cadastrada (#telao/matriz, #telao/capela, #telao/salao — links digitados errados são bloqueados e abrem o seletor). Assim que o projetor, TV Box ou celular abre a sala, a janela Transmitir Telão detecta em tempo real (🟢 Projetor ligado), exibe o código de 4 dígitos e protege a transmissão contra quedas e atropelos.'),
         figBox('Figura 1 — Fluxo multi-salas com pareamento e trava de operador', svgManualFig1(), 'Figura 1 — Fluxo multi-salas: código de 4 dígitos para parear, trava contra atropelo (só Admin assume) e Modo Seguidor para a banda.')),
 
       h('section', { class: 'man-bloco' },
@@ -7145,7 +7356,7 @@
         elTabelaManual(['Situação', 'Como acessar e usar'], [
           ['Primeiro acesso (músico)', 'Clique em 👤 Entrar, acesse com Google ou e-mail/senha e peça ao Admin para aprovar em Ajustes → 👥 Usuários. Suas preferências (como Ocultar fixas) sincronizam na conta.'],
           ['Busca rápida no PC', 'Pressione Ctrl+K (ou clique em 🔍 no topo) para abrir qualquer música, melodia ou missa em segundos.'],
-          ['PC ou TV Box do projetor', 'Salve nos favoritos o link da sala (ex.: #telao/matriz). Se cortar as bordas na TV/parede, ajuste Margem − / + na barra do Telão.']
+          ['PC, TV Box ou celular do projetor', 'Salve nos favoritos o link exato da sala (ex.: #telao/matriz — salas inválidas são bloqueadas). Confira "pronto p/ transmitir" e ajuste Margem − / + se cortar bordas.']
         ], true)),
 
       h('section', { class: 'man-bloco' },
@@ -7209,13 +7420,13 @@
           h('li', null, 'Clique em ', h('strong', null, 'Nova missa'), ' (ou ', h('strong', null, 'Duplicar missa'), '), preencha Celebração, Horário, Data e Cor litúrgica. Use ', h('strong', null, 'Ocultar fixas'), ' para focar nos cantos.'),
           h('li', null, 'Clique em ', h('strong', null, 'Escolher…'), ', filtre por ', h('strong', null, 'Tempo litúrgico'), ' ou ', h('strong', null, 'Com/Sem cifra'), ', veja o selo ', h('strong', null, '⏱'), ' (14d), ouça em ', h('strong', null, '▶ Ouvir'), ' e ajuste o tom em ', h('strong', null, '− / +'), '.'),
           h('li', null, 'No ', h('strong', null, 'Salmo e Aclamação'), ': cole o texto, clique em ', h('strong', null, '✨ Formatar'), ', escolha uma ', h('strong', null, '♪ Melodia base'), ' e (no Salmo) cole as estrofes em ', h('strong', null, '📄 + Estrofes (só p/ músico)'), '.'),
-          h('li', null, 'Ative ', h('strong', null, 'Avisos paroquiais'), ' no fim do roteiro se precisar projetar avisos da semana.'),
+          h('li', null, 'Escolha o ', h('strong', null, 'Tempo / Solenidade'), ' para ver regras de Glória/Aleluia, e ative ', h('strong', null, 'Avisos paroquiais'), ' para texto, 🖼️ Imagens 16:9 ou 📢 Avisos da Semana.'),
           h('li', null, 'Use ', h('strong', null, 'Modo Palco'), ', ', h('strong', null, 'Baixar .pptx'), ', ', h('strong', null, 'Baixar cifras'), ', ', h('strong', null, 'Resumo p/ ensaio'), ' (WhatsApp com tons/links) ou ', h('strong', null, '📊 Meu repertório'), '.'))),
       h('div', { class: 'bolso-bloco' },
         h('h5', null, 'Telão Multi-Salas, Margem & Banda Sincronizada'),
         h('ul', null,
-          h('li', null, h('strong', null, 'No projetor/TV Box: '), 'abra #telao/matriz (ou sua sala), ative Tela cheia (F), ajuste ', h('strong', null, 'Margem − / +'), ' (86%–100%) se cortar bordas e veja o código de 4 dígitos.'),
-          h('li', null, h('strong', null, 'No aparelho do músico: '), 'Modo Palco → Transmitir Telão → escolha a sala → digite os 4 dígitos. Confirme · Telão ✓.'),
+          h('li', null, h('strong', null, 'No projetor, TV Box ou celular: '), 'abra #telao/matriz (salas inválidas são bloqueadas), ative Tela cheia (F), ajuste ', h('strong', null, 'Margem − / +'), ' (86%–100%) e confira "pronto p/ transmitir".'),
+          h('li', null, h('strong', null, 'No aparelho do músico: '), 'Modo Palco → Transmitir Telão (atualiza ao vivo para 🟢 Projetor ligado) → escolha a sala → digite os 4 dígitos. Confirme · Telão ✓.'),
           h('li', null, h('strong', null, 'Banda & Capotraste: '), 'outros músicos ligam ', h('strong', null, 'Seguir ao vivo'), ', ativam ', h('strong', null, 'Só cifra (C)'), ' e escolhem seu ', h('strong', null, 'Capo 1–7'), ' sem mudar o tom da missa.'),
           h('li', null, h('strong', null, 'Trava & troca: '), 'só Admin assume sala em uso. Ao fechar o Modo Palco (ou após 60s sem sinal), a sala libera sozinha.'))),
       h('div', { class: 'bolso-bloco' },
@@ -7260,10 +7471,10 @@
         '🔗 Link da Matriz: ' + LINK_TELAO_OFICIAL,
         '🔗 Outras salas: troque o final por #telao/capela ou #telao/salao',
         '',
-        '1️⃣ Abra o link acima no navegador do projetor/TV Box (deixe salvo nos favoritos).',
+        '1️⃣ Abra o link exato da sala acima no navegador do projetor, TV Box ou 2º celular (salve nos favoritos — se digitar errado, o app abre o seletor de salas válidas).',
         '2️⃣ Clique em *Tela cheia* (ou aperte *F* / dê dois cliques). A barra some sozinha em 4 segundos e a tela não entra em descanso.',
         '3️⃣ Se a imagem cortar nas bordas da TV/parede, mova o mouse e ajuste *Margem − / +* (86% a 100%) na barra superior — fica salvo no aparelho.',
-        '4️⃣ Passe o *código de 4 dígitos* do canto inferior direito para o músico no altar conectar no *Modo Palco → Transmitir Telão*.',
+        '4️⃣ Aguarde aparecer *pronto p/ transmitir* e passe o *código de 4 dígitos* do canto inferior direito para o músico conectar em *Modo Palco → Transmitir Telão* (já detecta automaticamente em tempo real!).',
         '5️⃣ Na troca entre missas seguidas não precisa mexer no projetor: assim que a 1ª equipe fecha o Modo Palco, o brasão e o código voltam sozinhos!'
       ].join('\n');
     }
@@ -7303,8 +7514,8 @@
       '• Botão *✨ Limpar* para cifras do CifraClub, link *▶ Ouvir* (YouTube) e *Resumo p/ ensaio* pronto para o WhatsApp.',
       '',
       '📺 *3. Modo Palco e Telão multi-salas:*',
-      '• No projetor: abra a sala certa (*#telao/matriz*, *#telao/capela*) em *Tela cheia (F)* e ajuste *Margem* se cortar bordas.',
-      '• No *Modo Palco*: *Transmitir Telão* (cód. 4 dígitos), *Capotraste (Capo 1–7)*, *Só cifra (C)* para a banda em *Seguir ao vivo* e *♪ Só músicas* no roteiro.',
+      '• No projetor/TV Box/celular: abra a sala cadastrada (*#telao/matriz*, *#telao/capela*) — links errados são bloqueados, a presença é detectada em tempo real no *Transmitir Telão* e há *Fade* + reconexão automática se o Wi-Fi oscilar.',
+      '• No *Modo Palco*: *Transmitir Telão* (cód. 4 dígitos), *+ Canto extra* no roteiro sem sair do ar, *Capotraste (Capo 1–7)*, *Só cifra (C)* e *♪ Só músicas*.',
       '',
       '📚 *Dúvidas?* Abra a aba *Como usar* do próprio site — tem passo a passo com imagens, *Tour guiado* na tela, *Manual Completo* e *Guia de Bolso* em PDF!'
     ].join('\n');
@@ -7732,7 +7943,7 @@
         resumo: 'O Modo Palco abre sempre em Local/Ensaio e só projeta após escolher a sala e confirmar o código de 4 dígitos do projetor.',
         img: svgModoPalco, legenda: 'Modo Palco: salas independentes, Espera (W), Aviso, Tela preta (B) e Pedal (M)',
         etapas: [
-          [bol(1), h('span', null, 'SEM FIO POR SALA: no PC/TV Box do projetor, abra o link da sala (ex.: ', tecla('#telao/matriz'), ') em ', tecla('Tela cheia (F)'), '. No seu aparelho, abra ', tecla('Modo Palco'), ' → ', tecla('Transmitir Telão'), ', escolha a sala e digite o ', tecla('código de 4 dígitos'), ' exibido no projetor.')],
+          [bol(1), h('span', null, 'SEM FIO POR SALA (PC, TV BOX OU CELULAR): abra uma sala cadastrada (ex.: ', tecla('#telao/matriz'), ' — links errados abrem o seletor). Assim que aparecer ', tecla('pronto p/ transmitir'), ', o painel ', tecla('Transmitir Telão'), ' detecta em tempo real (🟢) para digitar o ', tecla('código de 4 dígitos'), '.')],
           [bol(2), h('span', null, 'ESPERA E AVISO NO RODAPÉ: aperte ', tecla('W'), ' (', tecla('Espera'), ') para exibir o brasão antes da missa; clique em ', tecla('Aviso'), ' para disparar um comunicado no rodapé sem sair do slide atual.')],
           [bol(3), h('span', null, 'BANDA, CAPOTRASTE, SÓ CIFRA & PEDAL: outros músicos ligam ', tecla('Seguir ao vivo'), ', ativam ', tecla('Só cifra (C)'), ' (tela cheia) e escolhem seu ', tecla('Capo 1–7'), ' individual. Use ', tecla('♪ Só músicas'), ' no roteiro de ensaio e ', tecla('Margem − / +'), ' no projetor se cortar bordas.')],
           [bol(4), h('span', null, 'CANTO EXTRA, FADE E RECONEXÃO: surgiu um canto fora do roteiro? Clique em ', tecla('+ Canto extra'), ' no painel do Roteiro para projetar na hora sem sair do ar. O Telão usa transição suave (fade) e reconecta sozinho se o Wi-Fi oscilar.')]
@@ -7979,7 +8190,8 @@
     if (S.aba === 'montar') {
       // Se ainda está na missa em branco e chegaram missas do banco (ex.: guia anônima), carrega a última salva
       if ((t.missas || t.auth) && S.missa && missaVazia(S.missa) && !S.missaSuja && !digitando && Dados.missas.size > 0) {
-        const ini = escolherMissaInicial(localStorage.getItem(CHAVE + 'aberta') || '');
+        let ultAb = ''; try { ultAb = localStorage.getItem(CHAVE + 'aberta') || ''; } catch (errLs) {}
+        const ini = escolherMissaInicial(ultAb);
         if (ini) {
           S.missa = JSON.parse(JSON.stringify(ini)); S.missa.escolhas = S.missa.escolhas || {}; S.missa.ativos = S.missa.ativos || {}; S.missa.tons = S.missa.tons || {};
           aplicarCor(); mostrarAba(); return;
@@ -7995,47 +8207,7 @@
       if (t.auth && !digitando) { mostrarAba(); return; }
       if (!(t.itens || t.config)) return;
       if ((Dados.itens.size === 0) !== !!$('.chamada')) { if (!digitando) mostrarAba(); return; }
-      const desenharGuiaLit = function () {
-      const box = $('#guia-lit-box', raiz);
-      if (!box) return;
-      limpa(box);
-      const g = m.tempo && GUIA_LIT[m.tempo];
-      if (!g) return;
-      const tInfo = TEMPOS_MAP[m.tempo];
-      const gloriaAtivo = !(m.ativos && m.ativos.gloria === false);
-      const precisaCor = g.cor && m.cor !== g.cor && !(m.cor === 'rosa' && (m.tempo === 'advento' || m.tempo === 'quaresma')) && !(m.cor === 'vermelho' && m.tempo === 'solenidades');
-      const precisaGloria = (g.gloria === false && gloriaAtivo) || (g.gloria === true && !gloriaAtivo);
-      const rotAplicar = [];
-      if (precisaCor) rotAplicar.push('cor ' + (CORES.find(function (c) { return c.k === g.cor; }) || { nome: g.cor }).nome.toLowerCase());
-      if (precisaGloria) rotAplicar.push(g.gloria ? 'ativar Glória' : 'ocultar Glória');
-
-      box.appendChild(h('div', { class: 'guia-lit' },
-        h('div', { class: 'guia-lit-topo' },
-          h('strong', null, '📖 ' + (tInfo ? tInfo.nome : m.tempo)),
-          h('div', { class: 'guia-lit-tags' },
-            h('span', { class: 'guia-tag' }, 'Cor: ' + g.corTxt),
-            h('span', { class: 'guia-tag ' + (g.gloria ? 'ok' : 'alerta') }, g.gloria ? '✓ Com Glória' : '✗ Sem Glória'),
-            h('span', { class: 'guia-tag ' + (g.aleluia ? 'ok' : 'alerta') }, g.aleluia ? '✓ Com Aleluia' : '✗ Sem Aleluia'))),
-        h('p', { class: 'guia-lit-dica' }, g.dica),
-        h('div', { class: 'guia-lit-acao' },
-          h('button', { class: 'bt mini quieto', type: 'button', onclick: function () { irPara('liturgia'); } }, '📖 Guia de Liturgia completo'),
-          (!travada && rotAplicar.length) ?
-          h('button', { class: 'bt mini primario', type: 'button', onclick: function () {
-            if (precisaCor) {
-              m.cor = g.cor; aplicarCor();
-              raiz.querySelectorAll('.cor').forEach(function (b) { b.setAttribute('aria-checked', b.classList.contains('cor-' + g.cor) ? 'true' : 'false'); });
-              const n = $('#cor-nome'); if (n) n.textContent = (CORES.find(function (c) { return c.k === g.cor; }) || CORES[0]).nome;
-            }
-            if (precisaGloria) {
-              m.ativos = m.ativos || {};
-              m.ativos.gloria = !!g.gloria;
-            }
-            missaMudou(); desenharRoteiro(); desenharTelao(); desenharGuiaLit();
-            aviso('Ajustes do tempo litúrgico aplicados!');
-          } }, 'Aplicar ' + rotAplicar.join(' e ')) : null)));
-    };
-    desenharGuiaLit();
-    desenharRoteiro(); desenharTelao();
+      desenharRoteiro(); desenharTelao();
     } else if (S.aba === 'banco') {
       if (t.auth && !digitando) { mostrarAba(); return; }
       if (t.itens || t.config) { desenharListaBanco(); if (!S.banco.rascunho) desenharEditor(); }
@@ -8088,11 +8260,31 @@
     });
     mostrarAba();
     const abrirHashTelao = function () {
-      const mTel = /^#telao(?:\/([A-Za-z0-9_-]+))?$/i.exec(location.hash || '');
-      if (mTel) { abrirTelaoRemoto(mTel[1] || salaPadraoId()); return true; }
+      let rawHash = location.hash || '';
+      try { rawHash = decodeURIComponent(rawHash); } catch (e) {}
+      const mTel = /^#telao(?:\/(.*))?$/i.exec(rawHash);
+      if (mTel) {
+        const salaParam = (mTel[1] || '').trim();
+        if (!salaParam) {
+          if (salasTelao().length > 1) { limparUrlTelao(); abrirSeletorTelaoRemoto(); }
+          else abrirTelaoRemoto(salaPadraoId());
+        } else {
+          abrirTelaoRemoto(salaParam);
+        }
+        return true;
+      }
       try {
         const qp = new URLSearchParams(location.search || '');
-        if (qp.has('telao')) { abrirTelaoRemoto(qp.get('telao') || salaPadraoId()); return true; }
+        if (qp.has('telao')) {
+          const salaQ = String(qp.get('telao') || '').trim();
+          if (!salaQ) {
+            if (salasTelao().length > 1) { limparUrlTelao(); abrirSeletorTelaoRemoto(); }
+            else abrirTelaoRemoto(salaPadraoId());
+          } else {
+            abrirTelaoRemoto(salaQ);
+          }
+          return true;
+        }
       } catch (e) { /* ok */ }
       return false;
     };
