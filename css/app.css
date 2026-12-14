@@ -2914,3 +2914,46 @@ input[type="text"]:focus, input[type="search"]:focus, input[type="date"]:focus, 
   font-weight: 700;
   padding: 2px 9px;
 }
+
+
+/* Versão do aplicativo (badge discreto ao lado do título e na barra do Telão Remoto) */
+.marca-tit-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.app-ver {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--cor-suave);
+  border: 1px solid var(--cor-borda);
+  color: var(--cor);
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: .68rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: .02em;
+  user-select: none;
+}
+body.modo-mobile .marca-tit-row {
+  gap: 5px;
+}
+body.modo-mobile .app-ver {
+  font-size: .62rem;
+  padding: 1px 5px;
+}
+.remoto-ver {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .1);
+  border: 1px solid rgba(255, 255, 255, .18);
+  color: rgba(245, 241, 221, .8);
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: .7rem;
+  font-weight: 700;
+}

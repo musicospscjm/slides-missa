@@ -1306,6 +1306,7 @@
     return base;
   }
   function estilo() { return Object.assign({ max: 48, maiusc: true, evitarQuebra: 0, pretoEntre: true, pretoNoFim: false, corNosSlides: true, exigirPareamento: true, transicaoSuave: true, msgEspera: paroquia().nome || 'Paróquia Sagrados Corações de Jesus e Maria' }, Dados.config && Dados.config.estilo); }
+  const APP_VERSAO = 'v9.3';
   const PAROQUIA_PADRAO = {
     appNome: 'Slides da Missa',
     nome: 'Paróquia Sagrados Corações de Jesus e Maria',
@@ -1349,6 +1350,8 @@
     }
     const elTit = $('.marca-txt strong');
     if (elTit) elTit.textContent = pq.appNome || PAROQUIA_PADRAO.appNome;
+    const elVer = $('#app-ver');
+    if (elVer) { elVer.textContent = APP_VERSAO; elVer.title = (pq.appNome || PAROQUIA_PADRAO.appNome) + ' · ' + APP_VERSAO; }
     const elPar = $('.marca-txt .paroquia');
     if (elPar) {
       limpa(elPar);
@@ -2519,7 +2522,7 @@
     } }, 'Copiar link');
     const btSair = h('button', { class: 'bt', type: 'button', onclick: function (e) { e.stopPropagation(); fechar(); } }, 'Sair');
     const elBar = h('div', { class: 'remoto-bar' },
-      h('span', { class: 'remoto-st' }, elDot, elTxt),
+      h('span', { class: 'remoto-st' }, elDot, elTxt, h('span', { class: 'remoto-ver', title: 'Versão do app no projetor' }, APP_VERSAO)),
       selSala, ctrlMargem, btFs, btCopiar, btSair);
     const raiz = h('div', { class: 'remoto', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Telão Remoto — ' + salaNome }, elPalco, elBar);
 
