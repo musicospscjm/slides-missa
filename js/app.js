@@ -483,6 +483,94 @@
     return p;
   };
 
+  function fsRestDecodeVal(v) {
+    if (!v || typeof v !== 'object') return null;
+    if ('stringValue' in v) return v.stringValue;
+    if ('booleanValue' in v) return !!v.booleanValue;
+    if ('integerValue' in v) return Number(v.integerValue);
+    if ('doubleValue' in v) return Number(v.doubleValue);
+    if ('nullValue' in v) return null;
+    if ('timestampValue' in v) return Date.parse(v.timestampValue) || v.timestampValue;
+    if ('arrayValue' in v) {
+      const arr = (v.arrayValue && Array.isArray(v.arrayValue.values)) ? v.arrayValue.values : [];
+      return arr.map(fsRestDecodeVal);
+    }
+    if ('mapValue' in v) {
+      return fsRestDecodeFields((v.mapValue && v.mapValue.fields) || {});
+    }
+    return null;
+  }
+  function fsRestDecodeFields(fields) {
+    const out = {};
+    if (!fields || typeof fields !== 'object') return out;
+    Object.keys(fields).forEach(function (k) { out[k] = fsRestDecodeVal(fields[k]); });
+    return out;
+  }
+  function fsRestTelaoUrl(sala) {
+    const cfg = obterCredenciaisFirebase();
+    if (!cfg || !cfg.projectId || !cfg.apiKey) return '';
+    const s = String(sala || salaPadraoId()).replace(/[^A-Za-z0-9_-]/g, '') || salaPadraoId();
+    return 'https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(cfg.projectId) +
+      '/databases/(default)/documents/telao/' + encodeURIComponent(s) +
+      '?key=' + encodeURIComponent(cfg.apiKey);
+  }
+  async function fetchComTimeout(url, opts, ms) {
+    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    const tid = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, ms || 6000) : 0;
+    try {
+      const o = Object.assign({ cache: 'no-store' }, opts || {});
+      if (ctrl) o.signal = ctrl.signal;
+      return await fetch(url, o);
+    } finally {
+      if (tid) clearTimeout(tid);
+    }
+  }
+  Dados.lerTelaoRest = async function (sala) {
+    const url = fsRestTelaoUrl(sala);
+    if (!url || typeof fetch !== 'function') return { ok: false, dado: null, erro: 'no-rest' };
+    try {
+      const resp = await fetchComTimeout(url, { method: 'GET' }, 6000);
+      if (resp.status === 404) return { ok: true, dado: null };
+      if (!resp.ok) {
+        let msg = 'HTTP ' + resp.status;
+        try { const j = await resp.json(); if (j && j.error && j.error.message) msg = j.error.message; } catch (e) {}
+        return { ok: false, dado: null, status: resp.status, erro: msg };
+      }
+      const doc = await resp.json();
+      return { ok: true, dado: doc && doc.fields ? fsRestDecodeFields(doc.fields) : null };
+    } catch (e) {
+      return { ok: false, dado: null, erro: (e && e.message) || 'rede' };
+    }
+  };
+  Dados.publicarPresencaTelaoRest = async function (sala, codigoLocal) {
+    const url = fsRestTelaoUrl(sala);
+    if (!url || typeof fetch !== 'function') return { ok: false, erro: 'no-rest' };
+    const headers = { 'Content-Type': 'application/json' };
+    if (Dados.usuario && typeof Dados.usuario.getIdToken === 'function') {
+      try {
+        const tok = await Promise.race([Dados.usuario.getIdToken(), espera(2000).then(function () { return ''; })]);
+        if (tok) headers.Authorization = 'Bearer ' + tok;
+      } catch (eTok) {}
+    }
+    const body = JSON.stringify({
+      fields: {
+        ativo: { booleanValue: false },
+        codigoPareamento: { stringValue: String(codigoLocal || '') },
+        telaOnlineEm: { integerValue: String(Date.now()) }
+      }
+    });
+    try {
+      const resp = await fetchComTimeout(url, { method: 'PATCH', headers: headers, body: body }, 6000);
+      if (resp.ok) return { ok: true };
+      let msg = 'HTTP ' + resp.status;
+      let code = resp.status === 403 ? 'permission-denied' : ('http-' + resp.status);
+      try { const j = await resp.json(); if (j && j.error && j.error.message) msg = j.error.message; } catch (e) {}
+      return { ok: false, status: resp.status, code: code, erro: msg };
+    } catch (e) {
+      return { ok: false, code: 'network', erro: (e && e.message) || 'rede' };
+    }
+  };
+
   Dados.enviarTelao = async function (sala, estado, merge) {
     if (Dados.modo !== 'firebase' || !Dados.fb) return;
     const s = String(sala || salaPadraoId()).replace(/[^A-Za-z0-9_-]/g, '') || salaPadraoId();
@@ -492,6 +580,9 @@
   };
   Dados.lerTelao = async function (sala) {
     if (Dados.modo !== 'firebase' || !Dados.fb) return null;
+    // Prioriza leitura direta do servidor via HTTPS REST (imune a cache/WebChannel travado no celular)
+    const rRest = await Dados.lerTelaoRest(sala);
+    if (rRest && rRest.ok) return rRest.dado;
     const s = String(sala || salaPadraoId()).replace(/[^A-Za-z0-9_-]/g, '') || salaPadraoId();
     const ref = Dados.fb.doc('telao/' + s);
     try {
@@ -508,7 +599,13 @@
     if (Dados.modo !== 'firebase' || !Dados.fb) return function () {};
     const s = String(sala || salaPadraoId()).replace(/[^A-Za-z0-9_-]/g, '') || salaPadraoId();
     return Dados.fb.doc('telao/' + s).onSnapshot(
-      function (snap) { cb(snap.exists ? snap.data() : null); },
+      function (snap) {
+        const meta = {
+          fromCache: !!(snap.metadata && snap.metadata.fromCache),
+          hasPendingWrites: !!(snap.metadata && snap.metadata.hasPendingWrites)
+        };
+        cb(snap.exists ? snap.data() : null, meta);
+      },
       function (e) { if (onErr) onErr(e); else console.error('telao', e); }
     );
   };
@@ -555,19 +652,16 @@
               appId: fbCfg.appId || ''
             });
         Dados.fb = appFb.firestore();
-        // No iPhone (especialmente "Adicionar à Tela de Início") o WebChannel do Firestore pode travar; Long Polling resolve
+        // Configuração limpa do Firestore (o cache offline já é mantido em localStorage + Service Worker PWA,
+        // evitando travamentos de IndexedDB / synchronizeTabs no Safari do iPhone e em celulares)
         const ehIOS = /iPad|iPhone|iPod/.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
         const ehStandalone = !!(window.navigator && window.navigator.standalone) || !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
         try {
-          if (ehIOS || ehStandalone) Dados.fb.settings({ experimentalForceLongPolling: true, useFetchStreams: false });
-          else Dados.fb.settings({ experimentalAutoDetectLongPolling: true });
+          if (ehIOS || ehStandalone) Dados.fb.settings({ experimentalForceLongPolling: true, ignoreUndefinedProperties: true });
+          else Dados.fb.settings({ experimentalAutoDetectLongPolling: true, ignoreUndefinedProperties: true });
         } catch (eSet) {
-          try { Dados.fb.settings({ experimentalForceLongPolling: true }); } catch (eSet2) { /* já configurado */ }
+          try { Dados.fb.settings({ experimentalAutoDetectLongPolling: true }); } catch (eSet2) { /* já configurado */ }
         }
-        // Cache offline nativo do Firestore para manter tudo funcionando se o Wi-Fi da igreja cair
-        try {
-          Dados.fb.enablePersistence({ synchronizeTabs: true }).catch(function () {});
-        } catch (ePers) { /* ok */ }
         Dados.modo = 'firebase';
         let conectou = false;
         const primeira = function () { let ok; const p = new Promise(function (r) { ok = r; }); return { p: p, ok: ok }; };
@@ -1322,7 +1416,7 @@
     return base;
   }
   function estilo() { return Object.assign({ max: 48, maiusc: true, evitarQuebra: 0, pretoEntre: true, pretoNoFim: false, corNosSlides: true, exigirPareamento: true, transicaoSuave: true, msgEspera: paroquia().nome || 'Paróquia Sagrados Corações de Jesus e Maria' }, Dados.config && Dados.config.estilo); }
-  const APP_VERSAO = 'v9.5.1';
+  const APP_VERSAO = 'v9.5.2';
   const PAROQUIA_PADRAO = {
     appNome: 'Slides da Missa',
     nome: 'Paróquia Sagrados Corações de Jesus e Maria',
@@ -2621,16 +2715,16 @@
   function salaEstaAoVivo(d) {
     if (!d || !d.ativo) return false;
     const ref = Number(d.heartbeat || d.atualizado || 0);
-    if (!ref) return false;
+    if (!ref) return true;
     const diff = Date.now() - ref;
-    return diff > -300000 && diff < 55000;
+    return diff > -600000 && diff < 90000;
   }
   function telaoEstaOnline(d) {
     if (!d || salaEstaAoVivo(d)) return false;
     const ts = Number(d.telaOnlineEm || 0);
     if (!ts || !d.codigoPareamento) return false;
     const diff = Date.now() - ts;
-    return diff > -300000 && diff < 180000;
+    return diff > -600000 && diff < 210000;
   }
 
   function elTelaEspera(titulo, subtitulo, salaNome, codigoPin) {
@@ -2740,10 +2834,11 @@
       try { await navigator.clipboard.writeText(url); aviso('Link de ' + salaNome + ' copiado.'); }
       catch (err) { aviso('Link: ' + url); }
     } }, 'Copiar link');
+    const btRecon = h('button', { class: 'bt', type: 'button', title: 'Forçar sincronização imediata com o servidor', onclick: function (e) { e.stopPropagation(); forcarSincronizacaoTelao(); } }, '↻');
     const btSair = h('button', { class: 'bt', type: 'button', onclick: function (e) { e.stopPropagation(); fechar(); } }, 'Sair');
     const elBar = h('div', { class: 'remoto-bar' },
       h('span', { class: 'remoto-st' }, elDot, elTxt, h('span', { class: 'remoto-ver', title: 'Versão do app no projetor' }, APP_VERSAO)),
-      selSala, ctrlMargem, btFs, btCopiar, btSair);
+      selSala, ctrlMargem, btFs, btRecon, btCopiar, btSair);
     const raiz = h('div', { class: 'remoto', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Telão Remoto — ' + salaNome }, elPalco, elBar);
 
     let fechou = false;
@@ -2790,7 +2885,11 @@
     let ultimoDado = null;
     let recebeuPrimeiroSnap = false;
     let publicandoPresenca = false;
+    let pubIniTs = 0;
+    let ultimaPubOkTs = 0;
     let presencaOk = false;
+    let ultimoPushSdk = 0;
+    let consultandoRest = false;
     let ultimoEmissor = '', ultimoSeq = -1;
     let ultimaChaveRender = '';
 
@@ -2806,37 +2905,62 @@
       elTxt.textContent = salaNome + (msgExtra ? (' · ' + msgExtra) : (presencaOk ? (' · pronto p/ transmitir' + pinTxt) : (' · conectando' + pinTxt)));
     };
 
-    const publicarPresencaOciosa = function (forcar) {
+    const publicarPresencaOciosa = async function (forcar) {
       if (fechou || !recebeuPrimeiroSnap) return;
       if (ultimoDado && salaEstaAoVivo(ultimoDado)) return;
-      if (publicandoPresenca && !forcar) return;
+      const agora = Date.now();
+      if (publicandoPresenca && !forcar && (agora - pubIniTs < 8000)) return;
       publicandoPresenca = true;
-      // Sem { merge: true }: envia exatamente as 3 chaves permitidas nas regras do Firestore (funciona sem login no celular/TV Box)
-      Dados.fb.doc('telao/' + salaNorm).set({
-        ativo: false,
-        codigoPareamento: codigoLocal,
-        telaOnlineEm: Date.now()
-      }).then(function () {
-        publicandoPresenca = false;
+      pubIniTs = agora;
+      try {
+        // 1) Publica direto via HTTPS REST (imune a WebChannel/LongPolling travado no Safari/celular)
+        const rRest = await Dados.publicarPresencaTelaoRest(salaNorm, codigoLocal);
         if (fechou || (ultimoDado && salaEstaAoVivo(ultimoDado))) return;
-        presencaOk = true;
-        atualizarStatusOcioso('');
-      }).catch(function (e) {
-        publicandoPresenca = false;
-        if (fechou || (ultimoDado && salaEstaAoVivo(ultimoDado))) return;
+        if (rRest && rRest.ok) {
+          presencaOk = true;
+          ultimaPubOkTs = Date.now();
+          atualizarStatusOcioso('');
+          return;
+        }
+        // 2) Se falhou por rede/CORS no REST, tenta fallback pelo SDK do Firestore (com timeout de 5s)
+        if (!rRest || rRest.code !== 'permission-denied') {
+          try {
+            await Promise.race([
+              Dados.fb.doc('telao/' + salaNorm).set({
+                ativo: false,
+                codigoPareamento: codigoLocal,
+                telaOnlineEm: Date.now()
+              }),
+              espera(5000).then(function () { throw new Error('timeout-sdk'); })
+            ]);
+            if (fechou || (ultimoDado && salaEstaAoVivo(ultimoDado))) return;
+            presencaOk = true;
+            ultimaPubOkTs = Date.now();
+            atualizarStatusOcioso('');
+            return;
+          } catch (eSdk) {
+            if (eSdk && eSdk.code === 'permission-denied') {
+              presencaOk = false;
+              atualizarStatusOcioso('aguardando liberação (regra Firestore)');
+              return;
+            }
+          }
+        }
         presencaOk = false;
-        console.warn('presenca telao', e);
-        if (e && e.code === 'permission-denied') {
-          atualizarStatusOcioso('aguardando liberação (atualize firestore.rules ou aguarde 60s)');
+        if (rRest && rRest.code === 'permission-denied') {
+          atualizarStatusOcioso('aguardando liberação (aguarde 60s ou revise Regras)');
         } else {
           atualizarStatusOcioso('sem sinal — tentando reconectar…');
         }
-      });
+      } finally {
+        publicandoPresenca = false;
+      }
     };
 
-    const desenharEstado = function (d, doServidor) {
+    const desenharEstado = function (d, doServidor, viaSdk) {
       if (fechou) return;
       if (doServidor) recebeuPrimeiroSnap = true;
+      if (viaSdk) ultimoPushSdk = Date.now();
       ultimoDado = d;
       const vivo = salaEstaAoVivo(d);
       if (vivo && d.emissorId && typeof d.seq === 'number') {
@@ -2856,7 +2980,7 @@
           montarComFade(elTelaEspera(estilo().msgEspera || paroquia().nome || PAROQUIA_PADRAO.nome, salaNome + ' · Telão pronto', salaNome, pinExibir), usarFade);
         }
         if (recebeuPrimeiroSnap) {
-          const precisaPublicar = !d || d.ativo || d.codigoPareamento !== codigoLocal || !d.telaOnlineEm || (Date.now() - Number(d.telaOnlineEm) > 22000);
+          const precisaPublicar = !d || d.ativo || d.codigoPareamento !== codigoLocal || !d.telaOnlineEm || (Date.now() - Number(d.telaOnlineEm) > 22000) || (Date.now() - ultimaPubOkTs > 22000);
           if (precisaPublicar) publicarPresencaOciosa(false);
           else { presencaOk = true; atualizarStatusOcioso(''); }
         } else {
@@ -2897,19 +3021,41 @@
       }
     };
 
+    const consultarServidorRest = async function (forcarPub) {
+      if (fechou || consultandoRest) return;
+      consultandoRest = true;
+      try {
+        const res = await Dados.lerTelaoRest(salaNorm);
+        if (fechou) return;
+        if (res && res.ok) {
+          desenharEstado(res.dado, true, false);
+          if (forcarPub && !(res.dado && salaEstaAoVivo(res.dado))) {
+            publicarPresencaOciosa(true);
+          }
+        } else if (!recebeuPrimeiroSnap) {
+          atualizarStatusOcioso('sem sinal — tentando reconectar…');
+        }
+      } finally {
+        consultandoRest = false;
+      }
+    };
+
+    const forcarSincronizacaoTelao = function () {
+      mostrarBar();
+      atualizarStatusOcioso('sincronizando…');
+      consultarServidorRest(true);
+    };
+
     const aoVis = function () {
       if (document.visibilityState === 'visible') {
         pedirWake();
-        if (recebeuPrimeiroSnap && !(ultimoDado && salaEstaAoVivo(ultimoDado))) {
-          publicarPresencaOciosa(true);
-        }
+        consultarServidorRest(true);
       }
     };
     document.addEventListener('visibilitychange', aoVis);
 
     const aoOnlineRemoto = function () {
-      if (ultimoDado && salaEstaAoVivo(ultimoDado)) desenharEstado(ultimoDado, true);
-      else if (recebeuPrimeiroSnap) publicarPresencaOciosa(true);
+      consultarServidorRest(true);
     };
     const aoOfflineRemoto = function () {
       presencaOk = false;
@@ -2919,36 +3065,42 @@
     window.addEventListener('online', aoOnlineRemoto);
     window.addEventListener('offline', aoOfflineRemoto);
 
-    // Desenha tela de espera inicial sem gravar no Firestore antes do 1º snapshot (não derruba transmissão ativa)
-    desenharEstado(null, false);
+    // Desenha tela de espera inicial e busca imediatamente o estado real do servidor via HTTPS REST
+    desenharEstado(null, false, false);
+    consultarServidorRest(false);
 
-    // A cada 20s renova presença ociosa ou libera transmissão travada (>55s sem heartbeat)
-    const intPresenca = setInterval(function () {
-      if (fechou || !recebeuPrimeiroSnap) return;
-      if (ultimoDado && ultimoDado.ativo && !salaEstaAoVivo(ultimoDado)) {
-        desenharEstado(ultimoDado, true);
-      } else if (!(ultimoDado && salaEstaAoVivo(ultimoDado))) {
-        publicarPresencaOciosa(false);
-      }
-    }, 20000);
-
-    const unsub = Dados.ouvirTelao(salaNorm, function (d) {
-      desenharEstado(d, true);
+    // Listener em tempo real do SDK (transições instantâneas <100ms quando o stream está ativo)
+    const unsub = Dados.ouvirTelao(salaNorm, function (d, meta) {
+      if (meta && meta.fromCache) return;
+      desenharEstado(d, true, true);
     }, function (e) {
-      if (e && e.code === 'permission-denied') {
-        aviso('Falta liberar a coleção "telao" nas Regras do Firestore no painel do Firebase.', 'erro');
-      } else {
-        aviso('Erro na conexão do Telão Remoto. Tentando reconectar…', 'erro');
-      }
+      console.warn('ouvirTelao sdk', e);
     });
 
-    // Garantia extra no iPhone/celular: se o stream inicial demorar >3s, busca estado direto do servidor
-    const tInitServer = setTimeout(function () {
-      if (fechou || recebeuPrimeiroSnap) return;
-      Dados.lerTelao(salaNorm).then(function (d) {
-        if (!fechou && !recebeuPrimeiroSnap) desenharEstado(d, true);
-      }).catch(function () {});
-    }, 3000);
+    // Watchdog inteligente (a cada 2,5s):
+    // - Enquanto ocioso: verifica via REST se alguém começou a transmitir + renova presença a cada 20s
+    // - Enquanto ao vivo: se o stream SDK estiver mudo >12s (comum no Safari/iPhone), mantém sincronizado via REST!
+    let tickSync = 0;
+    const intPresenca = setInterval(function () {
+      if (fechou) return;
+      tickSync++;
+      const vivo = !!(ultimoDado && salaEstaAoVivo(ultimoDado));
+      if (!recebeuPrimeiroSnap) {
+        consultarServidorRest(false);
+        return;
+      }
+      if (!vivo) {
+        consultarServidorRest(false);
+        if (tickSync % 8 === 0 || !presencaOk || (Date.now() - ultimaPubOkTs > 22000)) {
+          publicarPresencaOciosa(false);
+        }
+      } else {
+        if (Date.now() - ultimoPushSdk > 12000) {
+          consultarServidorRest(false);
+        }
+      }
+    }, 2500);
+    const tInitServer = 0;
 
     const aoTecla = function (e) {
       if ((e.key === 'f' || e.key === 'F') && suportaFs) { e.preventDefault(); toggleFs(); }
@@ -3259,6 +3411,9 @@
           const payload = montarPayloadRemoto(true);
           try {
             await Dados.enviarTelao(st.salaAtual, payload);
+            st.txConfirmadoIdx = Number(payload.idx);
+            st.txConfirmadoBlk = !!payload.blackout;
+            atualizarContadorAr();
             if (falhasRemoto > 0) {
               falhasRemoto = 0;
               elAvisoVivo.className = 'palco-aviso-vivo oculto';
@@ -3379,7 +3534,7 @@
         st.heartbeatInt = setInterval(function () {
           if (!st.transmitindo) return;
           Dados.enviarTelao(st.salaAtual, { heartbeat: Date.now() }, true).catch(function () {});
-        }, 20000);
+        }, 15000);
         agendarEnvioRemoto();
         aviso('Transmitindo ao vivo para ' + nomeDaSala(st.salaAtual) + '!');
       } else {
@@ -3393,8 +3548,10 @@
       const salas = salasTelao();
       let modalAberto = true;
       const unsubs = [];
+      let intPollSalas = 0;
       const limparOuvintes = function () {
         modalAberto = false;
+        if (intPollSalas) { clearInterval(intPollSalas); intPollSalas = 0; }
         while (unsubs.length) {
           const u = unsubs.pop();
           try { u(); } catch (e) {}
@@ -3524,15 +3681,24 @@
       wrap.appendChild(lista);
       desenharListaSalas();
 
-      // Escuta em tempo real cada sala enquanto o modal estiver aberto
+      // Escuta em tempo real + consulta direta ao servidor a cada 3s enquanto o modal estiver aberto
       estados.forEach(function (item) {
-        const u = Dados.ouvirTelao(item.sala.id, function (novoD) {
-          if (!modalAberto) return;
+        const u = Dados.ouvirTelao(item.sala.id, function (novoD, meta) {
+          if (!modalAberto || (meta && meta.fromCache)) return;
           item.dado = novoD;
           desenharListaSalas();
         }, function () {});
         unsubs.push(u);
       });
+      intPollSalas = setInterval(function () {
+        if (!modalAberto) return;
+        Promise.all(estados.map(async function (item) {
+          const r = await Dados.lerTelaoRest(item.sala.id);
+          if (r && r.ok) item.dado = r.dado;
+        })).then(function () {
+          if (modalAberto) desenharListaSalas();
+        }).catch(function () {});
+      }, 3000);
     };
 
     const abrirModalAlertaPalco = function () {

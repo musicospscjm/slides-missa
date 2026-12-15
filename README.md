@@ -136,6 +136,10 @@ Sistema web completo (PWA) para **montagem de slides litúrgicos (`.pptx`)**, **
 
 ## 📝 Histórico de Versões
 
+- **v9.5.2:** **Correção definitiva de sincronização do Telão Remoto no celular (iPhone/Android) e TV Box**:
+  - Removido `enablePersistence({ synchronizeTabs: true })` (que travava streams `onSnapshot` e filas de escrita no Safari mobile; o cache offline continua garantido via `localStorage` + Service Worker).
+  - Adicionada camada híbrida **Firestore REST API + SDK** no Telão Remoto: presença ociosa publicada direto via HTTPS `PATCH` (sem deadlock de cache/WebChannel), botão `↻` de sincronização manual na barra do Telão e watchdog automático (2,5s) que mantém os slides sincronizados mesmo se o navegador mobile derrubar o stream em tempo real.
+  - Modal *Transmitir Telão* no Modo Palco agora consulta o servidor via REST a cada 3s em paralelo ao `onSnapshot`, detectando celulares e projetores imediatamente.
 - **v9.5.1:** Correção de emergência em 4 quebras de linha literais dentro de strings no `js/app.js` (Tour/FAQ da v9.5) que impediam o carregamento inicial da tela.
 - **v9.5:** **Personalização 100% dinâmica da Paróquia, Novo Caderno de Cifras e Central de Ajuda + Tour Interativo Completo**:
   - *Identidade da Paróquia (sem alterar a base):* favicon da aba, Manuais, Guia de Bolso, Mensagens de WhatsApp, Tela de Espera e todos os formatos do Caderno de Cifras agora puxam automaticamente nome, subtítulo, link oficial, salas e brasão de *Ajustes → ⛪ Paróquia*.
