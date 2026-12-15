@@ -846,7 +846,7 @@
     pinsMissa: lerSessao('pinsMissa', {}) || {},
     ocultarFixas: !!lerLocal('ocultarFixas', false),
     banco: { categoria: 'musicas', busca: '', parte: '', tempo: '', cifraFiltro: '', sel: '', rascunho: null, sujo: false, modo: 'slides', tomTeste: '' },
-    cifrasOp: Object.assign({ tam: 'normal', colunas: 1, quebra: false, incluirSemCifra: false }, lerLocal('cifrasOp', null) || {}),
+    cifrasOp: Object.assign({ tam: 'normal', colunas: 1, quebra: false, incluirSemCifra: false, indice: true, mostrarObs: true, soLetra: false }, lerLocal('cifrasOp', null) || {}),
     palcoOp: Object.assign({ fs: 16, colunas: 1, vel: 2, seguir: true }, lerLocal('palcoOp', null) || {}),
     importar: { arquivos: [] }
   };
@@ -1322,7 +1322,7 @@
     return base;
   }
   function estilo() { return Object.assign({ max: 48, maiusc: true, evitarQuebra: 0, pretoEntre: true, pretoNoFim: false, corNosSlides: true, exigirPareamento: true, transicaoSuave: true, msgEspera: paroquia().nome || 'Paróquia Sagrados Corações de Jesus e Maria' }, Dados.config && Dados.config.estilo); }
-  const APP_VERSAO = 'v9.4';
+  const APP_VERSAO = 'v9.5';
   const PAROQUIA_PADRAO = {
     appNome: 'Slides da Missa',
     nome: 'Paróquia Sagrados Corações de Jesus e Maria',
@@ -1334,6 +1334,24 @@
   let BRASAO_PADRAO_SRC = '';
   function paroquia() {
     return Object.assign({}, PAROQUIA_PADRAO, (Dados.config && Dados.config.paroquia) || {});
+  }
+  function siteOficialUrl() {
+    const bruto = String(paroquia().site || PAROQUIA_PADRAO.site || '').trim();
+    if (!bruto) return PAROQUIA_PADRAO.site;
+    const comProto = /^https?:\/\//i.test(bruto) ? bruto : ('https://' + bruto);
+    return comProto.replace(/\/+$/, '') + '/';
+  }
+  function siteOficialCurto() {
+    return siteOficialUrl().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+  }
+  function linkTelaoPrincipal() {
+    return siteOficialUrl() + '#telao/' + salaPadraoId();
+  }
+  function brasaoAtualSrc() {
+    const pq = paroquia();
+    if (pq.brasao && pq.brasao.indexOf('data:image/') === 0) return pq.brasao;
+    const img = $('#brasao');
+    return img ? (img.src || '') : '';
   }
   function temaEfetivo() {
     const loc = lerLocal('tema', '');
@@ -1358,11 +1376,17 @@
   function aplicarIdentidade() {
     const pq = paroquia();
     const imgBr = $('#brasao');
+    let srcBrasao = '';
     if (imgBr) {
       if (!BRASAO_PADRAO_SRC) BRASAO_PADRAO_SRC = imgBr.src;
-      const srcAlvo = (pq.brasao && pq.brasao.indexOf('data:image/') === 0) ? pq.brasao : BRASAO_PADRAO_SRC;
-      if (srcAlvo && imgBr.src !== srcAlvo) imgBr.src = srcAlvo;
+      srcBrasao = (pq.brasao && pq.brasao.indexOf('data:image/') === 0) ? pq.brasao : BRASAO_PADRAO_SRC;
+      if (srcBrasao && imgBr.src !== srcBrasao) imgBr.src = srcBrasao;
       imgBr.alt = 'Brasão — ' + (pq.nome || PAROQUIA_PADRAO.nome);
+    }
+    if (srcBrasao) {
+      document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]').forEach(function (lk) {
+        if (lk.getAttribute('href') !== srcBrasao) lk.setAttribute('href', srcBrasao);
+      });
     }
     const elTit = $('.marca-txt strong');
     if (elTit) elTit.textContent = pq.appNome || PAROQUIA_PADRAO.appNome;
@@ -2164,27 +2188,47 @@
     abrirJanela('Cifra · ' + (itAtual.titulo || 'Sem nome'), cont, { larga: true });
   }
 
-  /** músicas ativas da missa para o caderno de cifras */
-  function musicasParaCifras(m, incluirSemCifra) {
+  /** músicas ativas da missa para o caderno de cifras (usa apenas dados existentes — sem alterar a base) */
+  function musicasParaCifras(m, incluirSemCifra, caposMapa) {
     const uso = usoDosItens(), comCifra = [], semCifra = [];
+    const capos = caposMapa || {};
     roteiro().forEach(function (p) {
       const r = resolver(p, m, uso);
       if (!r.ativo) return;
       const cf = cifraDaParte(p, m, r);
       if (!cf) return;
+      const obsItem = (cf.item && cf.item.obs) ? String(cf.item.obs).trim() : '';
+      const linkItem = (cf.item && cf.item.link) ? normalizarLinkMidia(cf.item.link) : '';
       if (cf.cifra && cf.cifra.trim()) {
         const tomOrig = cf.tomOrig;
         const tomAtual = tomDaParte(p, m, { tom: tomOrig, cifra: cf.cifra });
-        const textoFinal = (tomOrig && tomAtual) ? C.transporCifra(cf.cifra, tomOrig, tomAtual) : cf.cifra;
-        comCifra.push({ parte: p, parteNome: p.nome, item: cf.item, origem: cf.origem, titulo: cf.titulo, tomOrig: tomOrig, tomAtual: tomAtual, cifraBase: cf.cifra, textoFinal: textoFinal, semCifra: false });
+        const capo = Number(capos[p.k] || 0);
+        const tomForma = (capo && tomAtual) ? C.deslocarTom(tomAtual, -capo) : '';
+        const tomAlvo = (capo && tomForma) ? tomForma : tomAtual;
+        const textoFinal = (tomOrig && tomAlvo) ? C.transporCifra(cf.cifra, tomOrig, tomAlvo) : cf.cifra;
+        comCifra.push({
+          parte: p, parteNome: p.nome, item: cf.item, origem: cf.origem,
+          titulo: cf.titulo, tomOrig: tomOrig, tomAtual: tomAtual,
+          capo: capo, tomForma: tomForma, obs: obsItem, link: linkItem,
+          cifraBase: cf.cifra, textoFinal: textoFinal, semCifra: false
+        });
       } else if (cf.origem === 'item' && !p.fixo) {
-        semCifra.push({ parte: p, parteNome: p.nome, item: cf.item, origem: 'item', titulo: cf.titulo, tomOrig: '', tomAtual: '', cifraBase: C.textoPuro(cf.item.texto), textoFinal: C.textoPuro(cf.item.texto), semCifra: true });
+        semCifra.push({
+          parte: p, parteNome: p.nome, item: cf.item, origem: 'item',
+          titulo: cf.titulo, tomOrig: '', tomAtual: '', capo: 0, tomForma: '',
+          obs: obsItem, link: linkItem,
+          cifraBase: C.textoPuro(cf.item.texto), textoFinal: C.textoPuro(cf.item.texto), semCifra: true
+        });
       } else if (cf.origem === 'texto' && (p.k === 'salmo' || p.k === 'aclamacao') && r.texto.trim()) {
-        semCifra.push({ parte: p, parteNome: p.nome, item: null, origem: 'texto', titulo: cf.titulo, tomOrig: '', tomAtual: '', cifraBase: C.textoPuro(r.texto), textoFinal: C.textoPuro(r.texto), semCifra: true });
+        semCifra.push({
+          parte: p, parteNome: p.nome, item: null, origem: 'texto',
+          titulo: cf.titulo, tomOrig: '', tomAtual: '', capo: 0, tomForma: '',
+          obs: '', link: '',
+          cifraBase: C.textoPuro(r.texto), textoFinal: C.textoPuro(r.texto), semCifra: true
+        });
       }
     });
     if (!incluirSemCifra) return { musicas: comCifra, faltando: semCifra };
-    // mantém a ordem do roteiro quando inclui as sem cifra
     const todas = [];
     const mapa = new Map();
     comCifra.forEach(function (x) { mapa.set(x.parte.k, x); });
@@ -2198,38 +2242,86 @@
     limpa(area);
     const corHex = '#' + (C.COR_PRINT[caderno.cor] || C.COR_PRINT.verde);
     area.style.setProperty('--imp-cor', corHex);
-    area.appendChild(h('header', { class: 'imp-cab' },
-      h('div', { class: 'imp-par' }, paroquia().nome || 'Paróquia Sagrados Corações de Jesus e Maria'),
-      h('h1', null, caderno.titulo || 'Missa'),
-      h('div', { class: 'imp-sub' }, (caderno.dataBR ? caderno.dataBR + ' · ' : '') + 'Caderno de Cifras')));
-    const corpo = h('div', { class: 'imp-corpo tam-' + op.tam + (op.colunas === 2 ? ' duas-col' : '') });
+    const soLetra = !!op.soLetra;
+    const comIndice = op.indice !== false;
+    const comObs = op.mostrarObs !== false;
+    const subPartes = [caderno.dataBR, caderno.ministerio, caderno.tempoNome, soLetra ? 'Caderno de Letras (Cantores)' : 'Caderno de Cifras'].filter(Boolean);
+
+    area.appendChild(h('header', { class: 'imp-cab imp-cab-flex' },
+      caderno.brasao ? h('img', { class: 'imp-brasao', src: caderno.brasao, alt: '' }) : null,
+      h('div', { class: 'imp-cab-txt' },
+        h('div', { class: 'imp-par' }, (caderno.paroquiaNome || paroquia().nome) + (caderno.paroquiaSub ? (' · ' + caderno.paroquiaSub) : '')),
+        h('h1', null, caderno.titulo || 'Missa'),
+        h('div', { class: 'imp-sub' }, subPartes.join(' · ')))));
+
+    if (comIndice && caderno.musicas.length > 1) {
+      area.appendChild(h('section', { class: 'imp-indice' },
+        h('div', { class: 'imp-indice-tit' }, 'Ordem dos cantos (' + caderno.musicas.length + ')'),
+        h('div', { class: 'imp-indice-grid' },
+          caderno.musicas.map(function (m, i) {
+            const num = String(i + 1).padStart(2, '0');
+            const tm = (!soLetra && !m.semCifra && m.tomAtual)
+              ? (m.capo && m.tomForma ? (m.tomAtual + ' · Capo ' + m.capo) : m.tomAtual)
+              : (m.semCifra ? 'letra' : '');
+            return h('div', { class: 'imp-indice-item' },
+              h('span', { class: 'imp-indice-n' }, num),
+              h('span', { class: 'imp-indice-p' }, m.parteNome),
+              h('strong', { class: 'imp-indice-m' }, m.titulo || 'Sem nome'),
+              tm ? h('span', { class: 'imp-indice-t' }, tm) : null);
+          }))));
+    }
+
+    const corpo = h('div', { class: 'imp-corpo tam-' + (op.tam || 'normal') + (op.colunas === 2 ? ' duas-col' : '') + (soLetra ? ' so-letra' : '') });
     caderno.musicas.forEach(function (m, idx) {
+      const num = String(idx + 1).padStart(2, '0');
+      const tomBadge = (!soLetra && !m.semCifra && m.tomAtual)
+        ? (m.capo && m.tomForma
+          ? ('Tom: ' + m.tomAtual + ' · Capo ' + m.capo + ' (formato ' + m.tomForma + ')')
+          : ('Tom: ' + m.tomAtual + (m.tomOrig && m.tomOrig !== m.tomAtual ? ' (orig. ' + m.tomOrig + ')' : '')))
+        : '';
       const sec = h('section', { class: 'imp-musica' + (op.quebra && idx > 0 ? ' quebra' : '') },
         h('div', { class: 'imp-musica-cab' },
-          h('div', null, h('div', { class: 'imp-musica-parte' }, m.parteNome), h('div', { class: 'imp-musica-tit' }, m.titulo)),
-          m.tomAtual ? h('div', { class: 'imp-musica-tom' }, 'Tom: ' + m.tomAtual + (m.tomOrig && m.tomOrig !== m.tomAtual ? ' (orig. ' + m.tomOrig + ')' : '')) : null));
-      // divide em estrofes para que o navegador não quebre uma estrofe no meio da folha
-      String(m.textoFinal || '').replace(/\r\n?/g, '\n').replace(/\s+$/, '').split(/\n\s*\n/).forEach(function (est) {
+          h('div', null,
+            h('div', { class: 'imp-musica-parte' }, num + ' · ' + m.parteNome),
+            h('div', { class: 'imp-musica-tit' }, m.titulo || 'Sem nome')),
+          tomBadge ? h('div', { class: 'imp-musica-tom' }, tomBadge) : null),
+        (comObs && m.obs && m.obs.trim()) ? h('div', { class: 'imp-musica-obs' }, '↳ ' + m.obs.trim()) : null);
+      const corpoTxt = (soLetra && !m.semCifra) ? C.cifraParaSoLetra(m.textoFinal || '') : (m.textoFinal || '');
+      String(corpoTxt).replace(/\r\n?/g, '\n').replace(/\s+$/, '').split(/\n\s*\n/).forEach(function (est) {
         if (!est.trim()) return;
         sec.appendChild(h('div', { class: 'imp-bloco' }, elCifraPre(est, 'imp-pre')));
       });
       corpo.appendChild(sec);
     });
     area.appendChild(corpo);
+    area.appendChild(h('footer', { class: 'imp-rod' }, (caderno.paroquiaNome || paroquia().nome) + ' · ' + (caderno.titulo || 'Missa') + ' · ' + (caderno.appNome || paroquia().appNome)));
   }
 
   function abrirCadernoCifras() {
     const m = S.missa; if (!m) return;
     const op = S.cifrasOp;
     if (!op.vista) op.vista = 'split';
+    if (typeof op.indice !== 'boolean') op.indice = true;
+    if (typeof op.mostrarObs !== 'boolean') op.mostrarObs = true;
+    if (typeof op.soLetra !== 'boolean') op.soLetra = false;
     const salvarOp = function () { gravarLocal('cifrasOp', op); };
+    const capos = Object.assign({}, lerLocal('palcoCapos_' + m.id, {}) || {});
+    const salvarCapos = function () { gravarLocal('palcoCapos_' + m.id, capos); };
     const cont = h('div', { class: 'caderno' });
     let selParte = '';
 
     const montarCaderno = function () {
-      const dados = musicasParaCifras(m, op.incluirSemCifra);
+      const pq = paroquia();
+      const dados = musicasParaCifras(m, op.incluirSemCifra, capos);
+      const tInfo = m.tempo && TEMPOS_MAP[m.tempo];
       return {
+        paroquiaNome: pq.nome || PAROQUIA_PADRAO.nome,
+        paroquiaSub: pq.subtitulo || '',
+        appNome: pq.appNome || PAROQUIA_PADRAO.appNome,
+        brasao: brasaoAtualSrc(),
         titulo: m.titulo || 'Missa',
+        ministerio: m.ministerio || '',
+        tempoNome: tInfo ? tInfo.nome : '',
         data: m.data || '',
         dataBR: dataBR(m.data),
         cor: m.cor || 'verde',
@@ -2240,23 +2332,47 @@
 
     const criarControlesMusica = function (x) {
       const ctrl = h('div', { class: 'caderno-musica-ctrl' });
-      if (!x.semCifra) {
+      if (!x.semCifra && !op.soLetra) {
         const fonte = x.item || { titulo: x.titulo, tom: x.tomOrig, cifra: x.cifraBase };
         const ct = controleTomParte(x.parte, m, fonte, false, function () { desenhar(); desenharRoteiro(); });
         if (ct) ctrl.appendChild(ct);
+        if (x.tomAtual) {
+          const capoAt = Number(capos[x.parte.k] || 0);
+          ctrl.appendChild(h('select', {
+            class: 'sel-capo' + (capoAt ? ' ativo' : ''),
+            'aria-label': 'Capotraste (salvo só neste aparelho)',
+            title: 'Mostra e exporta os acordes com capotraste sem alterar o tom salvo na missa',
+            onchange: function (e) {
+              const v = Number(e.target.value) || 0;
+              if (v) capos[x.parte.k] = v; else delete capos[x.parte.k];
+              salvarCapos();
+              desenhar();
+            }
+          }, [0, 1, 2, 3, 4, 5, 6, 7].map(function (n) {
+            return h('option', { value: String(n), selected: n === capoAt }, n === 0 ? 'Capo' : ('Capo ' + n));
+          })));
+        }
         if (x.tomOrig && x.tomAtual && x.tomAtual !== x.tomOrig) {
           ctrl.appendChild(h('button', { class: 'bt quieto mini', type: 'button', title: 'Voltar para o tom original (' + x.tomOrig + ')', onclick: function () {
             if (m.tons) delete m.tons[x.parte.k]; missaMudou(); desenhar(); desenharRoteiro();
-          } }, 'Original (' + x.tomOrig + ')'));
+          } }, 'Orig. ' + x.tomOrig));
         }
-      } else {
+      } else if (x.semCifra) {
         ctrl.appendChild(h('span', { class: 'etiqueta' }, 'sem cifra · só letra'));
+      }
+      if (x.link) {
+        ctrl.appendChild(h('a', { class: 'bt quieto mini', href: x.link, target: '_blank', rel: 'noopener noreferrer', title: 'Ouvir referência em nova aba' }, '▶ Ouvir'));
       }
       ctrl.appendChild(h('button', { class: 'bt quieto mini', type: 'button', onclick: function () {
         if (x.item) abrirCifraDoItem(x.item, function () { abrirCadernoCifras(); });
         else abrirCifraDaParte(x.parte, function () { abrirCadernoCifras(); });
       } }, x.semCifra ? 'Adicionar cifra' : 'Editar'));
       return ctrl;
+    };
+
+    const textoExibicaoMusica = function (x) {
+      if (op.soLetra && !x.semCifra) return C.cifraParaSoLetra(x.textoFinal || '');
+      return x.textoFinal || '';
     };
 
     const desenhar = function () {
@@ -2267,6 +2383,8 @@
       const cad = montarCaderno();
       const temAlgo = cad.musicas.length > 0;
       if (temAlgo && !cad.musicas.some(function (x) { return x.parte.k === selParte; })) selParte = cad.musicas[0].parte.k;
+      const expOpt = { tam: op.tam, colunas: op.colunas, quebra: op.quebra, indice: op.indice, mostrarObs: op.mostrarObs, soLetra: op.soLetra };
+      const prefArq = op.soLetra ? 'Letras - ' : 'Cifras - ';
 
       const baixarDocx = async function (ev) {
         if (!temAlgo) { aviso('Nenhuma cifra para baixar ainda.', 'erro'); return; }
@@ -2274,45 +2392,54 @@
         const bt = ev.currentTarget, txtOrig = bt.textContent;
         bt.disabled = true; bt.textContent = 'Gerando .docx…';
         try {
-          const blob = await C.gerarDocxCifras(cad, { JSZip: window.JSZip, tam: op.tam, colunas: op.colunas, quebra: op.quebra, tipo: 'blob' });
-          const nome = nomeSeguro('Cifras - ' + (m.titulo || 'Missa') + (m.data ? ' - ' + m.data : '')) + '.docx';
+          const blob = await C.gerarDocxCifras(cad, Object.assign({ JSZip: window.JSZip, tipo: 'blob' }, expOpt));
+          const nome = nomeSeguro(prefArq + (m.titulo || 'Missa') + (m.data ? ' - ' + m.data : '')) + '.docx';
           if (S.missaSuja) salvarMissaDepois.agora();
-          if (await entregarArquivo(nome, blob)) aviso('Cifras prontas: ' + nome);
+          if (await entregarArquivo(nome, blob)) aviso('Caderno Word pronto: ' + nome);
         } catch (e) { console.error(e); aviso('Não foi possível gerar o arquivo .docx.', 'erro'); }
         finally { bt.disabled = false; bt.textContent = txtOrig; }
       };
       const baixarHtml = async function () {
         if (!temAlgo) { aviso('Nenhuma cifra para baixar ainda.', 'erro'); return; }
-        const html = C.gerarHtmlCifras(cad, { tam: op.tam, colunas: op.colunas, quebra: op.quebra });
-        const nome = nomeSeguro('Cifras - ' + (m.titulo || 'Missa') + (m.data ? ' - ' + m.data : '')) + '.html';
-        if (await entregarArquivo(nome, new Blob([html], { type: 'text/html;charset=utf-8' }))) aviso('Caderno interativo pronto: ' + nome);
+        const html = C.gerarHtmlCifras(cad, expOpt);
+        const nome = nomeSeguro(prefArq + (m.titulo || 'Missa') + (m.data ? ' - ' + m.data : '')) + '.html';
+        if (await entregarArquivo(nome, new Blob([html], { type: 'text/html;charset=utf-8' }))) aviso('Caderno interativo offline pronto: ' + nome);
       };
       const baixarTxt = async function () {
         if (!temAlgo) { aviso('Nenhuma cifra para baixar ainda.', 'erro'); return; }
-        const txt = C.gerarTxtCifras(cad);
-        const nome = nomeSeguro('Cifras - ' + (m.titulo || 'Missa') + (m.data ? ' - ' + m.data : '')) + '.txt';
+        const txt = C.gerarTxtCifras(cad, expOpt);
+        const nome = nomeSeguro(prefArq + (m.titulo || 'Missa') + (m.data ? ' - ' + m.data : '')) + '.txt';
         if (await entregarArquivo(nome, new Blob([txt], { type: 'text/plain;charset=utf-8' }))) aviso('Arquivo .txt pronto: ' + nome);
       };
       const imprimirPdf = function () {
         if (!temAlgo) { aviso('Nenhuma cifra para imprimir.', 'erro'); return; }
         prepararImpressaoCifras(cad, op);
         const titOrig = document.title;
-        document.title = nomeSeguro('Cifras - ' + (m.titulo || 'Missa') + (m.data ? ' - ' + m.data : ''));
+        document.title = nomeSeguro(prefArq + (m.titulo || 'Missa') + (m.data ? ' - ' + m.data : ''));
         const restaurar = function () { document.title = titOrig; window.removeEventListener('afterprint', restaurar); };
         window.addEventListener('afterprint', restaurar);
         window.print();
       };
       const copiarTudo = async function () {
         if (!temAlgo) { aviso('Nenhuma cifra para copiar.', 'erro'); return; }
-        const txt = C.gerarTxtCifras(cad);
-        try { await navigator.clipboard.writeText(txt); aviso('Cifras copiadas para a área de transferência.'); }
+        const txt = C.gerarTxtCifras(cad, expOpt);
+        try { await navigator.clipboard.writeText(txt); aviso((op.soLetra ? 'Letras' : 'Cifras') + ' copiadas para a área de transferência.'); }
         catch (e) { aviso('Não foi possível copiar automaticamente. Use Baixar .txt.', 'erro'); }
       };
 
+      const metaResumo = [cad.dataBR, cad.ministerio, cad.tempoNome, plural(cad.musicas.length, 'canto', 'cantos')].filter(Boolean).join(' · ');
+      const temCapoAtivo = Object.keys(capos).length > 0;
+      cont.appendChild(h('div', { class: 'caderno-resumo' },
+        cad.brasao ? h('img', { class: 'caderno-resumo-brasao', src: cad.brasao, alt: '' }) : null,
+        h('div', { class: 'caderno-resumo-txt' },
+          h('small', null, cad.paroquiaNome),
+          h('strong', null, cad.titulo),
+          h('span', null, metaResumo + (temCapoAtivo && !op.soLetra ? ' · Capotraste ativo' : '')))));
+
       cont.appendChild(h('div', { class: 'caderno-acoes' },
-        h('button', { class: 'bt primario', type: 'button', disabled: !temAlgo, onclick: baixarDocx }, 'Baixar .docx (Word)'),
-        h('button', { class: 'bt', type: 'button', disabled: !temAlgo, onclick: imprimirPdf }, 'Imprimir / Salvar PDF'),
-        h('button', { class: 'bt', type: 'button', disabled: !temAlgo, onclick: baixarHtml }, 'Baixar .html (tablet/celular)'),
+        h('button', { class: 'bt primario', type: 'button', disabled: !temAlgo, onclick: imprimirPdf }, '🖨️ Imprimir / PDF'),
+        h('button', { class: 'bt', type: 'button', disabled: !temAlgo, onclick: baixarDocx }, '📄 Baixar .docx (Word)'),
+        h('button', { class: 'bt', type: 'button', disabled: !temAlgo, title: 'Arquivo único offline com transposição, Capo, Só letra e auto-rolagem no tablet/celular', onclick: baixarHtml }, '📱 Caderno .html (offline)'),
         h('button', { class: 'bt', type: 'button', disabled: !temAlgo, onclick: baixarTxt }, 'Baixar .txt'),
         h('button', { class: 'bt quieto', type: 'button', disabled: !temAlgo, onclick: copiarTudo }, 'Copiar texto')));
 
@@ -2326,7 +2453,13 @@
           h('select', { onchange: function (e) { op.colunas = +e.target.value; salvarOp(); desenhar(); } },
             h('option', { value: '1', selected: op.colunas !== 2 }, '1 coluna'),
             h('option', { value: '2', selected: op.colunas === 2 }, '2 colunas'))),
-        h('label', null, h('input', { type: 'checkbox', checked: !!op.quebra, onchange: function (e) { op.quebra = e.target.checked; salvarOp(); } }), 'Nova página por música'),
+        h('label', { title: 'Inclui uma tabela compacta no início com a ordem dos cantos e tons' },
+          h('input', { type: 'checkbox', checked: op.indice !== false, onchange: function (e) { op.indice = e.target.checked; salvarOp(); } }), 'Índice no topo'),
+        h('label', { title: 'Exibe as observações da música cadastradas no Banco logo abaixo do título' },
+          h('input', { type: 'checkbox', checked: op.mostrarObs !== false, onchange: function (e) { op.mostrarObs = e.target.checked; salvarOp(); desenhar(); } }), 'Observações'),
+        h('label', null, h('input', { type: 'checkbox', checked: !!op.quebra, onchange: function (e) { op.quebra = e.target.checked; salvarOp(); } }), '1 música/pág.'),
+        h('label', { title: 'Remove os acordes e gera um caderno limpo só com as letras para cantores e salmistas' },
+          h('input', { type: 'checkbox', checked: !!op.soLetra, onchange: function (e) { op.soLetra = e.target.checked; salvarOp(); desenhar(); } }), '🎤 Só letra'),
         cad.faltando.length ? h('label', null, h('input', { type: 'checkbox', checked: !!op.incluirSemCifra, onchange: function (e) { op.incluirSemCifra = e.target.checked; salvarOp(); desenhar(); } }), 'Incluir sem cifra') : null,
         temAlgo ? h('div', { class: 'caderno-modo', role: 'tablist', 'aria-label': 'Modo de visualização' },
           h('button', { type: 'button', class: op.vista !== 'completo' ? 'sel' : '', onclick: function () { op.vista = 'split'; salvarOp(); desenhar(); } }, 'Por música'),
@@ -2337,35 +2470,45 @@
           h('h2', null, 'Nenhuma cifra cadastrada para as músicas desta missa'),
           h('p', null, 'Abra uma música no Banco, clique na aba Cifra, cole a cifra no tom em que você tiver e salve. Depois você pode trocar o tom de cada música aqui e baixar tudo transposto.')));
       } else if (op.vista === 'completo') {
-        const lista = h('div', { class: 'caderno-wrap caderno-lista tam-' + op.tam + (op.colunas === 2 ? ' duas-col' : '') });
-        cad.musicas.forEach(function (x) {
+        const lista = h('div', { class: 'caderno-wrap caderno-lista tam-' + op.tam + (op.colunas === 2 ? ' duas-col' : '') + (op.soLetra ? ' so-letra' : '') });
+        cad.musicas.forEach(function (x, idx) {
+          const num = String(idx + 1).padStart(2, '0');
           lista.appendChild(h('article', { class: 'caderno-musica' },
             h('div', { class: 'caderno-musica-cab' },
-              h('div', { class: 'caderno-musica-tit' }, h('small', null, x.parteNome), h('strong', null, x.titulo)),
+              h('div', { class: 'caderno-musica-tit' },
+                h('small', null, num + ' · ' + x.parteNome + (x.capo && x.tomForma && !op.soLetra ? (' · Soando em ' + x.tomAtual + ' · Capo ' + x.capo + ' (formato ' + x.tomForma + ')') : '')),
+                h('strong', null, x.titulo)),
               criarControlesMusica(x)),
-            h('div', { class: 'caderno-musica-corpo' }, elCifraPre(x.textoFinal))));
+            (op.mostrarObs && x.obs) ? h('div', { class: 'caderno-obs' }, '↳ ' + x.obs) : null,
+            h('div', { class: 'caderno-musica-corpo' }, elCifraPre(textoExibicaoMusica(x)))));
         });
         cont.appendChild(lista);
         if (scLst) lista.scrollTop = scLst;
       } else {
-        const atual = cad.musicas.filter(function (x) { return x.parte.k === selParte; })[0] || cad.musicas[0];
+        const idxAtual = Math.max(0, cad.musicas.findIndex(function (x) { return x.parte.k === selParte; }));
+        const atual = cad.musicas[idxAtual] || cad.musicas[0];
+        const numAtual = String(idxAtual + 1).padStart(2, '0');
         const nav = h('div', { class: 'caderno-nav', role: 'listbox', 'aria-label': 'Músicas da missa' });
-        cad.musicas.forEach(function (x) {
+        cad.musicas.forEach(function (x, idx) {
           const ativa = x.parte.k === atual.parte.k;
           const transp = !x.semCifra && x.tomOrig && x.tomAtual && x.tomAtual !== x.tomOrig;
+          const num = String(idx + 1).padStart(2, '0');
+          const tomTag = x.semCifra ? 'letra' : (x.capo && x.tomForma && !op.soLetra ? (x.tomAtual + ' · C' + x.capo) : x.tomAtual);
           nav.appendChild(h('button', { type: 'button', class: 'caderno-nav-item' + (ativa ? ' sel' : ''), role: 'option', 'aria-selected': ativa ? 'true' : 'false',
             onclick: function () { selParte = x.parte.k; desenhar(); } },
-            h('div', { class: 'caderno-nav-txt' }, h('small', null, x.parteNome), h('strong', null, x.titulo)),
-            x.semCifra ? h('span', { class: 'caderno-nav-tom' }, 'letra')
-              : (x.tomAtual ? h('span', { class: 'caderno-nav-tom' + (transp ? ' transp' : ''), title: transp ? ('Transposta de ' + x.tomOrig + ' para ' + x.tomAtual) : ('Tom original: ' + x.tomAtual) }, x.tomAtual) : null)));
+            h('div', { class: 'caderno-nav-txt' }, h('small', null, num + ' · ' + x.parteNome), h('strong', null, x.titulo)),
+            (!op.soLetra && tomTag) ? h('span', { class: 'caderno-nav-tom' + (transp || x.capo ? ' transp' : ''), title: x.capo && x.tomForma ? ('Soando em ' + x.tomAtual + ' · Capo ' + x.capo + ' (formato ' + x.tomForma + ')') : (transp ? ('Transposta de ' + x.tomOrig + ' para ' + x.tomAtual) : ('Tom original: ' + x.tomAtual)) }, tomTag) : null));
         });
-        const corpoLeitura = h('div', { class: 'caderno-musica-corpo' }, elCifraPre(atual.textoFinal));
+        const corpoLeitura = h('div', { class: 'caderno-musica-corpo' }, elCifraPre(textoExibicaoMusica(atual)));
         const leitura = h('article', { class: 'caderno-leitura' },
           h('div', { class: 'caderno-musica-cab' },
-            h('div', { class: 'caderno-musica-tit' }, h('small', null, atual.parteNome), h('strong', null, atual.titulo)),
+            h('div', { class: 'caderno-musica-tit' },
+              h('small', null, numAtual + ' · ' + atual.parteNome + (atual.capo && atual.tomForma && !op.soLetra ? (' · Soando em ' + atual.tomAtual + ' · Capo ' + atual.capo + ' (formato ' + atual.tomForma + ')') : '')),
+              h('strong', null, atual.titulo)),
             criarControlesMusica(atual)),
+          (op.mostrarObs && atual.obs) ? h('div', { class: 'caderno-obs' }, '↳ ' + atual.obs) : null,
           corpoLeitura);
-        cont.appendChild(h('div', { class: 'caderno-wrap caderno-split tam-' + op.tam }, nav, leitura));
+        cont.appendChild(h('div', { class: 'caderno-wrap caderno-split tam-' + op.tam + (op.soLetra ? ' so-letra' : '') }, nav, leitura));
         if (scNav) nav.scrollTop = scNav;
         if (scLer) corpoLeitura.scrollTop = scLer;
       }
@@ -2381,9 +2524,30 @@
       }
     };
 
+    const aoTeclaCaderno = function (e) {
+      if (op.vista === 'completo') return;
+      if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      const cad = montarCaderno();
+      if (cad.musicas.length < 2) return;
+      const iAt = cad.musicas.findIndex(function (x) { return x.parte.k === selParte; });
+      if (iAt < 0) return;
+      const prox = iAt + (e.key === 'ArrowDown' ? 1 : -1);
+      if (prox >= 0 && prox < cad.musicas.length) {
+        e.preventDefault();
+        selParte = cad.musicas[prox].parte.k;
+        desenhar();
+      }
+    };
+    document.addEventListener('keydown', aoTeclaCaderno);
+
     desenhar();
-    abrirJanela('Cifras da missa', cont, { extra: true });
+    abrirJanela('Caderno de Cifras', cont, {
+      extra: true,
+      onCleanup: function () { document.removeEventListener('keydown', aoTeclaCaderno); }
+    });
   }
+
   function editarItemNoBanco(id, modo) {
     S.aba = 'banco';
     try { if (location.hash !== '#banco') history.replaceState(null, '', '#banco'); } catch (e) { location.hash = 'banco'; }
@@ -2473,7 +2637,7 @@
     const brasao = $('#brasao');
     return h('div', { class: 'remoto-espera' },
       brasao ? h('img', { src: brasao.src, alt: '' }) : null,
-      h('h1', null, titulo || estilo().msgEspera || 'Paróquia Sagrados Corações de Jesus e Maria'),
+      h('h1', null, titulo || estilo().msgEspera || paroquia().nome || PAROQUIA_PADRAO.nome),
       subtitulo ? h('p', null, subtitulo) : null,
       codigoPin ? h('div', { class: 'remoto-pin-box' },
         h('span', null, (salaNome ? salaNome + ' · ' : '') + 'Código do Telão'),
@@ -2689,7 +2853,7 @@
         const chOciosa = 'ocioso|' + (estilo().msgEspera || '') + '|' + pinExibir;
         if (chOciosa !== ultimaChaveRender) {
           ultimaChaveRender = chOciosa;
-          montarComFade(elTelaEspera(estilo().msgEspera || 'Paróquia Sagrados Corações de Jesus e Maria', salaNome + ' · Telão pronto', salaNome, pinExibir), usarFade);
+          montarComFade(elTelaEspera(estilo().msgEspera || paroquia().nome || PAROQUIA_PADRAO.nome, salaNome + ' · Telão pronto', salaNome, pinExibir), usarFade);
         }
         if (recebeuPrimeiroSnap) {
           const precisaPublicar = !d || d.ativo || d.codigoPareamento !== codigoLocal || !d.telaOnlineEm || (Date.now() - Number(d.telaOnlineEm) > 22000);
@@ -2713,7 +2877,7 @@
         elTxt.textContent = 'Tela de espera (' + salaNome + '): ' + (d.titulo || 'Missa') + opTxt;
         if (chAtual !== ultimaChaveRender) {
           ultimaChaveRender = chAtual;
-          montarComFade(elTelaEspera(d.esperaTexto || estilo().msgEspera || 'Paróquia Sagrados Corações de Jesus e Maria', d.titulo || '', salaNome, ''), usarFade);
+          montarComFade(elTelaEspera(d.esperaTexto || estilo().msgEspera || paroquia().nome || PAROQUIA_PADRAO.nome, d.titulo || '', salaNome, ''), usarFade);
         }
       } else {
         elTxt.textContent = (d.blackout ? 'Tela preta' : 'Ao vivo') + ' (' + salaNome + '): ' + (d.titulo || 'Missa') + posTxt + pNome + opTxt;
@@ -2823,12 +2987,27 @@
     opcoesPalco = (opcoesPalco && typeof opcoesPalco === 'object' && !('target' in opcoesPalco)) ? opcoesPalco : {};
     if (remotoAtivo) { remotoAtivo.fechar(); }
     if (palcoAtivo) { palcoAtivo.fechar(); }
-    const m = S.missa; if (!m) return;
-    if (S.missaSuja) salvarMissaDepois.agora();
-    const montada = C.montarMissa(m.titulo, partesDaMissa(m), estiloDaMissa());
+    let m = S.missa; if (!m) return;
+    if (S.missaSuja && !opcoesPalco.demoTour) salvarMissaDepois.agora();
+    let montada = C.montarMissa(m.titulo, partesDaMissa(m), estiloDaMissa());
+    let ehDemoTour = false;
+    if (!montada.length && opcoesPalco.demoTour) {
+      ehDemoTour = true;
+      montada = C.montarMissa(
+        m.titulo || 'Missa de Demonstração (Tour)',
+        [{ k: 'entrada', nome: 'Canto de Entrada', texto: '*Alegres vamos à casa do Pai!*
+*E na alegria cantar seu louvor!*
+
+Em sua casa somos felizes
+Participamos da ceia do amor.' }],
+        estiloDaMissa()
+      );
+    }
     if (!montada.length) { aviso('Ainda não há slides nesta missa. Escolha as músicas primeiro.', 'erro'); return; }
-    S.montada = montada;
-    if (S.slideSel >= montada.length) S.slideSel = 0;
+    if (!ehDemoTour) {
+      S.montada = montada;
+      if (S.slideSel >= montada.length) S.slideSel = 0;
+    }
 
     const op = S.palcoOp;
     const salvarOp = function () { gravarLocal('palcoOp', op); };
@@ -2839,7 +3018,7 @@
       alertaTexto: '',
       mousePe: false,
       rolando: false,
-      soCifra: !!op.soCifra,
+      soCifra: opcoesPalco.demoTour ? false : !!op.soCifra,
       soMusicas: !!op.soMusicas,
       capos: Object.assign({}, lerLocal('palcoCapos_' + m.id, {}) || {}),
       transmitindo: false,
@@ -2911,12 +3090,12 @@
     const el = h('div', { class: 'palco', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Modo Palco' });
     const elRelogio = h('span', { class: 'palco-relogio' });
     const elDotTelao = h('span', { class: 'palco-dot' });
-    const btTelao = h('button', { class: 'bt bt-so-desktop', type: 'button', title: 'Abre uma janela limpa no mesmo computador para arrastar ao projetor (Tela 2)', onclick: function (e) { e.currentTarget.blur(); abrirTelao(); } }, elDotTelao, h('span', { id: 'p-telao-txt' }, 'Tela 2 (HDMI)'));
+    const btTelao = h('button', { id: 'p-bt-telao', class: 'bt bt-so-desktop', type: 'button', title: 'Abre uma janela limpa no mesmo computador para arrastar ao projetor (Tela 2)', onclick: function (e) { e.currentTarget.blur(); abrirTelao(); } }, elDotTelao, h('span', { id: 'p-telao-txt' }, 'Tela 2 (HDMI)'));
 
     const podeRemoto = Dados.modo === 'firebase' && !!Dados.fb;
     const elSalaTag = h('span', { class: 'palco-sala-tag' }, 'Local · Ensaio');
     const elDotTx = h('span', { class: 'palco-dot' });
-    const btTx = podeRemoto ? h('button', { class: 'bt', type: 'button', title: 'Escolhe a sala do projetor e transmite os slides ao vivo', onclick: function (e) { e.currentTarget.blur(); if (st.transmitindo) alternarTransmitir(false); else abrirModalSalaPalco('transmitir'); } }, elDotTx, h('span', { id: 'p-tx-txt' }, 'Transmitir Telão')) : null;
+    const btTx = podeRemoto ? h('button', { id: 'p-bt-tx', class: 'bt', type: 'button', title: 'Escolhe a sala do projetor e transmite os slides ao vivo', onclick: function (e) { e.currentTarget.blur(); if (st.transmitindo) alternarTransmitir(false); else abrirModalSalaPalco('transmitir'); } }, elDotTx, h('span', { id: 'p-tx-txt' }, 'Transmitir Telão')) : null;
     const btLinkTx = podeRemoto ? h('button', { class: 'bt oculto', type: 'button', title: 'Copiar link do Telão Remoto desta sala', onclick: async function (e) {
       e.currentTarget.blur();
       const url = linkTelaoRemoto(st.salaAtual);
@@ -2924,14 +3103,14 @@
       catch (err) { aviso('Abra no projetor: ' + url); }
     } }, '🔗 Link Telão') : null;
     const elDotSeg = h('span', { class: 'palco-dot' });
-    const btSeguir = podeRemoto ? h('button', { class: 'bt', type: 'button', title: 'Acompanha automaticamente o slide que outro músico estiver transmitindo (sua cifra muda junto)', onclick: function (e) { e.currentTarget.blur(); if (st.seguindo) alternarSeguir(false); else abrirModalSalaPalco('seguir'); } }, elDotSeg, h('span', { id: 'p-seg-txt' }, 'Seguir ao vivo')) : null;
+    const btSeguir = podeRemoto ? h('button', { id: 'p-bt-seguir', class: 'bt', type: 'button', title: 'Acompanha automaticamente o slide que outro músico estiver transmitindo (sua cifra muda junto)', onclick: function (e) { e.currentTarget.blur(); if (st.seguindo) alternarSeguir(false); else abrirModalSalaPalco('seguir'); } }, elDotSeg, h('span', { id: 'p-seg-txt' }, 'Seguir ao vivo')) : null;
 
-    const btEspera = h('button', { class: 'bt', type: 'button', title: 'Exibe o brasão da paróquia no telão antes/depois da missa (atalho: W)', onclick: function (e) { e.currentTarget.blur(); alternarEspera(); } }, 'Espera (W)');
-    const btAlerta = h('button', { class: 'bt', type: 'button', title: 'Envia um aviso discreto no rodapé do telão sem sair do slide atual', onclick: function (e) { e.currentTarget.blur(); abrirModalAlertaPalco(); } }, 'Aviso');
-    const btPreto = h('button', { class: 'bt', type: 'button', title: 'Deixa o telão todo preto sem perder o slide atual (atalho: B)', onclick: function (e) { e.currentTarget.blur(); alternarBlackout(); } }, 'Tela preta (B)');
-    const btPe = h('button', { class: 'bt bt-so-desktop', type: 'button', title: 'Ativa o controle pelo pé (mouse ou pedal): clique esquerdo avança, direito volta (atalho: M)', onclick: function (e) { e.currentTarget.blur(); alternarMousePe(); } }, 'Modo Pedal (M)');
-    const btSoCifra = h('button', { class: 'bt' + (st.soCifra ? ' ativo' : ''), type: 'button', title: 'Oculta o painel de slides para a banda ver a cifra em tela inteira (atalho: C)', onclick: function (e) { e.currentTarget.blur(); alternarSoCifra(); } }, 'Só cifra');
-    const btRotMob = h('button', { class: 'bt bt-palco-rot', type: 'button', title: 'Pular para qualquer música ou parte da missa', onclick: function (e) { e.currentTarget.blur(); abrirRoteiroMobile(); } }, '📋 Roteiro');
+    const btEspera = h('button', { id: 'p-bt-espera', class: 'bt', type: 'button', title: 'Exibe o brasão da paróquia no telão antes/depois da missa (atalho: W)', onclick: function (e) { e.currentTarget.blur(); alternarEspera(); } }, 'Espera (W)');
+    const btAlerta = h('button', { id: 'p-bt-alerta', class: 'bt', type: 'button', title: 'Envia um aviso discreto no rodapé do telão sem sair do slide atual', onclick: function (e) { e.currentTarget.blur(); abrirModalAlertaPalco(); } }, 'Aviso');
+    const btPreto = h('button', { id: 'p-bt-preto', class: 'bt', type: 'button', title: 'Deixa o telão todo preto sem perder o slide atual (atalho: B)', onclick: function (e) { e.currentTarget.blur(); alternarBlackout(); } }, 'Tela preta (B)');
+    const btPe = h('button', { id: 'p-bt-pe', class: 'bt bt-so-desktop', type: 'button', title: 'Ativa o controle pelo pé (mouse ou pedal): clique esquerdo avança, direito volta (atalho: M)', onclick: function (e) { e.currentTarget.blur(); alternarMousePe(); } }, 'Modo Pedal (M)');
+    const btSoCifra = h('button', { id: 'p-bt-socifra', class: 'bt' + (st.soCifra ? ' ativo' : ''), type: 'button', title: 'Oculta o painel de slides para a banda ver a cifra em tela inteira (atalho: C)', onclick: function (e) { e.currentTarget.blur(); alternarSoCifra(); } }, 'Só cifra');
+    const btRotMob = h('button', { id: 'p-bt-rot-mob', class: 'bt bt-palco-rot', type: 'button', title: 'Pular para qualquer música ou parte da missa', onclick: function (e) { e.currentTarget.blur(); abrirRoteiroMobile(); } }, '📋 Roteiro');
     const btTemaPalco = h('button', { class: 'bt', type: 'button', title: 'Alternar entre Modo Claro e Modo Escuro', onclick: function (e) {
       e.currentTarget.blur();
       alternarTema();
@@ -3062,7 +3241,7 @@
         textoNorm: cur ? (cur.textoNorm || '') : '',
         blackout: !!st.blackout,
         modoEspera: !!st.modoEspera,
-        esperaTexto: estilo().msgEspera || 'Paróquia Sagrados Corações de Jesus e Maria',
+        esperaTexto: estilo().msgEspera || paroquia().nome || PAROQUIA_PADRAO.nome,
         transicaoSuave: estilo().transicaoSuave !== false,
         alertaTexto: st.alertaTexto || '',
         corDestaque: corDestaque() || '',
@@ -3474,7 +3653,7 @@
           esp.className = 'proj-espera' + (usarFadeProj ? ' fade-in' : '');
           const br = $('#brasao');
           if (br) { const im = wdoc.createElement('img'); im.src = br.src; esp.appendChild(im); }
-          const h1 = wdoc.createElement('h1'); h1.textContent = estilo().msgEspera || 'Paróquia Sagrados Corações de Jesus e Maria'; esp.appendChild(h1);
+          const h1 = wdoc.createElement('h1'); h1.textContent = estilo().msgEspera || paroquia().nome || PAROQUIA_PADRAO.nome; esp.appendChild(h1);
           if (m.titulo) { const p = wdoc.createElement('p'); p.textContent = m.titulo; esp.appendChild(p); }
           box.appendChild(esp);
         } else {
@@ -3966,7 +4145,7 @@
     };
 
     const aoTecla = function (e) {
-      if (janelaAtual || e.repeat) return;
+      if (tourAtivo || janelaAtual || e.repeat) return;
       const tag = (e.target && e.target.tagName) || '';
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       const k = e.key;
@@ -5688,7 +5867,7 @@
         };
         painel.appendChild(h('div', { class: 'bloco' },
           h('h2', null, 'Identidade e customização da Paróquia'),
-          h('p', { class: 'apagado' }, 'Personalize o nome, subtítulo, brasão e tema padrão. As alterações atualizam automaticamente o cabeçalho, o Telão Remoto, os PDFs e os manuais para todos os músicos.'),
+          h('p', { class: 'apagado' }, 'Personalize o nome, subtítulo, link oficial, brasão e tema padrão. As alterações atualizam automaticamente o cabeçalho, o ícone da aba (favicon), o Telão Remoto, o Caderno de Cifras (.docx, PDF, .html e .txt), os Manuais e as mensagens de WhatsApp para todos os músicos — sem precisar mexer na base.'),
           h('div', { class: 'aj-brasao-box' },
             imgPrev,
             h('div', { class: 'aj-brasao-info' },
@@ -5795,7 +5974,7 @@
           h('div', { class: 'grade-opcoes' },
             h('label', { class: 'marca', for: 'aj-par' }, h('input', { type: 'checkbox', id: 'aj-par', checked: est.exigirPareamento !== false, onchange: function (e) { est.exigirPareamento = e.target.checked; grava(); } }), 'Exigir código de 4 dígitos exibido no projetor para iniciar transmissão'),
             h('label', { class: 'campo', style: 'width:100%;max-width:520px', for: 'aj-esp' }, h('span', null, 'Texto da Tela de Espera (exibida com o brasão)'),
-              h('input', { id: 'aj-esp', type: 'text', value: est.msgEspera || 'Paróquia Sagrados Corações de Jesus e Maria', oninput: function (e) { est.msgEspera = e.target.value; grava(); } }))),
+              h('input', { id: 'aj-esp', type: 'text', value: est.msgEspera || paroquia().nome || PAROQUIA_PADRAO.nome, oninput: function (e) { est.msgEspera = e.target.value; grava(); } }))),
           h('div', { class: 'linha-botoes' },
             h('button', { class: 'bt', type: 'button', onclick: function () {
               const n = cfg.salas.length + 1;
@@ -6812,83 +6991,216 @@
 
   /* ── Tour guiado interativo (destaca os botões reais na tela passo a passo) ── */
   let tourAtivo = null;
-  function iniciarTourGuiado() {
+  function iniciarTourGuiado(modoTour) {
+    const soPalco = modoTour === 'palco';
     if (tourAtivo) tourAtivo.fechar();
     if (palcoAtivo) palcoAtivo.fechar();
     if (remotoAtivo) remotoAtivo.fechar();
     fecharJanela();
 
-    const selNav = document.body.classList.contains('modo-mobile') ? '#nav-mobile' : '#abas';
-    const passosTour = [
+    const ehMob = document.body.classList.contains('modo-mobile');
+    const selNav = ehMob ? '#nav-mobile' : '#abas';
+    const appNm = paroquia().appNome || PAROQUIA_PADRAO.appNome;
+    let abriuPalcoNoTour = false;
+
+    const passosMontar = [
       {
-        aba: 'montar', sel: null,
-        titulo: 'Bem-vindo ao Slides da Missa (v9)!',
-        texto: 'Em 1 minuto você vai conhecer o sistema com novo visual (Modo Claro padrão + alternador ☀️/🌙), Banco em 3 abas, Melodias/Estrofes do Salmo, Modo Palco, Telão multi-salas e customização da Paróquia.',
-        dica: 'Use os botões Próximo / Voltar abaixo (ou as setas ← → do teclado).'
+        aba: 'montar', sel: null, secao: 'Início',
+        titulo: 'Bem-vindo ao ' + appNm + ' (' + APP_VERSAO + ')!',
+        texto: 'Este tour interativo mostra na prática tudo o que você precisa para montar missas, gerar o Caderno de Cifras e operar o Modo Palco + Telão (por cabo HDMI ou sem fio) sem depender de ninguém.',
+        itens: [
+          'Funciona no computador, tablet, celular e TV Box.',
+          'Mesmo sem login (guia anônima), todo o banco abre para consulta e download.'
+        ],
+        dica: 'Avance com Próximo / Voltar ou com as setas ← → do teclado. Esc sai a qualquer hora.'
       },
       {
-        aba: 'montar', sel: '#topo-dir',
-        titulo: '1. Busca (Ctrl+K), Tema ☀️/🌙, Telão e Conta',
-        texto: 'No cabeçalho redesenhado você tem a lupa 🔍 (Ctrl+K), o botão ☀️/🌙 para alternar entre Modo Claro (padrão) e Modo Escuro, o botão "📺 Telão" e sua Conta (Google ou e-mail/senha).',
-        dica: 'Mesmo sem fazer login, o banco de músicas e as missas carregam para consulta e projeção local.'
+        aba: 'montar', sel: '#topo-dir', secao: 'Cabeçalho',
+        titulo: '1. Busca (Ctrl+K), Tema, 📺 Telão e Conta',
+        texto: 'No canto superior direito ficam os comandos rápidos do dia a dia:',
+        itens: [
+          '🔍 (Ctrl+K): busca qualquer música, melodia ou missa de qualquer aba.',
+          '☀️ / 🌙: alterna entre Modo Claro e Modo Escuro.',
+          '📺 Telão: transforma o PC, TV Box ou 2º celular na tela do projetor (por sala).',
+          '👤 Conta: login Google ou e-mail/senha. Contas novas precisam ser aprovadas 1 vez por um Admin.'
+        ],
+        dica: 'A pílula "' + APP_VERSAO + '" ao lado do título mostra a versão carregada — útil para saber se o navegador atualizou.'
       },
       {
-        aba: 'montar', sel: selNav,
-        titulo: '2. Navegação (PC e Celular)',
-        texto: 'Alterne entre "Montar missa", "Banco" (separado em Músicas, Melodias e Fixas), "Importar" (.pptx antigos) e "Como usar". No celular, este menu fica fixo na barra inferior.',
-        dica: 'A aba "Ajustes" aparece apenas para Coordenadores e Administradores.'
+        aba: 'montar', sel: selNav, secao: 'Navegação',
+        titulo: '2. As áreas do aplicativo',
+        texto: 'Cada aba tem um papel claro (no celular este menu fica fixo no rodapé):',
+        itens: [
+          '🎼 Montar missa: monta o roteiro, ajusta tons, baixa .pptx/cifras e abre o Modo Palco.',
+          '📚 Banco: Músicas, Melodias (Salmo/Aclamação) e Partes Fixas.',
+          '📥 Importar: lê .pptx antigos sem redigitar.',
+          '📖 Liturgia: guia rápido de textos imutáveis (Santo, Cordeiro, Glória) e regras por tempo.'
+        ],
+        dica: 'A aba ⚙️ Ajustes aparece apenas para Coordenadores e Administradores.'
       },
       {
-        aba: 'montar', sel: '.cab-missa',
-        titulo: '3. Nome da missa, horário e cor litúrgica',
-        texto: 'Preencha Celebração (vira o 1º slide), Horário/Ministério, Data e a bolinha da Cor litúrgica. A cor escolhida muda automaticamente os títulos e rubricas no telão.',
-        dica: 'Cada missa nova criada fica vinculada à sua conta automaticamente.'
+        aba: 'montar', sel: '.cab-missa', secao: 'Montar Missa',
+        titulo: '3. Celebração, Tempo Litúrgico e Cor',
+        texto: 'Preencha o título (vira o 1º slide), Horário/Ministério, Data e escolha o Tempo / Solenidade.',
+        itens: [
+          'Ao escolher Advento, Quaresma, Natal, Páscoa ou Solenidade, aparece o Guia Litúrgico com regras de Glória e Aleluia.',
+          'Botão de 1 clique aplica a cor litúrgica e ativa/oculta o Glória automaticamente.',
+          'O Banco também já abre pré-filtrado para o tempo escolhido!'
+        ],
+        dica: 'A missa salva sozinha na nuvem após 1 segundo e fica vinculada à sua conta.'
       },
       {
-        aba: 'montar', sel: '.col-roteiro > .linha-botoes',
+        aba: 'montar', sel: '.col-roteiro > .linha-botoes', secao: 'Montar Missa',
         titulo: '4. Minhas missas, Duplicar e Ocultar fixas',
-        texto: 'Use "Missas anteriores" para ver "Minhas missas" ou "Todas", "Duplicar missa" para copiar um roteiro para outro horário, e "Ocultar fixas" para esconder partes fixas já preenchidas e focar só nos cantos.',
-        dica: 'A preferência "Ocultar fixas" fica salva na sua conta e sincroniza entre PC e celular!'
+        texto: 'Cada missa pertence a quem criou — ninguém estraga o roteiro de outro ministério por engano.',
+        itens: [
+          'Missas anteriores: alterne entre "Minhas missas" e "Todas".',
+          'Duplicar missa: cria sua cópia editável para outro horário em 1 clique.',
+          'Ocultar fixas: esconde orações já preenchidas para focar só nos cantos (salvo na sua conta).'
+        ]
       },
       {
-        aba: 'montar', sel: '#roteiro',
-        titulo: '5. Cantos, Melodias de Salmo/Aclamação e Avisos',
-        texto: 'Desmarque a caixinha para pular uma parte. Ao escolher músicas, filtre por Tempo litúrgico ou Com/Sem cifra, veja o selo ⏱ de uso recente (14d) e clique em ▶ Ouvir. No Salmo e Aclamação, use "✨ Formatar", escolha uma Melodia base e adicione "Estrofes do Salmo (só p/ músico)" sem ir ao telão!',
-        dica: 'Selecione o "Tempo / Solenidade" no topo para ver as regras litúrgicas (Glória, Aleluia e dicas). Em "Avisos paroquiais" você pode inserir 🖼️ Imagens 16:9 e usar 📢 Avisos da Semana.'
+        aba: 'montar', sel: '#roteiro', secao: 'Montar Missa',
+        titulo: '5. Escolher cantos, Salmo e Avisos com Imagem',
+        texto: 'Desmarque a caixinha à esquerda de qualquer parte para pulá-la na celebração.',
+        itens: [
+          'Nas músicas: clique em Escolher… (vê selo ⏱ de uso recente), ajuste o tom (− / +) ou clique em ♪ para editar a cifra.',
+          'No Salmo e Aclamação: clique em ✨ Formatar, aplique uma ♪ Melodia base e use "📄 + Estrofes (só p/ músico)" para ler no palco sem jogar no telão.',
+          'Em Avisos paroquiais: insira 🖼️ Imagens 16:9 (vão pro Telão e .pptx) ou clique em 📢 Puxar da semana.'
+        ]
       },
       {
-        aba: 'montar', sel: '#telao',
-        titulo: '6. Prévia fiel ao projetor',
-        texto: 'Veja exatamente como cada slide vai sair no telão 16:9. No celular, use o botão "📺 Prévia" no topo de Montar missa para alternar entre o roteiro e os slides.',
-        dica: 'A letra começa em 48 pt e ajusta sozinha caso a estrofe seja longa.'
+        aba: 'montar', sel: '.telao-acoes', secao: 'Exportar & Palco',
+        titulo: '6. Modo Palco, .pptx, Caderno de Cifras e WhatsApp',
+        texto: 'Depois de conferir a prévia 16:9, escolha como levar a missa para o altar:',
+        itens: [
+          'Modo Palco: painel ao vivo (vamos abrir ele agora no próximo passo!).',
+          'Baixar .pptx: apresentação pronta para PowerPoint ou Google Slides.',
+          'Baixar cifras: novo Caderno com Índice, Capotraste, Observações, modo 🎤 Só letra (cantores), PDF, Word (.docx) e .html offline.',
+          'Copiar roteiro (enxuto p/ padre/liturgia) vs Resumo p/ ensaio (tons, obs e links no WhatsApp).'
+        ]
+      }
+    ];
+
+    const passosPalco = [
+      {
+        modo: 'palco', sel: '.palco-topo', secao: 'Modo Palco & Telão',
+        titulo: (soPalco ? '1. ' : '7. ') + 'Bem-vindo ao Modo Palco (aberto ao vivo!)',
+        texto: 'Abrimos o Modo Palco para você ver cada controle na prática. Ele SEMPRE inicia em "Local · Ensaio" — nada vai para o projetor até você conectar.',
+        itens: [
+          'À esquerda: cifra transposta da música atual com destaque automático da estrofe.',
+          'À direita: prévia fiel do slide no ar, próximo slide e lista clicável do roteiro.',
+          'Use setas ← →, Espaço, PageDown ou deslize o dedo na prévia para passar slides.'
+        ],
+        dica: 'No modo ensaio você pode testar todos os botões à vontade sem afetar nenhum projetor.'
       },
       {
-        aba: 'montar', sel: '.telao-acoes',
-        titulo: '7. Modo Palco, Resumo de Ensaio e Meu Repertório',
-        texto: 'Aqui você abre o "Modo Palco" (agora com Capotraste, modo "Só cifra" [C] para a banda e filtro "♪ Só músicas"), baixa .pptx e cifras, copia o "Resumo p/ ensaio" (com tons, obs e links do YouTube) e consulta "📊 Meu repertório" (suas mais tocadas e esquecidas).',
-        dica: 'No Modo Palco, clique em "Transmitir Telão" (detecta projetores e celulares em tempo real) e digite os 4 dígitos. Tem também + Canto extra no roteiro, Espera (W), Aviso, Tela preta (B), Fade, Reconexão automática e Pedal (M).'
+        modo: 'palco', sel: '#p-bt-tx', secao: 'Projeção Sem Fio',
+        titulo: (soPalco ? '2. ' : '8. ') + 'Transmitir Telão (sem fio — PC, TV Box ou 2º celular)',
+        texto: 'Ideal quando o projetor está ligado em outro computador, TV Box ou 2º celular na igreja:',
+        itens: [
+          'No aparelho do projetor: abra o link da sala (ex.: #telao/matriz) ou clique em 📺 Telão no topo e ative Tela cheia (F). Links digitados errado abrem o seletor automaticamente.',
+          'Aqui no Modo Palco: clique em "Transmitir Telão" — o painel detecta em tempo real (🟢 Projetor ligado) e pede o código de 4 dígitos exibido na tela do projetor.',
+          'Cada slide enviado confirma com "· Telão ✓". Se o Wi-Fi oscilar, o app reconecta sozinho!'
+        ],
+        dica: 'Se outra pessoa já estiver no ar, só um Administrador pode assumir (evita derrubar a missa por engano).'
       },
       {
-        aba: 'banco', sel: '.banco-filtros',
-        titulo: '8. Banco separado em 3 abas e Limpeza CifraClub',
-        texto: 'O Banco agora é dividido em 🎵 Músicas, 🎶 Melodias (cifras reutilizáveis de Salmo e Aclamação) e 📜 Fixas (orações sem cifra). Na aba Cifra, use "✨ Limpar" para tirar cabeçalhos e tablaturas do CifraClub e salve o Link de referência (YouTube/áudio).',
-        dica: 'Use o filtro "Com cifra / Sem cifra" para achar rápido o que já está pronto para tocar.'
+        modo: 'palco', sel: ehMob ? '.palco-topo' : '#p-bt-telao', secao: 'Projeção por Cabo',
+        titulo: (soPalco ? '3. ' : '9. ') + 'Tela 2 (HDMI — cabo direto no notebook, sem internet)',
+        texto: ehMob
+          ? 'No computador/notebook ligado por cabo HDMI ao projetor aparece o botão "Tela 2 (HDMI)" no topo — funciona 100% sem internet!'
+          : 'Se o projetor está ligado por cabo HDMI direto neste notebook, você nem precisa de internet:',
+        itens: [
+          '1) No Windows aperte Win + P e escolha "Estender" (não Duplicar).',
+          '2) Clique em "Tela 2 (HDMI)": abre uma janela limpa só com o slide.',
+          '3) Arraste essa janela para a tela do projetor e clique em "Tela cheia" (ou dê 2 cliques).'
+        ],
+        dica: 'Na tela do notebook você continua vendo sua cifra, próximo slide e roteiro; na parede só aparece o slide 16:9 limpo!'
       },
       {
-        aba: 'importar', sel: '.zona',
-        titulo: '9. Importar apresentações antigas (.pptx)',
-        texto: 'Arraste arquivos .pptx antigos aqui: o sistema separa cada canto e oração automaticamente e sinaliza o que já está cadastrado no banco.',
-        dica: 'Também funciona no modo offline (PWA): se o Wi-Fi cair durante a missa, os dados em cache continuam abrindo.'
+        modo: 'palco', sel: '#p-bt-seguir', secao: 'Para a Banda',
+        titulo: (soPalco ? '4. ' : '10. ') + 'Seguir ao vivo + Só cifra (C) para o resto da banda',
+        texto: 'Os outros músicos (violão, teclado, baixo, cantores) não precisam passar slide nenhum:',
+        itens: [
+          'Abram a mesma missa → Modo Palco → "Seguir ao vivo" (escolhe a sala).',
+          'Ativem "Só cifra" (atalho C) para esconder os slides e deixar a cifra em tela cheia.',
+          'Cada músico pode escolher seu próprio Capotraste (Capo 1–7) sem mudar o tom da missa dos outros!'
+        ],
+        dica: 'Conforme o operador avança os slides, a cifra e a estrofe destacada mudam juntas no aparelho de toda a banda.'
+      },
+      {
+        modo: 'palco', sel: '#p-bt-espera', secao: 'Controles ao Vivo',
+        titulo: (soPalco ? '5. ' : '11. ') + 'Espera (W), Aviso, Tela preta (B) e Modo Pedal (M)',
+        texto: 'Quatro botões essenciais para uma projeção limpa e profissional:',
+        itens: [
+          'Espera (W): mostra o brasão da paróquia antes e depois da missa.',
+          'Aviso: exibe uma faixa discreta no rodapé do telão (ex.: placa de carro) sem sair do slide.',
+          'Tela preta (B ou .): apaga o telão nas leituras/homilia sem perder onde você está.',
+          'Modo Pedal (M, no PC): permite usar pedal USB ou mouse no pé (clique esq. avança, dir. volta, meio tela preta).'
+        ]
+      },
+      {
+        modo: 'palco', sel: '.palco-cifra-cab', secao: 'Cifra no Palco',
+        titulo: (soPalco ? '6. ' : '12. ') + 'Controles da Cifra: Tom, Capo, 2 Colunas e Auto-rolagem',
+        texto: 'No cabeçalho da cifra você ajusta a visualização só para você:',
+        itens: [
+          'Tom (− / +) e Capo 1–7 (salvo só no seu aparelho por música/missa).',
+          'A− / A+ (tamanho da letra), 2 col (cabe a música inteira sem rolar) e ▶ Ouvir (link de referência).',
+          '▶ Rolar (atalho R): rolagem automática suave com 5 velocidades (1x a 5x).'
+        ],
+        dica: 'Se a cifra for longa e você usar seta → ou pedal no último slide do canto, o app rola o resto da cifra antes de pular de música!'
+      },
+      {
+        modo: 'palco', sel: ehMob ? '#p-bt-rot-mob' : '.palco-roteiro', secao: 'Roteiro & Emergência',
+        titulo: (soPalco ? '7. ' : '13. ') + 'Roteiro clicável, ♪ Só músicas e + Canto extra!',
+        texto: 'Pule para qualquer momento da missa com 1 clique — e resolva imprevistos sem pânico:',
+        itens: [
+          '+ Canto extra: o padre puxou uma música fora do roteiro? Clique aqui, busque no Banco e projete na hora SEM encerrar a transmissão e com slide preto antes e depois!',
+          '♪ Só músicas: oculta orações fixas para navegar rápido de canto em canto.'
+        ],
+        dica: 'Ao terminar a missa, clique em "Sair (Esc)" para encerrar a transmissão e liberar o projetor automaticamente para a próxima equipe.'
+      }
+    ];
+
+    const passosResto = [
+      {
+        aba: 'liturgia', sel: '.lit-tela .guia-filtros', secao: 'Liturgia',
+        titulo: '14. Aba 📖 Liturgia (Guia para Músicos)',
+        texto: 'Referência rápida sempre à mão baseada no Missal Romano (3ª ed.) e na IGMR:',
+        itens: [
+          'Textos imutáveis (Santo, Cordeiro, Glória, Salmo — não podem ter a letra alterada).',
+          'Função e o que evitar em cada momento da Missa + tabela de tempos/cores + boas práticas.',
+          'Botão "🖨️ Imprimir / Salvar PDF" para mandar no grupo do ministério.'
+        ]
+      },
+      {
+        aba: 'banco', sel: '.banco-filtros', secao: 'Banco de Músicas',
+        titulo: '15. Banco em 3 abas + ✨ Limpar CifraClub',
+        texto: 'O Banco separa 🎵 Músicas, 🎶 Melodias (Salmo/Aclamação) e 📜 Fixas (orações sem cifra).',
+        itens: [
+          'Cole cifras do CifraClub e clique em "✨ Limpar" para remover cabeçalhos, tablaturas e diagramas.',
+          'Clique em "Extrair letra para os slides" para gerar os slides já limpos e agrupados.',
+          'Salve Observações e Link do YouTube — eles vão automaticamente para o Caderno de Cifras e Resumo p/ ensaio.'
+        ]
+      },
+      {
+        aba: 'importar', sel: '.zona', secao: 'Importar',
+        titulo: '16. Importar .pptx antigos sem redigitar',
+        texto: 'Arraste arquivos do PowerPoint (ou baixados do Google Slides como .pptx): o sistema separa cada música e oração e avisa o que já existe no banco.',
+        dica: 'Em "Como usar" você encontra também o busca-rápido de Dúvidas Frequentes, Manuais em PDF e Mensagens prontas para WhatsApp!'
       }
     ];
     if (ehCoordenador()) {
-      passosTour.push({
-        aba: 'ajustes', sel: '.aj-tabs',
-        titulo: '10. Ajustes em 6 abas (com ⛪ Paróquia e Duplicadas)',
-        texto: 'Os Ajustes agora trazem a aba ⛪ Paróquia (para trocar nome, subtítulo, brasão e tema padrão), além de Slides, Roteiro, Telão e Salas, Usuários e Backup e Sistema (com Lixeira e Detector de Duplicadas com comparação lado a lado).',
-        dica: 'Pelo menu da sua conta, "Gerenciar usuários" já abre direto na aba Usuários!'
+      passosResto.push({
+        aba: 'ajustes', sel: '.aj-tabs', secao: 'Coordenação',
+        titulo: '17. Ajustes em 6 abas (Coord. / Admin)',
+        texto: 'Gerencie tudo sem mexer em código: ⛪ Paróquia (nome, brasão, link e tema — atualiza até favicon, manuais e Caderno de Cifras!), 🎨 Slides (com Fade), 📋 Roteiro, 📺 Telão e Salas, 👥 Usuários (aprovação em 1 clique) e 💾 Backup/Lixeira/Duplicadas.',
+        dica: 'Para alterar o ícone da tela inicial (PWA) no celular, troque icon-192.png e icon-512.png no repositório.'
       });
     }
+
+    const passosTour = soPalco ? passosPalco : passosMontar.concat(passosPalco, passosResto);
 
     let idx = 0;
     const bloq = h('div', { class: 'tour-bloqueio', onclick: function (e) { e.stopPropagation(); } });
@@ -6902,9 +7214,9 @@
       const p = passosTour[idx];
       const alvo = p.sel ? document.querySelector(p.sel) : null;
       const vw = window.innerWidth, vh = window.innerHeight;
-      const cw = Math.min(410, vw - 24);
+      const cw = Math.min(440, vw - 24);
       card.style.width = cw + 'px';
-      const ch = card.offsetHeight || 220;
+      const ch = card.offsetHeight || 260;
 
       if (!alvo || alvo.offsetWidth === 0 || alvo.offsetHeight === 0) {
         foco.classList.add('oculto');
@@ -6928,9 +7240,20 @@
       foco.style.height = Math.round(Math.max(24, fh)) + 'px';
 
       let top = fy + fh + 14;
-      if (top + ch > vh - 12) top = fy - ch - 14;
-      if (top < 12) top = Math.max(12, vh - ch - 14);
       let left = fx;
+      if (top + ch > vh - 12) top = fy - ch - 14;
+      if (top < 12) {
+        // Tenta posicionar ao lado se o alvo for alto (ex.: roteiro lateral do palco)
+        if (fx > cw + 24) {
+          left = fx - cw - 16;
+          top = Math.max(12, Math.min(vh - ch - 12, fy));
+        } else if (fx + fw + cw + 24 < vw) {
+          left = fx + fw + 16;
+          top = Math.max(12, Math.min(vh - ch - 12, fy));
+        } else {
+          top = Math.max(12, vh - ch - 14);
+        }
+      }
       if (left + cw > vw - 12) left = vw - cw - 12;
       if (left < 12) left = 12;
       card.style.left = Math.round(left) + 'px';
@@ -6941,11 +7264,14 @@
       const p = passosTour[idx];
       limpa(card);
       card.appendChild(h('div', { class: 'tour-card-top' },
-        h('span', { class: 'tour-prog' }, 'Tour guiado · Passo ' + (idx + 1) + ' de ' + passosTour.length),
+        h('span', { class: 'tour-prog' }, (p.secao ? (p.secao + ' · ') : '') + 'Passo ' + (idx + 1) + ' de ' + passosTour.length),
         h('button', { class: 'bt quieto mini', type: 'button', onclick: fechar }, 'Sair (Esc)')));
       card.appendChild(h('div', { class: 'tour-barra' }, h('i', { style: 'width:' + Math.round(((idx + 1) / passosTour.length) * 100) + '%' })));
       card.appendChild(h('h3', null, p.titulo));
       card.appendChild(h('p', null, p.texto));
+      if (p.itens && p.itens.length) {
+        card.appendChild(h('ul', { class: 'tour-itens' }, p.itens.map(function (it) { return h('li', null, it); })));
+      }
       if (p.dica) card.appendChild(h('div', { class: 'tour-dica' }, '💡 ', p.dica));
       card.appendChild(h('div', { class: 'tour-acoes' },
         h('button', { class: 'bt mini', type: 'button', disabled: idx === 0, onclick: function () { irPasso(idx - 1); } }, '‹ Voltar'),
@@ -6957,26 +7283,37 @@
     const irPasso = function (novo) {
       idx = Math.max(0, Math.min(passosTour.length - 1, novo));
       const p = passosTour[idx];
-      if (p.aba && S.aba !== p.aba) {
-        S.aba = p.aba;
-        try { if (location.hash !== '#' + p.aba) history.replaceState(null, '', '#' + p.aba); } catch (e) { /* ok */ }
-        mostrarAba();
+      if (p.modo === 'palco') {
+        if (!palcoAtivo) {
+          abrirModoPalco({ demoTour: true });
+          abriuPalcoNoTour = true;
+        }
+      } else {
+        if (abriuPalcoNoTour && palcoAtivo) {
+          palcoAtivo.fechar();
+          abriuPalcoNoTour = false;
+        }
+        if (p.aba && S.aba !== p.aba) {
+          S.aba = p.aba;
+          try { if (location.hash !== '#' + p.aba) history.replaceState(null, '', '#' + p.aba); } catch (e) { /* ok */ }
+          mostrarAba();
+        }
       }
       desenharCard();
       setTimeout(function () {
         if (!tourAtivo) return;
         const alvo = p.sel ? document.querySelector(p.sel) : null;
-        if (alvo && alvo.scrollIntoView) {
+        if (alvo && alvo.scrollIntoView && p.modo !== 'palco') {
           try { alvo.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { alvo.scrollIntoView(); }
         }
         setTimeout(function () { if (tourAtivo) posicionar(); }, 180);
-      }, 60);
+      }, 80);
     };
 
     const aoTecla = function (e) {
-      if (e.key === 'Escape') { e.preventDefault(); fechar(); }
-      else if (e.key === 'ArrowRight' || e.key === 'Enter') { e.preventDefault(); if (idx >= passosTour.length - 1) fechar(); else irPasso(idx + 1); }
-      else if (e.key === 'ArrowLeft') { e.preventDefault(); if (idx > 0) irPasso(idx - 1); }
+      if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); fechar(); }
+      else if (e.key === 'ArrowRight' || e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); if (idx >= passosTour.length - 1) fechar(); else irPasso(idx + 1); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopImmediatePropagation(); if (idx > 0) irPasso(idx - 1); }
     };
     const aoMover = adia(function () { if (tourAtivo) posicionar(); }, 60);
     window.addEventListener('resize', aoMover);
@@ -6989,6 +7326,10 @@
       document.removeEventListener('keydown', aoTecla, true);
       bloq.remove(); foco.remove(); card.remove();
       tourAtivo = null;
+      if (abriuPalcoNoTour && palcoAtivo) {
+        palcoAtivo.fechar();
+        abriuPalcoNoTour = false;
+      }
     };
 
     tourAtivo = { fechar: fechar };
@@ -6996,8 +7337,7 @@
   }
 
   /* ── Biblioteca de Manuais (Manual Completo, Manual Visual, Guia de Bolso + PDFs originais e WhatsApp) ── */
-  const SITE_OFICIAL = 'https://musicospscjm.github.io/slides-missa/';
-  const LINK_TELAO_OFICIAL = 'https://musicospscjm.github.io/slides-missa/#telao/matriz';
+  function resumoSalasTexto() { return salasTelao().slice(0, 3).map(function (s) { return '#telao/' + s.id; }).join(' · '); }
 
   function imprimirManualAtualizado(tituloDoc, classeWrap, conteudoEl) {
     const area = $('#area-impressao'); if (!area) return;
@@ -7140,18 +7480,22 @@
   }
 
   function criarManualCompletoEl() {
+    const pq = paroquia();
+    const siteUrl = siteOficialUrl();
+    const linkTelao = linkTelaoPrincipal();
+    const salaPri = nomeDaSala(salaPadraoId());
     const brasao = $('#brasao');
     const cd = function (t) { return h('span', { class: 'man-code' }, t); };
     return h('div', { class: 'man-doc' },
       h('header', { class: 'man-doc-cab' },
         brasao ? h('img', { src: brasao.src, alt: '' }) : null,
         h('div', null,
-          h('small', null, 'Paróquia Sagrados Corações de Jesus e Maria · Arquidiocese de Curitiba/PR · Bairro Hugo Lange'),
-          h('h3', null, 'Manual Completo de Operação — Slides da Missa (v9)'),
-          h('p', null, 'Guia definitivo para músicos, equipes de projeção, coordenadores e administradores: contas, Banco em 3 abas (Músicas, Melodias e Fixas), Estrofes do Salmo, Capotraste, Modo Só Cifra, Resumo de Ensaio, Meu Repertório, Telão multi-salas com overscan e solução de problemas.'),
+          h('small', null, (pq.nome || PAROQUIA_PADRAO.nome) + (pq.subtitulo ? (' · ' + pq.subtitulo) : '')),
+          h('h3', null, 'Manual Completo de Operação — ' + (pq.appNome || PAROQUIA_PADRAO.appNome) + ' (' + APP_VERSAO + ')'),
+          h('p', null, 'Guia definitivo para músicos, equipes de projeção, coordenadores e administradores: contas, Guia Litúrgico, Banco em 3 abas, Caderno de Cifras profissional (Índice, Capo, Observações, Só letra, Word/PDF/HTML offline), Modo Palco (+ Canto extra), Telão multi-salas (sem fio e HDMI) e solução de problemas.'),
           h('div', { class: 'man-links' },
-            h('span', null, 'Site oficial: ', h('a', { href: SITE_OFICIAL, target: '_blank', rel: 'noopener' }, SITE_OFICIAL)),
-            h('span', null, 'Telão Matriz: ', h('a', { href: LINK_TELAO_OFICIAL, target: '_blank', rel: 'noopener' }, LINK_TELAO_OFICIAL))))),
+            h('span', null, 'Site oficial: ', h('a', { href: siteUrl, target: '_blank', rel: 'noopener' }, siteUrl)),
+            h('span', null, 'Telão (' + salaPri + '): ', h('a', { href: linkTelao, target: '_blank', rel: 'noopener' }, linkTelao))))),
 
       h('section', { class: 'man-bloco' },
         h('h4', null, '1. Primeiro acesso, Contas de Usuário e Níveis de Permissão'),
@@ -7184,7 +7528,7 @@
         h('p', null, 'Quando aberto em smartphone, o site detecta a tela automaticamente e muda para o ', h('strong', null, 'Layout Mobile'), ': cabeçalho enxuto, ', h('strong', null, 'barra de navegação fixa no rodapé'), ' (Missa, Banco, Importar, Ajustes* e Ajuda) e o botão alternador ', h('strong', null, '📋 Roteiro | 📺 Prévia'), ' no topo de Montar missa — assim você não precisa ficar rolando a página inteira para ver os slides.'),
         h('h5', null, 'Como instalar na tela inicial (fica igual aplicativo)'),
         h('ul', null,
-          h('li', null, h('strong', null, 'Android (Google Chrome): '), 'abra ', cd(SITE_OFICIAL), ', toque no menu ', h('strong', null, '⋮'), ' no canto superior direito e escolha ', h('strong', null, 'Adicionar à tela inicial'), ' ou ', h('strong', null, 'Instalar aplicativo'), '.'),
+          h('li', null, h('strong', null, 'Android (Google Chrome): '), 'abra ', cd(siteUrl), ', toque no menu ', h('strong', null, '⋮'), ' no canto superior direito e escolha ', h('strong', null, 'Adicionar à tela inicial'), ' ou ', h('strong', null, 'Instalar aplicativo'), '.'),
           h('li', null, h('strong', null, 'iPhone / iPad (atenção especial): '), 'abra o endereço direto no ', h('strong', null, 'Safari'), ' — nunca pelo navegador interno do WhatsApp. Aguarde a bolinha verde online aparecer no topo e toque em ', h('strong', null, 'Compartilhar (□↑) → Adicionar à Tela de Início'), '.')),
         h('div', { class: 'man-destaque info' },
           h('strong', { class: 'tit' }, 'Modo Offline (PWA) — se o Wi-Fi da igreja cair'),
@@ -7328,6 +7672,10 @@
   }
 
   function criarManualVisualEl() {
+    const pq = paroquia();
+    const siteUrl = siteOficialUrl();
+    const linkTelao = linkTelaoPrincipal();
+    const salaPri = nomeDaSala(salaPadraoId());
     const brasao = $('#brasao');
     const figBox = function (tituloZoom, svgEl, legenda) {
       return h('figure', { class: 'man-fig', title: 'Clique para ampliar', onclick: function () { abrirZoomImagem(tituloZoom, svgEl); } },
@@ -7338,12 +7686,12 @@
       h('header', { class: 'man-doc-cab' },
         brasao ? h('img', { src: brasao.src, alt: '' }) : null,
         h('div', null,
-          h('small', null, 'Guia Ilustrado de Operação (v9) · Ministérios de Música e Projeção'),
-          h('h3', null, 'Como Operar o Slides da Missa'),
-          h('p', null, 'Passo a passo visual com contas de usuário, Banco em 3 abas, Melodias e Estrofes do Salmo, Capotraste, Só Cifra, Telão multi-salas com overscan e checklist de missa.'),
+          h('small', null, (pq.nome || PAROQUIA_PADRAO.nome) + ' · Guia Ilustrado (' + APP_VERSAO + ')'),
+          h('h3', null, 'Como Operar o ' + (pq.appNome || PAROQUIA_PADRAO.appNome)),
+          h('p', null, 'Passo a passo visual com contas de usuário, Guia Litúrgico, Banco em 3 abas, Caderno de Cifras com Índice/Capo/Só letra, Modo Palco e Telão multi-salas (sem fio e HDMI).'),
           h('div', { class: 'man-links' },
-            h('span', null, 'Sistema dos músicos: ', h('a', { href: SITE_OFICIAL, target: '_blank', rel: 'noopener' }, SITE_OFICIAL)),
-            h('span', null, 'Telão Matriz: ', h('a', { href: LINK_TELAO_OFICIAL, target: '_blank', rel: 'noopener' }, LINK_TELAO_OFICIAL))))),
+            h('span', null, 'Sistema dos músicos: ', h('a', { href: siteUrl, target: '_blank', rel: 'noopener' }, siteUrl)),
+            h('span', null, 'Telão (' + salaPri + '): ', h('a', { href: linkTelao, target: '_blank', rel: 'noopener' }, linkTelao))))),
 
       h('section', { class: 'man-bloco' },
         h('h4', null, '1. Visão geral: salas independentes e trava de operador'),
@@ -7405,11 +7753,12 @@
   }
 
   function criarGuiaBolsoEl() {
+    const pq = paroquia();
     const faceFrente = h('section', { class: 'bolso-face' },
       h('div', { class: 'bolso-tag' },
         h('div', null,
-          h('strong', null, 'Slides da Missa · Guia de Bolso (v9)'),
-          h('div', { style: 'font-size:.82rem;color:var(--apagado)' }, 'App: musicospscjm.github.io/slides-missa  ·  Salas: #telao/matriz · #telao/capela')),
+          h('strong', null, (pq.appNome || PAROQUIA_PADRAO.appNome) + ' · Guia de Bolso (' + APP_VERSAO + ')'),
+          h('div', { style: 'font-size:.82rem;color:var(--apagado)' }, 'App: ' + siteOficialCurto() + '  ·  Salas: ' + resumoSalasTexto())),
         h('span', null, 'PÁG. 1 · FRENTE')),
       h('div', { class: 'man-destaque', style: 'font-size:.88rem;padding:8px 11px' },
         h('strong', null, 'Contas, Preferências & Busca (Ctrl+K): '),
@@ -7458,18 +7807,25 @@
           h('li', null, h('strong', null, 'Músico: '), 'edita suas missas, salva preferências pessoais, vê seu relatório 📊 Meu repertório e transmite em salas livres.'),
           h('li', null, h('strong', null, 'Coordenador / Admin: '), 'edita ★ Oficiais e Ajustes (Lixeira, Verificar duplicadas). Admin aprova contas em Ajustes → 👥 Usuários e assume telão em uso.'),
           h('li', null, h('strong', null, 'Sem internet? '), 'Não feche a aba: o cache PWA segura a missa aberta.'))),
-      h('p', { class: 'apagado', style: 'font-size:.84rem;margin-top:6px' }, 'Paróquia Sagrados Corações de Jesus e Maria · Bairro Hugo Lange — Curitiba/PR'));
+      h('p', { class: 'apagado', style: 'font-size:.84rem;margin-top:6px' }, (pq.nome || PAROQUIA_PADRAO.nome) + (pq.subtitulo ? (' · ' + pq.subtitulo) : '')));
 
     return h('div', { class: 'bolso-grid' }, faceFrente, faceVerso);
   }
 
   function textoMensagemWhatsApp(tipo) {
+    const pq = paroquia();
+    const appNm = pq.appNome || PAROQUIA_PADRAO.appNome;
+    const parNm = pq.nome || PAROQUIA_PADRAO.nome;
+    const siteUrl = siteOficialUrl();
+    const linkTelao = linkTelaoPrincipal();
+    const salaPri = nomeDaSala(salaPadraoId());
+    const outrasSalas = salasTelao().slice(1).map(function (s) { return '#telao/' + s.id; }).join(' ou ');
     if (tipo === 'projetor') {
       return [
         '📺 *Instruções rápidas — PC / TV Box do Projetor*',
         '',
-        '🔗 Link da Matriz: ' + LINK_TELAO_OFICIAL,
-        '🔗 Outras salas: troque o final por #telao/capela ou #telao/salao',
+        '🔗 Link (' + salaPri + '): ' + linkTelao,
+        outrasSalas ? ('🔗 Outras salas: troque o final por ' + outrasSalas) : '',
         '',
         '1️⃣ Abra o link exato da sala acima no navegador do projetor, TV Box ou 2º celular (salve nos favoritos — se digitar errado, o app abre o seletor de salas válidas).',
         '2️⃣ Clique em *Tela cheia* (ou aperte *F* / dê dois cliques). A barra some sozinha em 4 segundos e a tela não entra em descanso.',
@@ -7480,10 +7836,10 @@
     }
     if (tipo === 'curta') {
       return [
-        '🎶 *Lembrete rápido — Slides da Missa*',
+        '🎶 *Lembrete rápido — ' + appNm + '*',
         '',
-        '🔗 Sistema: ' + SITE_OFICIAL,
-        '📺 Telão Matriz: ' + LINK_TELAO_OFICIAL,
+        '🔗 Sistema: ' + siteUrl,
+        '📺 Telão (' + salaPri + '): ' + linkTelao,
         '',
         '✅ *10 minutos antes da missa:*',
         '1. Confira que está logado (*👤 Entrar*) e abra sua missa em *Missas anteriores → Minhas missas*.',
@@ -7497,11 +7853,11 @@
       ].join('\n');
     }
     return [
-      '⛪ *Slides da Missa — Paróquia Sagrados Corações de Jesus e Maria (v9)*',
+      '⛪ *' + appNm + ' — ' + parNm + ' (' + APP_VERSAO + ')*',
       '',
       'Pessoal, o nosso sistema de slides e cifras foi atualizado com várias melhorias para montagem, ensaio e projeção:',
-      '🔗 Site oficial: ' + SITE_OFICIAL,
-      '📺 Telão da Matriz: ' + LINK_TELAO_OFICIAL,
+      '🔗 Site oficial: ' + siteUrl,
+      '📺 Telão (' + salaPri + '): ' + linkTelao,
       '',
       '👤 *1. Conta individual e preferências:*',
       '• Entre em *👤 Entrar* (Google ou E-mail/senha). Contas novas aguardam aprovação 1 vez do Admin.',
@@ -7919,7 +8275,7 @@
           [bol(1), h('span', null, 'Use as setas ', tecla('‹'), ' ', tecla('›'), ' (ou deslize o dedo no celular) e as miniaturas para revisar. Slides pretos entre partes são inseridos automaticamente.')],
           [bol(2), h('span', null, 'Vai projetar ao vivo com cifra na tela? Clique em ', tecla('Modo Palco'), '.')],
           [bol(3), h('span', null, 'Prefere PowerPoint ou Google Slides? Clique em ', tecla('Baixar .pptx'), '.')],
-          [bol(4), h('span', null, 'Use ', tecla('Baixar cifras'), ' (.docx, PDF, .html offline ou .txt), ', tecla('Resumo p/ ensaio'), ' (copia tons, obs e links do YouTube p/ WhatsApp) e ', tecla('📊 Meu repertório'), ' (suas mais tocadas e esquecidas).')]
+          [bol(4), h('span', null, 'Use ', tecla('Baixar cifras'), ' (com Índice, Capo, Observações e ', tecla('🎤 Só letra'), ' em PDF, Word .docx, .html offline ou .txt), ', tecla('Copiar roteiro'), ' (p/ padre) ou ', tecla('Resumo p/ ensaio'), ' (WhatsApp da banda).')]
         ],
         dica: 'Mesmo sem login (guia anônima), qualquer músico pode conferir slides e baixar o .pptx e as cifras.'
       },
@@ -7948,7 +8304,7 @@
           [bol(3), h('span', null, 'BANDA, CAPOTRASTE, SÓ CIFRA & PEDAL: outros músicos ligam ', tecla('Seguir ao vivo'), ', ativam ', tecla('Só cifra (C)'), ' (tela cheia) e escolhem seu ', tecla('Capo 1–7'), ' individual. Use ', tecla('♪ Só músicas'), ' no roteiro de ensaio e ', tecla('Margem − / +'), ' no projetor se cortar bordas.')],
           [bol(4), h('span', null, 'CANTO EXTRA, FADE E RECONEXÃO: surgiu um canto fora do roteiro? Clique em ', tecla('+ Canto extra'), ' no painel do Roteiro para projetar na hora sem sair do ar. O Telão usa transição suave (fade) e reconecta sozinho se o Wi-Fi oscilar.')]
         ],
-        alerta: 'Para projeção por cabo direto no notebook (sem internet), use Win + P → Estender e clique em Tela 2 (HDMI).',
+        alerta: 'CABO HDMI (SEM INTERNET): conecte o cabo no notebook, aperte Win + P → Estender, clique em Tela 2 (HDMI), arraste a janela limpa para o projetor e clique em Tela cheia.',
         acao: { txt: 'Abrir Modo Palco desta missa', fn: function () { irPara('montar'); setTimeout(function () { abrirModoPalco(); }, 80); } }
       },
       {
@@ -8012,14 +8368,123 @@
 
     desenharGuia();
 
+    const FAQ_ITENS = [
+      {
+        tags: 'hdmi sem fio diferenca projetor cabo internet tela 2 transmitir',
+        p: 'Qual a diferença entre "Transmitir Telão (sem fio)" e "Tela 2 (HDMI)"?',
+        r: '• Tela 2 (HDMI): para quando o projetor está ligado por CABO direto no seu notebook (não precisa de internet!). Aperte Win + P → Estender, clique em Tela 2 (HDMI), arraste a janela limpa para o projetor e clique em Tela cheia.
+• Transmitir Telão (sem fio): para quando o projetor está em outro PC, TV Box ou 2º celular. O projetor abre o link da sala (#telao/matriz) e você controla tudo do altar pelo seu celular, tablet ou notebook.'
+      },
+      {
+        tags: 'abrir telao tv box celular link errado mateiz sala seletor',
+        p: 'Como abrir o Telão no PC, TV Box ou 2º celular? (e se eu digitar o link errado?)',
+        r: 'Abra o link da sala cadastrada (ex.: #telao/matriz, #telao/capela ou #telao/salao) ou clique no botão "📺 Telão" no topo do app e escolha a sala. Deixe em Tela cheia (F) — a barra some sozinha em 4 segundos e a tela não entra em descanso. Se alguém digitar o nome da sala errado na URL, o app bloqueia automaticamente e abre o seletor com as salas válidas.'
+      },
+      {
+        tags: 'livre pin codigo 4 digitos nao conecta celular detectar transmitir',
+        p: 'Abri o Telão mas no Modo Palco aparece "⚪ Livre" ou pede código de 4 dígitos',
+        r: 'Confira na barra do Telão se está escrito "pronto p/ transmitir · cód. XXXX" (se estiver "sem sinal", verifique o Wi-Fi daquele aparelho) e se os dois estão na mesma sala (ex.: Matriz). A janela "Transmitir Telão" atualiza em tempo real para "🟢 Projetor ligado". Quando pedir os 4 dígitos, digite o código que aparece no canto da tela do projetor (Coordenadores e Admins também veem a opção "Transmitir sem código").'
+      },
+      {
+        tags: 'ocupada outra pessoa assumir trava admin operador ao vivo',
+        p: 'Aparece "Outro operador já está transmitindo" e não consigo assumir',
+        r: 'Essa trava evita que alguém derrube a missa de quem está no altar. Se você está na mesma equipe, clique em "Acompanhar ao vivo" (sua cifra acompanha os slides sozinha!). Só um Administrador pode assumir uma sala em uso. Se o operador anterior ficou sem bateria ou fechou o navegador sem sair, aguarde 60 segundos — a sala libera automaticamente.'
+      },
+      {
+        tags: 'cortando borda margem overscan tv box projetor texto cortado',
+        p: 'O projetor ou TV está cortando as bordas do texto do slide',
+        r: 'No aparelho do Telão Remoto, mova o mouse (ou toque na tela) para aparecer a barra superior e clique em "Margem −" (de 100% para 94% ou 92%). O ajuste fica salvo automaticamente naquele aparelho.'
+      },
+      {
+        tags: 'wifi internet caiu offline sem sinal reconectar missa',
+        p: 'O Wi-Fi da igreja caiu no meio da missa — o que eu faço?',
+        r: 'NÃO feche a aba! O app funciona com cache offline (PWA): suas cifras, o Modo Palco e a Tela 2 (HDMI) continuam funcionando normalmente. No Telão sem fio, assim que o Wi-Fi voltar, o Modo Palco reenvia o slide atual automaticamente sem precisar reiniciar a transmissão.'
+      },
+      {
+        tags: 'emergencia canto extra fora do roteiro padre puxou musica',
+        p: 'O padre puxou um canto fora do roteiro na hora da missa!',
+        r: 'Sem precisar sair do ar: no painel do Roteiro dentro do Modo Palco (ou no botão 📋 Roteiro no celular), clique em "+ Canto extra", digite o nome da música do Banco e clique em Projetar. Os slides e a cifra entram na hora com slide preto antes e depois, sem perder a sequência da missa.'
+      },
+      {
+        tags: 'banda seguir ao vivo so cifra capo capotraste tom individual',
+        p: 'Como o resto da banda vê só a cifra com Capotraste sem mudar o tom da missa?',
+        r: 'Cada músico abre a missa no próprio celular/tablet → Modo Palco → "Seguir ao vivo" → clica em "Só cifra" (atalho C) para tela cheia e escolhe seu "Capo 1–7" no topo da cifra. O Capo só muda os acordes no aparelho daquele músico e não altera o tom de mais ninguém.'
+      },
+      {
+        tags: 'pedal mouse pe passar slide tocando violao',
+        p: 'Como passar slides com o pé (Modo Pedal / mouse USB)?',
+        r: 'No computador, dentro do Modo Palco, clique em "Modo Pedal (M)". A tela fica travada para cliques do mouse/pedal: clique esquerdo avança (e rola a cifra longa antes de mudar de música), clique direito volta e botão do meio ativa Tela Preta. Aperte Esc para sair.'
+      },
+      {
+        tags: 'caderno cifras pdf word docx html offline so letra cantores',
+        p: 'Como baixar o Caderno de Cifras em PDF/Word ou versão "Só letra" para cantores?',
+        r: 'Em Montar missa, clique em "Baixar cifras". Lá você pode ativar Índice no topo, Observações, Capotraste individual (sincronizado com o Modo Palco), escolher 1 ou 2 colunas ou marcar "🎤 Só letra" (remove os acordes para cantores). Depois escolha Imprimir/PDF, Word (.docx) com numeração de páginas, ou .html offline para tablet/celular.'
+      },
+      {
+        tags: 'salmo melodia estrofes so musico nao ir pro telao',
+        p: 'Como colocar o Salmo com Melodia base e ler as estrofes sem jogar no telão?',
+        r: 'Na linha do Salmo em Montar missa, deixe só o refrão na caixa principal (vai pro telão), clique em "♪ Melodia base" para aplicar uma cifra reutilizável e cole as estrofes em "📄 + Estrofes do Salmo (só p/ músico)". Assim o telão fica limpo no refrão e você lê tudo no Modo Palco e no Caderno de Cifras.'
+      },
+      {
+        tags: 'conta aprovacao pendente editar travado oficial missa outro',
+        p: 'Minha conta está "Aguardando aprovação" ou não consigo editar uma missa/música',
+        r: '• Conta pendente: todo cadastro novo precisa ser aprovado 1 vez por um Administrador em Ajustes → 👥 Usuários.
+• Missa de outro músico: clique em "Duplicar para mim" para criar sua versão editável.
+• Música ★ Oficial: protegida pela coordenação para não alterar por engano (só Coordenadores/Admins editam).'
+      },
+      {
+        tags: 'cifraclub baguncada tablatura quebras de linha extrair slides',
+        p: 'Colei uma cifra do CifraClub e veio cheia de lixo / quebras de linha erradas',
+        r: 'Na aba Cifra do Banco, clique em "✨ Limpar" — remove cabeçalhos, tablaturas e diagramas automaticamente e detecta o tom. Depois clique em "Extrair letra para os slides" para gerar os slides já agrupados e sem linhas vazias sobrando.'
+      },
+      {
+        tags: 'atualizacao versao antiga cache ctrl shift r celular nao atualizou',
+        p: 'Saiu atualização nova mas meu aparelho mostra a versão antiga no topo',
+        r: 'Confira a pílula de versão ao lado do título ("' + APP_VERSAO + '"). No computador, aperte Ctrl + Shift + R. No celular, feche o aplicativo/aba por completo e abra de novo (em último caso, recarregue duas vezes).'
+      }
+    ];
+
+    let faqBusca = '';
+    const faqLista = h('div', { class: 'faq-lista' });
+    const desenharFaq = function () {
+      limpa(faqLista);
+      const q = C.normalizar(faqBusca);
+      const filtrados = FAQ_ITENS.filter(function (it) {
+        if (!q) return true;
+        return C.normalizar(it.p + ' ' + it.r + ' ' + it.tags).indexOf(q) >= 0;
+      });
+      if (!filtrados.length) {
+        faqLista.appendChild(h('p', { class: 'vazio' }, 'Nenhuma dúvida encontrada para "' + faqBusca + '". Tente outra palavra (ex.: HDMI, telão, PIN, capo, salmo, Wi-Fi).'));
+        return;
+      }
+      filtrados.forEach(function (it) {
+        const det = h('details', { class: 'faq-item' },
+          h('summary', null, it.p),
+          h('div', { class: 'faq-resp' }, it.r.split('
+').map(function (lin) { return h('p', null, lin); })));
+        if (q) det.open = true;
+        faqLista.appendChild(det);
+      });
+    };
+    desenharFaq();
+
+    const faqSec = h('section', { class: 'bloco faq-box' },
+      h('div', { class: 'faq-cab' },
+        h('div', null,
+          h('h2', null, '⚡ Dúvidas rápidas (resolva em 10 segundos)'),
+          h('p', { class: 'apagado' }, 'Antes de chamar suporte no grupo, procure sua dúvida aqui — quase tudo se resolve em 2 cliques:')),
+        h('input', { type: 'search', class: 'faq-busca', placeholder: 'Buscar dúvida (ex.: HDMI, telão, PIN, capo, Wi-Fi, canto extra)…', oninput: function (e) { faqBusca = e.target.value; desenharFaq(); } })),
+      faqLista);
+
     return h('section', { class: 'ajuda-tela' },
       h('div', { class: 'ajuda-cab' },
         brasao ? h('img', { class: 'brasao', src: brasao.src, alt: '', width: '82', height: '82' }) : null,
         h('div', null,
-          h('h2', null, 'Guia completo passo a passo'),
-          h('p', { class: 'apagado' }, 'Tudo explicado sem mistério: contas de usuário, uso no celular, montagem de missas, caderno de cifras, Telão multi-salas, TV Box e solução de problemas. Siga abaixo ou inicie o Tour Guiado na tela.'),
+          h('h2', null, 'Central de Ajuda · Tudo explicado sem mistério'),
+          h('p', { class: 'apagado' }, 'Aqui você resolve qualquer dúvida sozinho: Tour interativo (inclusive dentro do Modo Palco e Telão), respostas rápidas com busca, passo a passo ilustrado, Manuais em PDF e Guia de Bolso.'),
           h('div', { class: 'guia-topo-acoes' },
-            h('button', { class: 'bt primario', type: 'button', onclick: iniciarTourGuiado }, '▶ Iniciar Tour Guiado na tela'),
+            h('button', { class: 'bt primario', type: 'button', onclick: function () { iniciarTourGuiado('completo'); } }, '▶ Tour Completo na tela'),
+            h('button', { class: 'bt primario', type: 'button', title: 'Abre o Modo Palco ao vivo e explica passo a passo Telão sem fio, Tela 2 (HDMI), Banda, Pedal e Canto extra', onclick: function () { iniciarTourGuiado('palco'); } }, '🎬 Tour do Modo Palco & Telão'),
             h('button', { class: 'bt', type: 'button', onclick: function () { abrirBibliotecaManuais('completo'); } }, '📘 Manual Completo'),
             h('button', { class: 'bt', type: 'button', onclick: function () { abrirBibliotecaManuais('visual'); } }, '🎨 Manual Visual'),
             h('button', { class: 'bt', type: 'button', onclick: function () { abrirBibliotecaManuais('bolso'); } }, '🗂️ Guia de Bolso'),
@@ -8028,6 +8493,7 @@
               if (trilhaSel !== 'tudo') { trilhaSel = 'tudo'; desenharGuia(); }
               setTimeout(imprimirGuiaPassoAPasso, 60);
             } }, '🖨️ Salvar passo a passo em PDF')))),
+      faqSec,
       filtrosEl,
       listaEl,
       h('div', { class: 'bloco guia-colinha' }, h('h2', null, 'Colinha de marcações no texto dos slides'),

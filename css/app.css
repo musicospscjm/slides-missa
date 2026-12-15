@@ -3006,3 +3006,241 @@ body.modo-mobile .app-ver {
     padding: 6px 14px;
   }
 }
+
+
+/* ============================================================================
+   ATUALIZAÇÃO V9.5: Caderno de Cifras Profissional, Tour Guiado Completo e FAQ
+   ============================================================================ */
+
+/* Tour guiado: tópicos internos */
+.tour-itens {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: .89rem;
+  line-height: 1.4;
+  color: var(--tinta);
+}
+.tour-itens li { margin: 0; }
+
+/* FAQ / Respostas rápidas na aba Como usar */
+.faq-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.faq-cab {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+.faq-cab h2 { margin: 0 0 3px; }
+.faq-cab p { margin: 0; font-size: .92rem; }
+.faq-busca {
+  flex: 1 1 260px;
+  max-width: 420px;
+}
+.faq-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.faq-item {
+  border: 1px solid var(--linha-forte);
+  border-radius: 9px;
+  background: var(--papel);
+  overflow: hidden;
+  transition: border-color .15s;
+}
+.faq-item[open] {
+  border-color: var(--cor);
+  background: var(--folha);
+}
+.faq-item summary {
+  padding: 10px 14px;
+  font-weight: 700;
+  font-size: .95rem;
+  color: var(--tinta);
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.faq-item summary::-webkit-details-marker { display: none; }
+.faq-item summary::after {
+  content: '+';
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--cor-suave);
+  color: var(--cor);
+  font-weight: 700;
+  font-size: 1rem;
+  line-height: 1;
+}
+.faq-item[open] summary::after { content: '−'; }
+.faq-resp {
+  padding: 0 14px 12px;
+  border-top: 1px solid var(--linha);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 9px;
+}
+.faq-resp p {
+  margin: 0;
+  font-size: .9rem;
+  line-height: 1.48;
+  color: var(--apagado);
+}
+
+/* Caderno de Cifras v9.5 (Modal + Impressão/PDF) */
+.caderno-resumo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--cor-borda);
+  background: var(--cor-suave);
+}
+.caderno-resumo-brasao {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #fdfce0;
+  border: 1.5px solid var(--cor);
+  flex: none;
+}
+.caderno-resumo-txt {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.caderno-resumo-txt small {
+  font-size: .72rem;
+  font-weight: 700;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  color: var(--apagado);
+}
+.caderno-resumo-txt strong {
+  font: 700 1.12rem/1.2 var(--f-titulo);
+  color: var(--tinta);
+}
+.caderno-resumo-txt span {
+  font-size: .84rem;
+  font-weight: 600;
+  color: var(--cor);
+}
+.caderno-obs {
+  margin: 0;
+  padding: 7px 14px;
+  border-bottom: 1px solid var(--linha);
+  border-left: 3px solid var(--cor);
+  background: var(--cor-suave);
+  color: var(--apagado);
+  font-size: .86rem;
+  font-style: italic;
+}
+.caderno-wrap.so-letra .cf-pre {
+  font-family: var(--f-texto);
+  white-space: pre-wrap;
+  line-height: 1.55;
+}
+.caderno-wrap.so-letra.tam-pequena .cf-pre { font-size: 13px; }
+.caderno-wrap.so-letra.tam-normal .cf-pre { font-size: 15px; }
+.caderno-wrap.so-letra.tam-grande .cf-pre { font-size: 17.5px; }
+
+@media print {
+  body.imprimindo-guia .faq-box { display: none !important; }
+  .imp-cab-flex {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .imp-brasao {
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: #fdfce0;
+    border: 1.5pt solid var(--imp-cor, #1B6548);
+    flex: none;
+  }
+  .imp-cab-txt { min-width: 0; }
+  .imp-indice {
+    margin: 0 0 12pt;
+    padding: 7pt 10pt;
+    border: 1px solid #d4cfc0;
+    border-left: 3pt solid var(--imp-cor, #1B6548);
+    border-radius: 5pt;
+    background: #fbfaf4 !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .imp-indice-tit {
+    font-size: 7.5pt;
+    font-weight: 700;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: #555;
+    margin-bottom: 5pt;
+  }
+  .imp-indice-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3pt 12pt;
+  }
+  .imp-indice-item {
+    display: flex;
+    align-items: baseline;
+    gap: 5pt;
+    font-size: 8.6pt;
+    line-height: 1.3;
+    border-bottom: 0.5pt dotted #ddd6be;
+    padding-bottom: 2pt;
+  }
+  .imp-indice-n { font-weight: 700; color: var(--imp-cor, #1B6548); flex: none; }
+  .imp-indice-p { font-size: 7.2pt; text-transform: uppercase; color: #666; flex: none; }
+  .imp-indice-m { color: #14120E; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 auto; }
+  .imp-indice-t { font-weight: 700; color: var(--imp-cor, #1B6548); flex: none; white-space: nowrap; }
+  .imp-musica-obs {
+    margin: -2pt 0 5pt;
+    padding: 3pt 7pt;
+    border-left: 2pt solid var(--imp-cor, #1B6548);
+    background: #f7f5ec !important;
+    color: #4a4538;
+    font-size: 8.4pt;
+    font-style: italic;
+    break-after: avoid;
+  }
+  .imp-corpo.so-letra .imp-pre {
+    font-family: "Alegreya Sans", "Segoe UI", Arial, sans-serif;
+    white-space: pre-wrap;
+    line-height: 1.46;
+  }
+  .imp-corpo.so-letra.tam-pequena .imp-pre { font-size: 9.5pt; }
+  .imp-corpo.so-letra.tam-normal .imp-pre { font-size: 11pt; }
+  .imp-corpo.so-letra.tam-grande .imp-pre { font-size: 12.5pt; }
+  .imp-rod {
+    margin-top: 14pt;
+    padding-top: 5pt;
+    border-top: 0.5pt solid #d4cfc0;
+    font-size: 7.8pt;
+    color: #666;
+    text-align: center;
+  }
+}

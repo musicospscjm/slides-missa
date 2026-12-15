@@ -1324,20 +1324,77 @@
   /* ───────────── exportação do Caderno de Cifras (.txt, .docx, .html) ───────────── */
   const MIME_DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
   const COR_PRINT = { verde: '1B6548', roxo: '5A3A8E', branco: '8A6700', vermelho: 'B3141A', rosa: 'A23E6A' };
+  const COR_PRINT_SUAVE = { verde: 'EEF6F1', roxo: 'F3EEFA', branco: 'FDF8E6', vermelho: 'FDEEEC', rosa: 'FBEFF4' };
   const COR_PRINT_DARK = { verde: '6FCBA4', roxo: 'B9A0E8', branco: 'FDC10B', vermelho: 'FF7468', rosa: 'EE9CC0' };
 
-  function gerarTxtCifras(caderno) {
+  /** Remove acordes mantendo estrutura de seções e estrofes (modo Só letra para cantores) */
+  function cifraParaSoLetra(texto) {
+    const linhas = limparTextoCifra(texto).split('\n');
+    const out = [];
+    for (let i = 0; i < linhas.length; i++) {
+      const l = linhas[i];
+      const a = analisarLinhaCifra(l);
+      if (a.tipo === 'tom' || a.tipo === 'cifra' || a.tipo === 'cifra_pref') continue;
+      if (a.tipo === 'vazia') {
+        if (out.length && out[out.length - 1] !== '') out.push('');
+        continue;
+      }
+      if (a.tipo === 'secao') {
+        const norm = normalizar(l);
+        if (norm.indexOf('INTRO') >= 0 || norm.indexOf('SOLO') >= 0 || norm.indexOf('INSTRUMENTAL') >= 0) continue;
+        if (out.length && out[out.length - 1] !== '') out.push('');
+        out.push(l.trim());
+        continue;
+      }
+      let txt = a.tipo === 'inline' ? l.replace(RE_INLINE_AC, '') : l;
+      txt = txt.replace(/\s+/g, ' ').trim();
+      if (!txt) continue;
+      out.push(txt);
+    }
+    while (out.length && out[0] === '') out.shift();
+    while (out.length && out[out.length - 1] === '') out.pop();
+    return out.join('\n');
+  }
+
+  function rotuloTomMusica(m, soLetra) {
+    if (soLetra || m.semCifra || !m.tomAtual) return '';
+    if (m.capo && m.tomForma) {
+      return 'Tom: ' + m.tomAtual + ' · Capo ' + m.capo + ' (formato ' + m.tomForma + ')';
+    }
+    return 'Tom: ' + m.tomAtual + (m.tomOrig && m.tomOrig !== m.tomAtual ? ' (orig. ' + m.tomOrig + ')' : '');
+  }
+
+  function gerarTxtCifras(caderno, opt) {
+    opt = opt || {};
+    const soLetra = !!opt.soLetra;
+    const comIndice = opt.indice !== false;
+    const comObs = opt.mostrarObs !== false;
+    const parNome = caderno.paroquiaNome || 'Paróquia';
+    const meta = [caderno.dataBR, caderno.ministerio, caderno.tempoNome].filter(Boolean).join(' · ');
     const linhas = [];
     linhas.push((caderno.titulo || 'Missa').toUpperCase() + (caderno.dataBR ? ' — ' + caderno.dataBR : ''));
-    linhas.push('Paróquia Sagrados Corações de Jesus e Maria · Cifras');
-    linhas.push('='.repeat(58));
+    linhas.push(parNome + ' · ' + (soLetra ? 'Caderno de Letras' : 'Caderno de Cifras'));
+    if (meta) linhas.push(meta);
+    linhas.push('='.repeat(62));
+    if (comIndice && caderno.musicas.length > 1) {
+      linhas.push('ORDEM DOS CANTOS:');
+      caderno.musicas.forEach(function (m, i) {
+        const num = String(i + 1).padStart(2, '0');
+        const tm = rotuloTomMusica(m, soLetra);
+        linhas.push('  ' + num + '. ' + m.parteNome + ': ' + (m.titulo || 'Sem nome') + (tm ? ' [' + tm + ']' : ''));
+      });
+      linhas.push('='.repeat(62));
+    }
     caderno.musicas.forEach(function (m, i) {
-      if (i > 0) linhas.push('\n' + '-'.repeat(58));
+      const num = String(i + 1).padStart(2, '0');
+      if (i > 0) linhas.push('\n' + '-'.repeat(62));
       else linhas.push('');
-      const tomInfo = m.tomAtual ? (' [Tom: ' + m.tomAtual + (m.tomOrig && m.tomOrig !== m.tomAtual ? ' · orig. ' + m.tomOrig : '') + ']') : '';
-      linhas.push('[' + m.parteNome.toUpperCase() + '] ' + m.titulo + tomInfo);
+      const tm = rotuloTomMusica(m, soLetra);
+      linhas.push(num + '. [' + m.parteNome.toUpperCase() + '] ' + (m.titulo || 'Sem nome') + (tm ? '  [' + tm + ']' : ''));
+      if (comObs && m.obs && m.obs.trim()) linhas.push('Obs.: ' + m.obs.trim());
       linhas.push('');
-      linhas.push((m.textoFinal || '').replace(/\s+$/, ''));
+      const corpo = soLetra && !m.semCifra ? cifraParaSoLetra(m.textoFinal || '') : (m.textoFinal || '');
+      linhas.push(corpo.replace(/\s+$/, ''));
     });
     return linhas.join('\n') + '\n';
   }
@@ -1347,20 +1404,28 @@
     const zip = new opt.JSZip();
     const por = function (nome, dados) { zip.file(nome, dados, { createFolders: false }); };
     const corHex = COR_PRINT[caderno.cor] || COR_PRINT.verde;
-    const szHalf = opt.tam === 'pequena' ? 18 : (opt.tam === 'grande' ? 24 : 21); // 9pt, 10.5pt, 12pt
+    const corSuave = COR_PRINT_SUAVE[caderno.cor] || COR_PRINT_SUAVE.verde;
+    const szHalf = opt.tam === 'pequena' ? 18 : (opt.tam === 'grande' ? 24 : 21);
     const lineTwip = opt.tam === 'pequena' ? 225 : (opt.tam === 'grande' ? 290 : 255);
     const cols = opt.colunas === 2 ? 2 : 1;
     const quebra = !!opt.quebra;
+    const soLetra = !!opt.soLetra;
+    const comIndice = opt.indice !== false;
+    const comObs = opt.mostrarObs !== false;
+    const parNome = caderno.paroquiaNome || 'Paróquia';
+    const parSub = caderno.paroquiaSub || '';
+    const appNome = caderno.appNome || 'Slides da Missa';
     const WNS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
 
     const wRun = function (txt, o) {
       o = o || {};
-      const fonte = o.fonte || 'Consolas';
+      const fonte = o.fonte || (soLetra ? 'Calibri' : 'Consolas');
       let rpr = '<w:rPr><w:rFonts w:ascii="' + fonte + '" w:hAnsi="' + fonte + '" w:cs="' + fonte + '"/>';
       if (o.b) rpr += '<w:b/>';
       if (o.i) rpr += '<w:i/>';
       if (o.cor) rpr += '<w:color w:val="' + o.cor + '"/>';
       if (o.sz) rpr += '<w:sz w:val="' + o.sz + '"/><w:szCs w:val="' + o.sz + '"/>';
+      if (o.shd) rpr += '<w:shd w:val="clear" w:color="auto" w:fill="' + o.shd + '"/>';
       rpr += '</w:rPr>';
       return '<w:r>' + rpr + '<w:t xml:space="preserve">' + esc(txt) + '</w:t></w:r>';
     };
@@ -1370,37 +1435,99 @@
       if (pOpt.quebraAntes) ppr += '<w:pageBreakBefore/>';
       if (pOpt.keepNext) ppr += '<w:keepNext/>';
       if (pOpt.keepLines) ppr += '<w:keepLines/>';
-      if (pOpt.borda) ppr += '<w:pBdr><w:bottom w:val="single" w:sz="' + (pOpt.bordaSz || 6) + '" w:space="4" w:color="' + pOpt.borda + '"/></w:pBdr>';
+      if (pOpt.algn) ppr += '<w:jc w:val="' + pOpt.algn + '"/>';
+      if (pOpt.shd) ppr += '<w:shd w:val="clear" w:color="auto" w:fill="' + pOpt.shd + '"/>';
+      if (pOpt.borda || pOpt.bordaEsq) {
+        ppr += '<w:pBdr>';
+        if (pOpt.borda) ppr += '<w:bottom w:val="single" w:sz="' + (pOpt.bordaSz || 6) + '" w:space="4" w:color="' + pOpt.borda + '"/>';
+        if (pOpt.bordaEsq) ppr += '<w:left w:val="single" w:sz="18" w:space="8" w:color="' + pOpt.bordaEsq + '"/>';
+        ppr += '</w:pBdr>';
+      }
+      if (pOpt.indEsq) ppr += '<w:ind w:left="' + pOpt.indEsq + '"/>';
       ppr += '<w:spacing w:before="' + (pOpt.bef || 0) + '" w:after="' + (pOpt.aft || 0) + '" w:line="' + (pOpt.line || lineTwip) + '" w:lineRule="exact"/>';
+      if (pOpt.sectPr) ppr += pOpt.sectPr;
       ppr += '</w:pPr>';
       return '<w:p>' + ppr + runs + '</w:p>';
     };
 
+    const pgSzMar = '<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="780" w:right="780" w:bottom="820" w:left="780" w:header="400" w:footer="420" w:gutter="0"/>';
+    const footRef = '<w:footerReference w:type="default" r:id="rId2"/>';
+
     let body = '';
-    body += wPara(wRun('PARÓQUIA SAGRADOS CORAÇÕES DE JESUS E MARIA', { fonte: 'Calibri', b: true, sz: 17, cor: '645F4C' }), { keepNext: true, aft: 20, line: 220 });
-    body += wPara(wRun(caderno.titulo || 'Missa', { fonte: 'Georgia', b: true, sz: 34, cor: '14120E' }), { keepNext: true, aft: 30, line: 400 });
-    body += wPara(wRun((caderno.dataBR ? caderno.dataBR + '  ·  ' : '') + 'Caderno de Cifras', { fonte: 'Calibri', sz: 20, cor: corHex, b: true }), { aft: 180, borda: corHex, bordaSz: 12, line: 260 });
+    body += wPara(wRun(parNome.toUpperCase() + (parSub ? ('  ·  ' + parSub) : ''), { fonte: 'Calibri', b: true, sz: 16, cor: '645F4C' }), { keepNext: true, aft: 20, line: 210 });
+    body += wPara(wRun(caderno.titulo || 'Missa', { fonte: 'Georgia', b: true, sz: 36, cor: '14120E' }), { keepNext: true, aft: 30, line: 420 });
+    const subPartes = [];
+    if (caderno.dataBR) subPartes.push(caderno.dataBR);
+    if (caderno.ministerio) subPartes.push(caderno.ministerio);
+    if (caderno.tempoNome) subPartes.push(caderno.tempoNome);
+    subPartes.push(soLetra ? 'Caderno de Letras (Cantores)' : 'Caderno de Cifras');
+    body += wPara(wRun(subPartes.join('  ·  '), { fonte: 'Calibri', sz: 19, cor: corHex, b: true }), { aft: 140, borda: corHex, bordaSz: 14, line: 250 });
+
+    if (comIndice && caderno.musicas.length > 1) {
+      let rows = '';
+      caderno.musicas.forEach(function (m, idx) {
+        const num = String(idx + 1).padStart(2, '0');
+        const tm = rotuloTomMusica(m, soLetra);
+        const bgCell = idx % 2 === 0 ? corSuave : 'FFFFFF';
+        rows += '<w:tr>' +
+          '<w:tc><w:tcPr><w:tcW w:w="540" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="' + bgCell + '"/></w:tcPr>' +
+            wPara(wRun(num, { fonte: 'Calibri', b: true, sz: 17, cor: corHex }), { line: 210, bef: 25, aft: 25, algn: 'center' }) + '</w:tc>' +
+          '<w:tc><w:tcPr><w:tcW w:w="2400" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="' + bgCell + '"/></w:tcPr>' +
+            wPara(wRun(m.parteNome, { fonte: 'Calibri', b: true, sz: 17, cor: '645F4C' }), { line: 210, bef: 25, aft: 25 }) + '</w:tc>' +
+          '<w:tc><w:tcPr><w:tcW w:w="5100" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="' + bgCell + '"/></w:tcPr>' +
+            wPara(wRun(m.titulo || 'Sem nome', { fonte: 'Calibri', b: true, sz: 18, cor: '14120E' }), { line: 210, bef: 25, aft: 25 }) + '</w:tc>' +
+          '<w:tc><w:tcPr><w:tcW w:w="2306" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="' + bgCell + '"/></w:tcPr>' +
+            wPara(wRun(tm ? tm.replace(/^Tom:\s*/, '') : (m.semCifra ? 'só letra' : '—'), { fonte: 'Calibri', b: !!tm, sz: 17, cor: tm ? corHex : '7A7462' }), { line: 210, bef: 25, aft: 25, algn: 'right' }) + '</w:tc>' +
+          '</w:tr>';
+      });
+      body += '<w:tbl><w:tblPr><w:tblW w:w="10346" w:type="dxa"/><w:tblBorders>' +
+        '<w:top w:val="single" w:sz="4" w:space="0" w:color="DDD6BE"/>' +
+        '<w:bottom w:val="single" w:sz="6" w:space="0" w:color="' + corHex + '"/>' +
+        '<w:insideH w:val="single" w:sz="2" w:space="0" w:color="EAE4D2"/>' +
+        '<w:left w:val="none"/><w:right w:val="none"/><w:insideV w:val="none"/>' +
+        '</w:tblBorders><w:tblCellMar><w:left w:w="90" w:type="dxa"/><w:right w:w="90" w:type="dxa"/></w:tblCellMar></w:tblPr>' +
+        rows + '</w:tbl>';
+      body += wPara('', { line: 120, aft: 60 });
+    }
+
+    if (cols === 2) {
+      body += wPara('', {
+        line: 40,
+        sectPr: '<w:sectPr>' + footRef + pgSzMar + '<w:cols w:space="708"/></w:sectPr>'
+      });
+    }
 
     caderno.musicas.forEach(function (m, idx) {
-      const tomTxt = m.tomAtual ? ('   [Tom: ' + m.tomAtual + (m.tomOrig && m.tomOrig !== m.tomAtual ? ' · orig. ' + m.tomOrig : '') + ']') : '';
-      body += wPara(wRun(m.parteNome.toUpperCase(), { fonte: 'Calibri', b: true, sz: 16, cor: corHex }), { quebraAntes: quebra && idx > 0, keepNext: true, bef: idx > 0 && !quebra ? 220 : 60, aft: 10, line: 210 });
+      const num = String(idx + 1).padStart(2, '0');
+      const tm = rotuloTomMusica(m, soLetra);
       body += wPara(
-        wRun(m.titulo || 'Sem nome', { fonte: 'Georgia', b: true, sz: 26, cor: '14120E' }) +
-        (tomTxt ? wRun(tomTxt, { fonte: 'Calibri', b: true, sz: 20, cor: corHex }) : ''),
-        { keepNext: true, aft: 80, borda: 'D4CFC0', bordaSz: 4, line: 320 }
+        wRun(num + ' · ' + m.parteNome.toUpperCase(), { fonte: 'Calibri', b: true, sz: 16, cor: corHex }) +
+        (tm ? wRun('   |   ' + tm, { fonte: 'Calibri', b: true, sz: 17, cor: corHex, shd: corSuave }) : ''),
+        { quebraAntes: quebra && idx > 0, keepNext: true, bef: idx > 0 && !quebra ? 220 : 60, aft: 15, line: 220 }
       );
-      const linhas = String(m.textoFinal || '').replace(/\r\n?/g, '\n').replace(/\s+$/, '').split('\n');
+      body += wPara(
+        wRun(m.titulo || 'Sem nome', { fonte: 'Georgia', b: true, sz: 25, cor: '14120E' }),
+        { keepNext: true, aft: (comObs && m.obs && m.obs.trim()) ? 40 : 80, borda: 'D4CFC0', bordaSz: 4, line: 300 }
+      );
+      if (comObs && m.obs && m.obs.trim()) {
+        body += wPara(
+          wRun('↳ ' + m.obs.trim(), { fonte: 'Calibri', i: true, sz: 17, cor: '5C5644' }),
+          { keepNext: true, aft: 80, shd: corSuave, bordaEsq: corHex, indEsq: 120, line: 220 }
+        );
+      }
+      const corpoTxt = (soLetra && !m.semCifra) ? cifraParaSoLetra(m.textoFinal || '') : (m.textoFinal || '');
+      const linhas = String(corpoTxt).replace(/\r\n?/g, '\n').replace(/\s+$/, '').split('\n');
       linhas.forEach(function (l) {
         const a = analisarLinhaCifra(l);
         if (a.tipo === 'vazia') {
-          body += wPara('', { aft: 0, line: Math.round(lineTwip * 0.7) });
-        } else if (a.tipo === 'cifra' || a.tipo === 'tom') {
+          body += wPara('', { aft: 0, line: Math.round(lineTwip * 0.65) });
+        } else if (!soLetra && (a.tipo === 'cifra' || a.tipo === 'tom')) {
           body += wPara(wRun(l, { b: true, sz: szHalf, cor: corHex }), { keepNext: true, keepLines: true });
-        } else if (a.tipo === 'cifra_pref') {
+        } else if (!soLetra && a.tipo === 'cifra_pref') {
           body += wPara(wRun(a.prefixo, { b: true, i: true, sz: szHalf, cor: '645F4C' }) + wRun(a.corpo, { b: true, sz: szHalf, cor: corHex }), { keepNext: true, keepLines: true });
         } else if (a.tipo === 'secao') {
-          body += wPara(wRun(l, { b: true, i: true, sz: szHalf, cor: '645F4C' }), { keepNext: true, bef: 60 });
-        } else if (a.tipo === 'inline') {
+          body += wPara(wRun(l, { fonte: 'Calibri', b: true, i: true, sz: szHalf, cor: '645F4C' }), { keepNext: true, bef: 60 });
+        } else if (!soLetra && a.tipo === 'inline') {
           let runs = '', ult = 0;
           RE_INLINE_AC.lastIndex = 0;
           l.replace(RE_INLINE_AC, function (match, ac, off) {
@@ -1417,14 +1544,28 @@
       });
     });
 
-    const sectPr = '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="850" w:right="850" w:bottom="850" w:left="850" w:header="450" w:footer="450" w:gutter="0"/>' +
-      (cols === 2 ? '<w:cols w:num="2" w:space="420"/>' : '<w:cols w:space="708"/>') + '</w:sectPr>';
+    const sectPrFinal = '<w:sectPr>' + footRef + (cols === 2 ? '<w:type w:val="continuous"/>' : '') + pgSzMar +
+      (cols === 2 ? '<w:cols w:num="2" w:space="420" w:sep="1"/>' : '<w:cols w:space="708"/>') + '</w:sectPr>';
 
+    const footerXml = XML + '<w:ftr ' + WNS + '><w:p><w:pPr><w:pBdr><w:top w:val="single" w:sz="4" w:space="4" w:color="DDD6BE"/></w:pBdr><w:tabs><w:tab w:val="right" w:pos="10346"/></w:tabs></w:pPr>' +
+      wRun(parNome + '  ·  ' + (caderno.titulo || 'Missa'), { fonte: 'Calibri', sz: 15, cor: '7A7462' }) +
+      '<w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:sz w:val="15"/><w:color w:val="7A7462"/></w:rPr><w:tab/></w:r>' +
+      wRun('Página ', { fonte: 'Calibri', sz: 15, cor: '7A7462' }) +
+      '<w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:b/><w:sz w:val="15"/><w:color w:val="' + corHex + '"/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r>' +
+      '<w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r>' +
+      '<w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:b/><w:sz w:val="15"/><w:color w:val="' + corHex + '"/></w:rPr><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>' +
+      wRun(' de ', { fonte: 'Calibri', sz: 15, cor: '7A7462' }) +
+      '<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> NUMPAGES </w:instrText></w:r>' +
+      '<w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:sz w:val="15"/><w:color w:val="7A7462"/></w:rPr><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>' +
+      '</w:p></w:ftr>';
+
+    const WNS_R = WNS + ' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
     por('[Content_Types].xml', XML + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
       '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
       '<Default Extension="xml" ContentType="application/xml"/>' +
       '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
       '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>' +
+      '<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>' +
       '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>' +
       '<Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/></Types>');
     por('_rels/.rels', XML + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
@@ -1432,15 +1573,17 @@
       '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>' +
       '<Relationship Id="rId3" Type="' + REL + '/extended-properties" Target="docProps/app.xml"/></Relationships>');
     por('word/_rels/document.xml.rels', XML + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
-      '<Relationship Id="rId1" Type="' + REL + '/styles" Target="styles.xml"/></Relationships>');
+      '<Relationship Id="rId1" Type="' + REL + '/styles" Target="styles.xml"/>' +
+      '<Relationship Id="rId2" Type="' + REL + '/footer" Target="footer1.xml"/></Relationships>');
     por('word/styles.xml', XML + '<w:styles ' + WNS + '><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:cs="Consolas"/><w:sz w:val="' + szHalf + '"/><w:lang w:val="pt-BR"/></w:rPr></w:rPrDefault></w:docDefaults></w:styles>');
-    por('word/document.xml', XML + '<w:document ' + WNS + '><w:body>' + body + sectPr + '</w:body></w:document>');
+    por('word/footer1.xml', footerXml);
+    por('word/document.xml', XML + '<w:document ' + WNS_R + '><w:body>' + body + sectPrFinal + '</w:body></w:document>');
 
     const agora = (opt.agora || new Date()).toISOString().replace(/\.\d+Z$/, 'Z');
     por('docProps/core.xml', XML + '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">' +
-      '<dc:title>' + esc('Cifras - ' + (caderno.titulo || 'Missa')) + '</dc:title><dc:creator>Slides da Missa</dc:creator>' +
+      '<dc:title>' + esc((soLetra ? 'Letras - ' : 'Cifras - ') + (caderno.titulo || 'Missa')) + '</dc:title><dc:creator>' + esc(appNome) + '</dc:creator>' +
       '<dcterms:created xsi:type="dcterms:W3CDTF">' + agora + '</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">' + agora + '</dcterms:modified></cp:coreProperties>');
-    por('docProps/app.xml', XML + '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Slides da Missa</Application></Properties>');
+    por('docProps/app.xml', XML + '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>' + esc(appNome) + '</Application></Properties>');
 
     const tipo = opt.tipo || 'blob';
     const go = { type: tipo, compression: 'DEFLATE', compressionOptions: { level: 6 } };
@@ -1451,52 +1594,89 @@
   function gerarHtmlCifras(caderno, opt) {
     opt = opt || {};
     const corHex = '#' + (COR_PRINT[caderno.cor] || COR_PRINT.verde);
+    const corSuaveHex = '#' + (COR_PRINT_SUAVE[caderno.cor] || COR_PRINT_SUAVE.verde);
     const corDarkHex = '#' + (COR_PRINT_DARK[caderno.cor] || COR_PRINT_DARK.verde);
-    const tituloArq = String('Cifras - ' + (caderno.titulo || 'Missa') + (caderno.data ? ' - ' + caderno.data : '')).replace(/[\\/:*?"<>|\u0000-\u001F]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90);
+    const parNome = caderno.paroquiaNome || 'Paróquia';
+    const parSub = caderno.paroquiaSub || '';
+    const brasaoSrc = (caderno.brasao && caderno.brasao.indexOf('data:image/') === 0) ? caderno.brasao : '';
+    const tituloArq = String((opt.soLetra ? 'Letras - ' : 'Cifras - ') + (caderno.titulo || 'Missa') + (caderno.data ? ' - ' + caderno.data : '')).replace(/[\\/:*?"<>|\u0000-\u001F]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90);
     const dadosJson = JSON.stringify({
+      paroquiaNome: parNome,
+      paroquiaSub: parSub,
+      ministerio: caderno.ministerio || '',
+      tempoNome: caderno.tempoNome || '',
       titulo: caderno.titulo || 'Missa',
       dataBR: caderno.dataBR || '',
       cor: corHex,
       tam: opt.tam || 'normal',
       colunas: opt.colunas === 2 ? 2 : 1,
       quebra: !!opt.quebra,
+      indice: opt.indice !== false,
+      mostrarObs: opt.mostrarObs !== false,
+      soLetra: !!opt.soLetra,
       musicas: caderno.musicas.map(function (m) {
-        return { parteNome: m.parteNome, titulo: m.titulo, tomOrig: m.tomOrig || '', tomAtual: m.tomAtual || '', cifraBase: m.cifraBase || m.textoFinal || '', semCifra: !!m.semCifra };
+        return {
+          parteNome: m.parteNome,
+          titulo: m.titulo || 'Sem nome',
+          tomOrig: m.tomOrig || '',
+          tomAtual: m.tomAtual || '',
+          capo: Number(m.capo || 0),
+          obs: m.obs || '',
+          link: m.link || '',
+          cifraBase: m.cifraBase || m.textoFinal || '',
+          semCifra: !!m.semCifra
+        };
       })
     }).replace(/<\//g, '<\\/');
 
     return '<!DOCTYPE html>\n<html lang="pt-BR">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n' +
       '<title>' + esc(tituloArq) + '</title>\n<style>\n' +
-      ':root{--cor:' + corHex + ';--bg:#FBF9E9;--folha:#FFFFFF;--tinta:#14120E;--apag:#645F4C;--lin:#DDD6BE}\n' +
-      'body.escuro{--cor:' + corDarkHex + ';--bg:#12110C;--folha:#1C1A13;--tinta:#F5F1DD;--apag:#A8A089;--lin:#332E1E}\n' +
-      '*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tinta);font:400 16px/1.45 "Segoe UI",Roboto,Arial,sans-serif}\n' +
-      '.bar{position:sticky;top:0;z-index:9;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 16px;background:var(--folha);border-bottom:2px solid var(--cor)}\n' +
-      '.bt{padding:6px 12px;border:1px solid var(--lin);border-radius:7px;background:var(--bg);color:var(--tinta);font:600 14px/1.2 inherit;cursor:pointer}\n' +
-      '.bt.pri{background:var(--cor);border-color:var(--cor);color:#fff}body.escuro .bt.pri{color:#111}\n' +
-      '.wrap{max-width:1100px;margin:0 auto;padding:20px 18px 48px}\n' +
-      '.cab{border-bottom:2px solid var(--cor);padding-bottom:10px;margin-bottom:18px}\n' +
-      '.cab small{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--apag)}\n' +
-      '.cab h1{margin:4px 0 2px;font:700 26px/1.15 Georgia,serif}.cab p{margin:0;color:var(--apag)}\n' +
-      '.lista.col2{column-count:2;column-gap:26px}\n' +
-      '.mus{break-inside:avoid;margin-bottom:18px;padding:14px 16px;border:1px solid var(--lin);border-radius:10px;background:var(--folha)}\n' +
+      ':root{--cor:' + corHex + ';--cor-s:' + corSuaveHex + ';--bg:#FBF9E9;--folha:#FFFFFF;--tinta:#14120E;--apag:#645F4C;--lin:#DDD6BE}\n' +
+      'body.escuro{--cor:' + corDarkHex + ';--cor-s:#232016;--bg:#12110C;--folha:#1C1A13;--tinta:#F5F1DD;--apag:#A8A089;--lin:#332E1E}\n' +
+      '*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--tinta);font:400 16px/1.45 "Segoe UI",Roboto,Arial,sans-serif}\n' +
+      '.bar{position:sticky;top:0;z-index:9;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:9px 14px;background:var(--folha);border-bottom:2px solid var(--cor);box-shadow:0 4px 16px rgba(0,0,0,.07)}\n' +
+      '.bt{padding:6px 11px;border:1px solid var(--lin);border-radius:7px;background:var(--bg);color:var(--tinta);font:600 13.5px/1.2 inherit;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:4px}\n' +
+      '.bt:hover{border-color:var(--cor)}.bt.pri,.bt.on{background:var(--cor);border-color:var(--cor);color:#fff}body.escuro .bt.pri,body.escuro .bt.on{color:#111}\n' +
+      '.wrap{max-width:1120px;margin:0 auto;padding:18px 16px 56px}\n' +
+      '.cab{display:flex;align-items:center;gap:14px;border-bottom:2.5px solid var(--cor);padding-bottom:12px;margin-bottom:16px}\n' +
+      '.cab img{width:56px;height:56px;border-radius:50%;object-fit:cover;background:#fdfce0;border:2px solid var(--cor);flex:none}\n' +
+      '.cab small{display:block;font-size:11px;font-weight:700;letter-spacing:.11em;text-transform:uppercase;color:var(--apag)}\n' +
+      '.cab h1{margin:3px 0 3px;font:700 25px/1.15 Georgia,serif}.cab p{margin:0;font-size:14px;font-weight:600;color:var(--cor)}\n' +
+      '.idx{margin-bottom:18px;padding:12px 14px;border:1px solid var(--lin);border-radius:10px;background:var(--folha)}\n' +
+      '.idx-t{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--apag);margin:0 0 8px}\n' +
+      '.idx-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px 12px}\n' +
+      '.idx-a{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 8px;border-radius:7px;text-decoration:none;color:var(--tinta);background:var(--cor-s);font-size:13.5px}\n' +
+      '.idx-a:hover{outline:1px solid var(--cor)}.idx-a span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n' +
+      '.idx-n{font-weight:700;color:var(--cor);margin-right:5px}.idx-p{font-size:11px;color:var(--apag);text-transform:uppercase;margin-right:5px}\n' +
+      '.idx-tm{flex:none;font-size:12px;font-weight:700;color:var(--cor)}\n' +
+      '.lista.col2{column-count:2;column-gap:24px}\n' +
+      '.mus{break-inside:avoid;margin-bottom:16px;padding:14px 16px;border:1px solid var(--lin);border-radius:10px;background:var(--folha);scroll-margin-top:64px}\n' +
       '.mus-cab{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid var(--lin);padding-bottom:8px;margin-bottom:10px}\n' +
       '.mus-cab small{display:block;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--cor)}\n' +
       '.mus-cab strong{font:700 19px/1.2 Georgia,serif}\n' +
-      '.tom{display:inline-flex;align-items:center;gap:4px}\n' +
-      '.tom select{padding:4px 8px;border:1px solid var(--lin);border-radius:6px;background:var(--bg);color:var(--cor);font:700 14px inherit}\n' +
-      '.tom .bt{padding:4px 9px}\n' +
+      '.obs{margin:-2px 0 10px;padding:6px 10px;border-left:3px solid var(--cor);border-radius:4px;background:var(--cor-s);color:var(--apag);font-size:13px;font-style:italic}\n' +
+      '.tom{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px}\n' +
+      '.tom select{padding:4px 7px;border:1px solid var(--lin);border-radius:6px;background:var(--bg);color:var(--cor);font:700 13.5px inherit}\n' +
+      '.tom .bt{padding:4px 8px;font-size:13px}\n' +
+      '.capo-tag{font-size:12px;font-weight:700;color:var(--cor);background:var(--cor-s);padding:2px 8px;border-radius:999px}\n' +
       'pre{margin:0;font-family:Consolas,"Courier New",monospace;font-size:var(--fs,13.5px);line-height:1.42;white-space:pre;overflow-x:auto}\n' +
+      'body.so-letra pre{font-family:"Segoe UI",Roboto,Arial,sans-serif;white-space:pre-wrap;font-size:calc(var(--fs,13.5px) + 1.5px);line-height:1.55}\n' +
       '.ac{color:var(--cor);font-weight:700}.sec{color:var(--apag);font-weight:700;font-style:italic}\n' +
-      '@media(max-width:740px){.lista.col2{column-count:1}}\n' +
-      '@media print{@page{size:A4;margin:13mm}.bar,.tom button,.tom select{display:none!important}.tom-print{display:inline!important}body,body.escuro{--cor:' + corHex + ';background:#fff!important;color:#14120E!important}.wrap{max-width:none;padding:0}.mus{border:0;padding:0;background:transparent}.mus.q{break-before:page;page-break-before:always}}\n' +
-      '.tom-print{display:none;font-weight:700;color:var(--cor);font-size:14px}\n' +
+      '.rod{margin-top:24px;padding-top:10px;border-top:1px solid var(--lin);font-size:12px;color:var(--apag);text-align:center}\n' +
+      '@media(max-width:740px){.lista.col2{column-count:1}.cab img{width:44px;height:44px}}\n' +
+      '@media print{@page{size:A4;margin:12mm}.bar,.tom button,.tom select,.bt-ouvir{display:none!important}.tom-print{display:inline!important}body,body.escuro{--cor:' + corHex + ';--cor-s:' + corSuaveHex + ';background:#fff!important;color:#14120E!important;--folha:#fff;--apag:#555;--lin:#d4cfc0}.wrap{max-width:none;padding:0}.idx{padding:8px 10px;margin-bottom:12px}.idx-grid{grid-template-columns:repeat(2,1fr);gap:4px 10px}.idx-a{padding:3px 6px;font-size:11.5px}.mus{border:0;padding:0 0 8px;background:transparent;break-inside:auto}.mus-cab{break-after:avoid}.mus.q{break-before:page;page-break-before:always}}\n' +
+      '.tom-print{display:none;font-weight:700;color:var(--cor);font-size:13.5px}\n' +
       '</style>\n</head>\n<body>\n' +
       '<div class="bar">' +
-      '<button class="bt pri" onclick="window.print()">Imprimir / PDF</button>' +
+      '<button class="bt pri" onclick="window.print()">🖨️ Imprimir / PDF</button>' +
       '<button class="bt" onclick="mudarFs(-1)">A−</button><button class="bt" onclick="mudarFs(1)">A+</button>' +
       '<button class="bt" id="bcol" onclick="alternarCol()">2 colunas</button>' +
-      '<button class="bt" onclick="document.body.classList.toggle(\'escuro\')">Tema escuro</button>' +
-      '</div>\n<div class="wrap"><div class="cab"><small>Paróquia Sagrados Corações de Jesus e Maria</small><h1 id="t"></h1><p id="s"></p></div><div class="lista" id="l"></div></div>\n' +
+      '<button class="bt" id="blet" onclick="alternarLetra()">🎤 Só letra</button>' +
+      '<button class="bt" id="brol" onclick="alternarRolar()">▶ Rolar</button>' +
+      '<button class="bt" id="btem" onclick="document.body.classList.toggle(\'escuro\')">🌙 Escuro</button>' +
+      '</div>\n<div class="wrap"><div class="cab">' +
+      (brasaoSrc ? '<img src="' + brasaoSrc + '" alt="">' : '') +
+      '<div><small id="p"></small><h1 id="t"></h1><p id="s"></p></div></div><div id="idx"></div><div class="lista" id="l"></div><div class="rod" id="rod"></div></div>\n' +
       '<script>\nconst D=' + dadosJson + ';\n' +
       'const NI={C:0,"B#":0,"C#":1,Db:1,D:2,"D#":3,Eb:3,E:4,Fb:4,F:5,"E#":5,"F#":6,Gb:6,G:7,"G#":8,Ab:8,A:9,"A#":10,Bb:10,B:11,Cb:11};\n' +
       'const TM=["C","C#","D","Eb","E","F","F#","G","Ab","A","Bb","B"],Tm=["Cm","C#m","Dm","Ebm","Em","Fm","F#m","Gm","G#m","Am","Bbm","Bm"];\n' +
@@ -1508,6 +1688,7 @@
       'const RIN=/\\[([A-G][#b]?(?:\\((?:maj|min|dim|aug|sus|add|M|m|[#b+\\-°ºø]|\\d|\\/)+\\)|(?:maj|min|dim|aug|sus|add|m|M|°|º|ø|\\+|-|Δ)|[#b+\\-]\\d{1,2}|\\d{1,2}[#b+\\-M]?|\\/[#b+\\-]?\\d{1,2}[#b+\\-M]?)*(?:\\/[A-G][#b]?)?)\\]/g;\n' +
       'function normC(s){return String(s==null?"":s).replace(/\\r\\n?/g,"\\n").replace(/[\\u00A0\\u1680\\u2000-\\u200A\\u202F\\u205F\\u3000]/g," ").replace(/[\\u200B-\\u200D\\uFEFF]/g,"").replace(/♯/g,"#").replace(/♭/g,"b")}\n' +
       'function pT(t){const m=/^([A-G][#b]?)(m?)$/.exec(String(t||"").trim());return m&&m[1]in NI?{i:NI[m[1]],m:m[2]==="m",t:m[1]+m[2]}:null}\n' +
+      'function desl(t,st){const p=pT(t);if(!p)return"";return(p.m?Tm:TM)[((p.i+st)%12+12)%12]}\n' +
       'function lb(tok){let a="",b="",t=tok;while(t&&"(|[".indexOf(t[0])>=0){a+=t[0];t=t.slice(1)}while(t&&"|]*,.;:".indexOf(t[t.length-1])>=0){b=t[t.length-1]+b;t=t.slice(0,-1)}while(t&&t[t.length-1]===")"){if((t.match(/\\)/g)||[]).length>(t.match(/\\(/g)||[]).length){b=")"+b;t=t.slice(0,-1)}else break}return{a,meio:t,b}}\n' +
       'function ehTok(tok){const p=lb(tok);if(!p.meio)return false;if(RA.test(p.meio))return true;if(/[-–—]/.test(p.meio)){const ps=p.meio.split(/[-–—]+/);if(ps.length>1&&ps.every(x=>{const q=lb(x);return q.meio&&RA.test(q.meio)}))return true}return false}\n' +
       'function ehC(s){const tk=normC(s).trim().split(/\\s+/).filter(Boolean);if(!tk.length)return false;let n=0;for(const x of tk){if(RS.test(x))continue;if(ehTok(x))n++;else return false}return n>0}\n' +
@@ -1515,12 +1696,16 @@
       'function tTok(tk,d,e){const b=lb(tk);if(!b.meio)return tk;if(RA.test(b.meio))return b.a+tAc(b.meio,d,e)+b.b;if(/[-–—]/.test(b.meio)){const sg=b.meio.split(/([-–—]+)/);if(sg.every((x,k)=>k%2===1||(lb(x).meio&&RA.test(lb(x).meio))))return b.a+sg.map((x,k)=>{if(k%2===1)return x;const q=lb(x);return q.a+tAc(q.meio,d,e)+q.b}).join("")+b.b}return tk}\n' +
       'function tTr(txt,d,e){const s=normC(txt);let o="",p=0,n=s.length,c=0;while(p<n){if(/\\s/.test(s[p])){const i=p;while(p<n&&/\\s/.test(s[p]))p++;let w=s.slice(i,p);if(w.indexOf("\\t")<0&&c!==0){if(c>0){const k=Math.min(c,Math.max(0,w.length-1));w=w.slice(k);c-=k}else{w+=" ".repeat(-c);c=0}}o+=w}else{const i=p;while(p<n&&!/\\s/.test(s[p]))p++;const tk=s.slice(i,p),nv=tTok(tk,d,e);c+=nv.length-tk.length;o+=nv}}return o}\n' +
       'function transpor(txt,o,d){const s=normC(txt),po=pT(o),pd=pT(d);if(!po||!pd||po.t===pd.t)return s;const dl=((pd.i-po.i)%12+12)%12,e=TB[pd.t]?EB:(TS[pd.t]?ES:EN);return s.split("\\n").map(l=>{const mt=RT.exec(l);if(mt){const p=pT(mt[2]);return p?mt[1]+e[(p.i+dl)%12]+(p.m?"m":"")+mt[3]:l}const mp=RP.exec(l);if(mp&&ehC(mp[2]))return mp[1]+tTr(mp[2],dl,e);if(ehC(l))return tTr(l,dl,e);if(RIN.test(l)){RIN.lastIndex=0;return l.replace(RIN,(m,ac)=>"["+tAc(ac,dl,e)+"]")}return l}).join("\\n")}\n' +
-      'function escH(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}\n' +
-      'function fmt(txt){return normC(txt).split("\\n").map(l=>{if(!l.trim())return"";const mt=RT.exec(l);if(mt)return"<span class=ac>"+escH(l)+"</span>";const mp=RP.exec(l);if(mp&&ehC(mp[2]))return"<span class=sec>"+escH(mp[1])+"</span><span class=ac>"+escH(mp[2])+"</span>";if(ehC(l))return"<span class=ac>"+escH(l)+"</span>";if(RSEC.test(l))return"<span class=sec>"+escH(l)+"</span>";RIN.lastIndex=0;if(RIN.test(l)){RIN.lastIndex=0;return escH(l).replace(RIN,"<span class=ac>[$1]</span>")}return escH(l)}).join("\\n")}\n' +
-      'let fs=D.tam==="pequena"?11.5:(D.tam==="grande"?15.5:13.5),col=D.colunas;\n' +
-      'function mudarFs(d){fs=Math.max(9.5,Math.min(20,fs+d));document.documentElement.style.setProperty("--fs",fs+"px")}\n' +
+      'function escH(s){return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}\n' +
+      'function soLet(txt){const out=[];normC(txt).split("\\n").forEach(l=>{if(!l.trim()){if(out.length&&out[out.length-1]!=="")out.push("");return}if(RT.test(l)||ehC(l))return;const mp=RP.exec(l);if(mp&&ehC(mp[2]))return;if(RSEC.test(l)){if(/intro|solo|instrumental/i.test(l))return;if(out.length&&out[out.length-1]!=="")out.push("");out.push(l.trim());return}const t=l.replace(RIN,"").replace(/\\s+/g," ").trim();if(t)out.push(t)});while(out.length&&!out[0])out.shift();while(out.length&&!out[out.length-1])out.pop();return out.join("\\n")}\n' +
+      'function fmt(txt){return normC(txt).split("\\n").map(l=>{if(!l.trim())return"";if(soLetra){if(RSEC.test(l))return"<span class=sec>"+escH(l)+"</span>";return escH(l)}const mt=RT.exec(l);if(mt)return"<span class=ac>"+escH(l)+"</span>";const mp=RP.exec(l);if(mp&&ehC(mp[2]))return"<span class=sec>"+escH(mp[1])+"</span><span class=ac>"+escH(mp[2])+"</span>";if(ehC(l))return"<span class=ac>"+escH(l)+"</span>";if(RSEC.test(l))return"<span class=sec>"+escH(l)+"</span>";RIN.lastIndex=0;if(RIN.test(l)){RIN.lastIndex=0;return escH(l).replace(RIN,"<span class=ac>[$1]</span>")}return escH(l)}).join("\\n")}\n' +
+      'let fs=D.tam==="pequena"?11.5:(D.tam==="grande"?15.5:13.5),col=D.colunas,soLetra=!!D.soLetra,rolando=false,rafId=0,lastTs=0,acc=0;\n' +
+      'function mudarFs(d){fs=Math.max(9.5,Math.min(22,fs+d));document.documentElement.style.setProperty("--fs",fs+"px")}\n' +
       'function alternarCol(){col=col===2?1:2;document.getElementById("l").classList.toggle("col2",col===2);document.getElementById("bcol").textContent=col===2?"1 coluna":"2 colunas"}\n' +
-      'function render(){document.getElementById("t").textContent=D.titulo;document.getElementById("s").textContent=(D.dataBR?D.dataBR+" · ":"")+"Caderno de Cifras";const l=document.getElementById("l");l.classList.toggle("col2",col===2);document.getElementById("bcol").textContent=col===2?"1 coluna":"2 colunas";document.documentElement.style.setProperty("--fs",fs+"px");l.innerHTML="";D.musicas.forEach((m,i)=>{const art=document.createElement("article");art.className="mus"+(D.quebra&&i>0?" q":"");const txt=m.semCifra?m.cifraBase:transpor(m.cifraBase,m.tomOrig,m.tomAtual);const po=pT(m.tomOrig),lista=po&&po.m?Tm:TM;let tomHtml="";if(!m.semCifra&&m.tomOrig){tomHtml="<div class=tom><span class=tom-print>Tom: "+escH(m.tomAtual)+"</span><button class=bt data-i="+i+" data-d=-1>−½</button><select data-i="+i+">"+lista.map(k=>"<option value=\\""+k+"\\""+(k===m.tomAtual?" selected":"")+">"+k+(k===m.tomOrig?" ★":"")+"</option>").join("")+"</select><button class=bt data-i="+i+" data-d=1>+½</button></div>"}art.innerHTML="<div class=mus-cab><div><small>"+escH(m.parteNome)+"</small><strong>"+escH(m.titulo)+"</strong></div>"+tomHtml+"</div><pre>"+fmt(txt)+"</pre>";l.appendChild(art)});l.querySelectorAll(".tom button").forEach(b=>b.onclick=()=>{const m=D.musicas[+b.dataset.i],p=pT(m.tomAtual||m.tomOrig);if(!p)return;const idx=((p.i+(+b.dataset.d))%12+12)%12;m.tomAtual=(p.m?Tm:TM)[idx];render()});l.querySelectorAll(".tom select").forEach(s=>s.onchange=()=>{D.musicas[+s.dataset.i].tomAtual=s.value;render()})}\n' +
+      'function alternarLetra(){soLetra=!soLetra;render()}\n' +
+      'function passoR(ts){if(!rolando)return;if(!lastTs)lastTs=ts;const dt=Math.min(0.1,(ts-lastTs)/1000);lastTs=ts;acc+=24*dt;if(acc>=1){const inc=Math.floor(acc);acc-=inc;const a=window.scrollY;window.scrollTo(0,a+inc);if(window.scrollY===a&&a>0){alternarRolar();return}}rafId=requestAnimationFrame(passoR)}\n' +
+      'function alternarRolar(){rolando=!rolando;const b=document.getElementById("brol");b.classList.toggle("on",rolando);b.textContent=rolando?"⏸ Pausar":"▶ Rolar";if(rolando){lastTs=0;acc=0;rafId=requestAnimationFrame(passoR)}else if(rafId){cancelAnimationFrame(rafId);rafId=0}}\n' +
+      'function render(){document.body.classList.toggle("so-letra",soLetra);document.getElementById("blet").classList.toggle("on",soLetra);document.getElementById("blet").textContent=soLetra?"🎤 Só letra ✓":"🎤 Só letra";document.getElementById("p").textContent=D.paroquiaNome+(D.paroquiaSub?" · "+D.paroquiaSub:"");document.getElementById("t").textContent=D.titulo;const sub=[D.dataBR,D.ministerio,D.tempoNome,soLetra?"Caderno de Letras":"Caderno de Cifras"].filter(Boolean).join(" · ");document.getElementById("s").textContent=sub;document.getElementById("rod").textContent=D.paroquiaNome+" · "+D.titulo;const idxBox=document.getElementById("idx");if(D.indice&&D.musicas.length>1){idxBox.innerHTML="<div class=idx><div class=idx-t>Ordem dos cantos ("+D.musicas.length+") — toque para pular</div><div class=idx-grid>"+D.musicas.map((m,i)=>{const num=String(i+1).padStart(2,"0");const tm=!soLetra&&!m.semCifra&&m.tomAtual?(m.capo?m.tomAtual+" (Capo "+m.capo+")":m.tomAtual):(m.semCifra?"letra":"");return"<a class=idx-a href=#m-"+i+"><span><b class=idx-n>"+num+"</b><em class=idx-p>"+escH(m.parteNome)+"</em>"+escH(m.titulo)+"</span><b class=idx-tm>"+escH(tm)+"</b></a>"}).join("")+"</div></div>"}else{idxBox.innerHTML=""}const l=document.getElementById("l");l.classList.toggle("col2",col===2);document.getElementById("bcol").textContent=col===2?"1 coluna":"2 colunas";document.documentElement.style.setProperty("--fs",fs+"px");l.innerHTML="";D.musicas.forEach((m,i)=>{const art=document.createElement("article");art.id="m-"+i;art.className="mus"+(D.quebra&&i>0?" q":"");const num=String(i+1).padStart(2,"0");const tomExib=(!m.semCifra&&m.tomAtual&&m.capo)?desl(m.tomAtual,-m.capo):m.tomAtual;const txtBase=m.semCifra?m.cifraBase:transpor(m.cifraBase,m.tomOrig,tomExib);const txt=soLetra&&!m.semCifra?soLet(txtBase):txtBase;const po=pT(m.tomOrig),lista=po&&po.m?Tm:TM;let tomHtml="";if(!soLetra&&!m.semCifra&&m.tomOrig){const printRot="Tom: "+m.tomAtual+(m.capo&&tomExib?" · Capo "+m.capo+" (formato "+tomExib+")":"");tomHtml="<div class=tom><span class=tom-print>"+escH(printRot)+"</span>"+(m.capo&&tomExib?"<span class=capo-tag>Capo "+m.capo+" → "+escH(tomExib)+"</span>":"")+"<button class=bt data-i="+i+" data-d=-1>−½</button><select class=sel-t data-i="+i+">"+lista.map(k=>"<option value=\\""+k+"\\""+(k===m.tomAtual?" selected":"")+">"+k+(k===m.tomOrig?" ★":"")+"</option>").join("")+"</select><button class=bt data-i="+i+" data-d=1>+½</button><select class=sel-c data-i="+i+">"+[0,1,2,3,4,5,6,7].map(c=>"<option value="+c+(c===m.capo?" selected":"")+">"+(c===0?"Capo":"Capo "+c)+"</option>").join("")+"</select>"+(m.link?"<a class=\\"bt bt-ouvir\\" href=\\""+escH(m.link)+"\\" target=_blank rel=noopener>▶ Ouvir</a>":"")+"</div>"}else if(m.link){tomHtml="<div class=tom><a class=\\"bt bt-ouvir\\" href=\\""+escH(m.link)+"\\" target=_blank rel=noopener>▶ Ouvir</a></div>"}const obsHtml=(D.mostrarObs&&m.obs&&m.obs.trim())?"<div class=obs>↳ "+escH(m.obs.trim())+"</div>":"";art.innerHTML="<div class=mus-cab><div><small>"+num+" · "+escH(m.parteNome)+"</small><strong>"+escH(m.titulo)+"</strong></div>"+tomHtml+"</div>"+obsHtml+"<pre>"+fmt(txt)+"</pre>";l.appendChild(art)});l.querySelectorAll(".tom button").forEach(b=>b.onclick=()=>{const m=D.musicas[+b.dataset.i],p=pT(m.tomAtual||m.tomOrig);if(!p)return;const idx=((p.i+(+b.dataset.d))%12+12)%12;m.tomAtual=(p.m?Tm:TM)[idx];render()});l.querySelectorAll(".sel-t").forEach(s=>s.onchange=()=>{D.musicas[+s.dataset.i].tomAtual=s.value;render()});l.querySelectorAll(".sel-c").forEach(s=>s.onchange=()=>{D.musicas[+s.dataset.i].capo=+s.value||0;render()})}\n' +
       'render();\n<\/script>\n</body>\n</html>';
   }
 
@@ -1535,7 +1720,6 @@
     parseTom: parseTom, canonizarTom: canonizarTom, escalaParaTom: escalaParaTom, semitonsEntre: semitonsEntre,
     deslocarTom: deslocarTom, tonsDoMesmoModo: tonsDoMesmoModo, analisarLinhaCifra: analisarLinhaCifra,
     limparTextoCifra: limparTextoCifra, limparCifraCifraClub: limparCifraCifraClub, transporCifra: transporCifra, detectarTom: detectarTom, extrairLetraDaCifra: extrairLetraDaCifra,
-    gerarTxtCifras: gerarTxtCifras, gerarDocxCifras: gerarDocxCifras, gerarHtmlCifras: gerarHtmlCifras
+    cifraParaSoLetra: cifraParaSoLetra, gerarTxtCifras: gerarTxtCifras, gerarDocxCifras: gerarDocxCifras, gerarHtmlCifras: gerarHtmlCifras
   };
 });
-
