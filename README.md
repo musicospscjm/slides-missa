@@ -136,6 +136,7 @@ Sistema web completo (PWA) para **montagem de slides litúrgicos (`.pptx`)**, **
 
 ## 📝 Histórico de Versões
 
+- **v9.5.1:** Correção de emergência em 4 quebras de linha literais dentro de strings no `js/app.js` (Tour/FAQ da v9.5) que impediam o carregamento inicial da tela.
 - **v9.5:** **Personalização 100% dinâmica da Paróquia, Novo Caderno de Cifras e Central de Ajuda + Tour Interativo Completo**:
   - *Identidade da Paróquia (sem alterar a base):* favicon da aba, Manuais, Guia de Bolso, Mensagens de WhatsApp, Tela de Espera e todos os formatos do Caderno de Cifras agora puxam automaticamente nome, subtítulo, link oficial, salas e brasão de *Ajustes → ⛪ Paróquia*.
   - *Caderno de Cifras aprimorado:* cabeçalho editorial com brasão/ministério/tempo; **Índice / Ordem dos cantos** no início (tabela no `.docx` com seção contínua p/ 2 colunas e rodapé nativo `Página X de Y`, grade no PDF, índice clicável no `.html` offline); **Capotraste individual (Capo 1–7)** sincronizado localmente com o Modo Palco; **Observações**, botão **▶ Ouvir**, modo **🎤 Só letra** (para cantores), auto-rolagem no `.html` e setas `↑`/`↓` no modal.

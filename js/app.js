@@ -1322,7 +1322,7 @@
     return base;
   }
   function estilo() { return Object.assign({ max: 48, maiusc: true, evitarQuebra: 0, pretoEntre: true, pretoNoFim: false, corNosSlides: true, exigirPareamento: true, transicaoSuave: true, msgEspera: paroquia().nome || 'Paróquia Sagrados Corações de Jesus e Maria' }, Dados.config && Dados.config.estilo); }
-  const APP_VERSAO = 'v9.5';
+  const APP_VERSAO = 'v9.5.1';
   const PAROQUIA_PADRAO = {
     appNome: 'Slides da Missa',
     nome: 'Paróquia Sagrados Corações de Jesus e Maria',
@@ -2995,11 +2995,7 @@
       ehDemoTour = true;
       montada = C.montarMissa(
         m.titulo || 'Missa de Demonstração (Tour)',
-        [{ k: 'entrada', nome: 'Canto de Entrada', texto: '*Alegres vamos à casa do Pai!*
-*E na alegria cantar seu louvor!*
-
-Em sua casa somos felizes
-Participamos da ceia do amor.' }],
+        [{ k: 'entrada', nome: 'Canto de Entrada', texto: '*Alegres vamos à casa do Pai!*\n*E na alegria cantar seu louvor!*\n\nEm sua casa somos felizes\nParticipamos da ceia do amor.' }],
         estiloDaMissa()
       );
     }
@@ -8372,8 +8368,7 @@ Participamos da ceia do amor.' }],
       {
         tags: 'hdmi sem fio diferenca projetor cabo internet tela 2 transmitir',
         p: 'Qual a diferença entre "Transmitir Telão (sem fio)" e "Tela 2 (HDMI)"?',
-        r: '• Tela 2 (HDMI): para quando o projetor está ligado por CABO direto no seu notebook (não precisa de internet!). Aperte Win + P → Estender, clique em Tela 2 (HDMI), arraste a janela limpa para o projetor e clique em Tela cheia.
-• Transmitir Telão (sem fio): para quando o projetor está em outro PC, TV Box ou 2º celular. O projetor abre o link da sala (#telao/matriz) e você controla tudo do altar pelo seu celular, tablet ou notebook.'
+        r: '• Tela 2 (HDMI): para quando o projetor está ligado por CABO direto no seu notebook (não precisa de internet!). Aperte Win + P → Estender, clique em Tela 2 (HDMI), arraste a janela limpa para o projetor e clique em Tela cheia.\n• Transmitir Telão (sem fio): para quando o projetor está em outro PC, TV Box ou 2º celular. O projetor abre o link da sala (#telao/matriz) e você controla tudo do altar pelo seu celular, tablet ou notebook.'
       },
       {
         tags: 'abrir telao tv box celular link errado mateiz sala seletor',
@@ -8428,9 +8423,7 @@ Participamos da ceia do amor.' }],
       {
         tags: 'conta aprovacao pendente editar travado oficial missa outro',
         p: 'Minha conta está "Aguardando aprovação" ou não consigo editar uma missa/música',
-        r: '• Conta pendente: todo cadastro novo precisa ser aprovado 1 vez por um Administrador em Ajustes → 👥 Usuários.
-• Missa de outro músico: clique em "Duplicar para mim" para criar sua versão editável.
-• Música ★ Oficial: protegida pela coordenação para não alterar por engano (só Coordenadores/Admins editam).'
+        r: '• Conta pendente: todo cadastro novo precisa ser aprovado 1 vez por um Administrador em Ajustes → 👥 Usuários.\n• Missa de outro músico: clique em \"Duplicar para mim\" para criar sua versão editável.\n• Música ★ Oficial: protegida pela coordenação para não alterar por engano (só Coordenadores/Admins editam).'
       },
       {
         tags: 'cifraclub baguncada tablatura quebras de linha extrair slides',
@@ -8460,8 +8453,7 @@ Participamos da ceia do amor.' }],
       filtrados.forEach(function (it) {
         const det = h('details', { class: 'faq-item' },
           h('summary', null, it.p),
-          h('div', { class: 'faq-resp' }, it.r.split('
-').map(function (lin) { return h('p', null, lin); })));
+          h('div', { class: 'faq-resp' }, it.r.split('\n').map(function (lin) { return h('p', null, lin); })));
         if (q) det.open = true;
         faqLista.appendChild(det);
       });
