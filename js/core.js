@@ -1321,6 +1321,141 @@
     }).join('\n\n');
   }
 
+  /** Quebra linhas longas de cifra + letra preservando o alinhamento exato dos acordes (ideal p/ celular no Modo Palco) */
+  function quebrarLinhaTextoSimples(linha, maxCols) {
+    const s = String(linha || '').replace(/\s+$/, '');
+    if (!maxCols || s.length <= maxCols) return [s];
+    const out = [];
+    let rest = s;
+    const minCut = Math.max(10, Math.floor(maxCols * 0.42));
+    while (rest.length > maxCols) {
+      let cut = -1;
+      for (let k = maxCols; k >= minCut; k--) {
+        if (rest[k] === ' ') {
+          const antes = rest.slice(0, k);
+          const ab = (antes.match(/\[/g) || []).length;
+          const fc = (antes.match(/\]/g) || []).length;
+          if (ab === fc) { cut = k; break; }
+        }
+      }
+      if (cut < 0) {
+        for (let k = maxCols; k >= 8; k--) {
+          if (rest[k] === ' ') { cut = k; break; }
+        }
+      }
+      if (cut < 0) cut = maxCols;
+      out.push(rest.slice(0, cut).replace(/\s+$/, ''));
+      rest = rest.slice(cut).replace(/^\s+/, '');
+    }
+    if (rest.length || !out.length) out.push(rest);
+    return out;
+  }
+
+  function quebrarParCifraLetra(linhaCifra, linhaLetra, maxCols) {
+    let c = String(linhaCifra || '').replace(/\s+$/, '');
+    let l = String(linhaLetra || '').replace(/\s+$/, '');
+    if (!maxCols || Math.max(c.length, l.length) <= maxCols) return [c, l];
+
+    const dentroDeAcorde = function (str, pos) {
+      return pos > 0 && pos < str.length && str[pos] !== ' ' && str[pos - 1] !== ' ';
+    };
+    const out = [];
+    let guarda = 0;
+    while ((c.length > 0 || l.length > 0) && guarda < 20) {
+      guarda++;
+      if (Math.max(c.length, l.length) <= maxCols) {
+        if (c.trim()) out.push(c.replace(/\s+$/, ''));
+        if (l.trim()) out.push(l.replace(/\s+$/, ''));
+        break;
+      }
+      const lim = Math.min(maxCols, Math.max(c.length, l.length));
+      const minCut = Math.max(10, Math.floor(maxCols * 0.42));
+      let cut = -1;
+
+      for (let k = lim; k >= minCut; k--) {
+        const espL = k >= l.length || l[k] === ' ';
+        const espC = k >= c.length || c[k] === ' ';
+        if (espL && espC) { cut = k; break; }
+      }
+      if (cut < 0) {
+        for (let k = lim; k >= minCut; k--) {
+          const espL = k >= l.length || l[k] === ' ';
+          if (espL && !dentroDeAcorde(c, k)) { cut = k; break; }
+        }
+      }
+      if (cut < 0 && l.length <= lim) {
+        for (let k = lim; k >= minCut; k--) {
+          if (k < c.length && c[k] === ' ') { cut = k; break; }
+        }
+      }
+      if (cut < 0) {
+        for (let k = lim; k >= 8; k--) {
+          if ((k >= l.length || l[k] === ' ') && !dentroDeAcorde(c, k)) { cut = k; break; }
+        }
+      }
+      if (cut < 0) {
+        cut = lim;
+        while (cut > 8 && dentroDeAcorde(c, cut)) cut--;
+        if (cut <= 8) cut = lim;
+      }
+
+      const c1 = c.slice(0, cut).replace(/\s+$/, '');
+      const l1 = l.slice(0, cut).replace(/\s+$/, '');
+      if (c1) out.push(c1);
+      if (l1) out.push(l1);
+
+      let cRem = c.slice(cut);
+      let lRem = l.slice(cut);
+      if (!lRem.trim()) {
+        lRem = '';
+        cRem = cRem.replace(/^\s+/, '');
+      } else {
+        const mSpL = /^\s*/.exec(lRem);
+        const mSpC = /^\s*/.exec(cRem);
+        const spL = mSpL ? mSpL[0].length : 0;
+        const spC = mSpC ? mSpC[0].length : 0;
+        if (spL > 0) {
+          lRem = lRem.slice(spL);
+          cRem = cRem.slice(Math.min(spL, spC));
+        }
+      }
+      c = cRem.replace(/\s+$/, '');
+      l = lRem.replace(/\s+$/, '');
+    }
+    return out;
+  }
+
+  function quebrarCifraPorLargura(texto, maxCols) {
+    const raw = limparTextoCifra(texto);
+    if (!maxCols || maxCols < 18) return raw;
+    const linhas = raw.split('\n');
+    const saida = [];
+    for (let i = 0; i < linhas.length; i++) {
+      const l = linhas[i];
+      const a = analisarLinhaCifra(l);
+      if (a.tipo === 'vazia') {
+        saida.push('');
+        continue;
+      }
+      if (a.tipo === 'cifra' && i + 1 < linhas.length) {
+        const prox = linhas[i + 1];
+        const aProx = analisarLinhaCifra(prox);
+        if (aProx.tipo === 'letra') {
+          const par = quebrarParCifraLetra(l, prox, maxCols);
+          par.forEach(function (x) { saida.push(x); });
+          i++;
+          continue;
+        }
+      }
+      if (l.replace(/\s+$/, '').length <= maxCols) {
+        saida.push(l.replace(/\s+$/, ''));
+      } else {
+        quebrarLinhaTextoSimples(l, maxCols).forEach(function (x) { saida.push(x); });
+      }
+    }
+    return saida.join('\n');
+  }
+
   /* ───────────── exportação do Caderno de Cifras (.txt, .docx, .html) ───────────── */
   const MIME_DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
   const COR_PRINT = { verde: '1B6548', roxo: '5A3A8E', branco: '8A6700', vermelho: 'B3141A', rosa: 'A23E6A' };
@@ -1720,6 +1855,6 @@
     parseTom: parseTom, canonizarTom: canonizarTom, escalaParaTom: escalaParaTom, semitonsEntre: semitonsEntre,
     deslocarTom: deslocarTom, tonsDoMesmoModo: tonsDoMesmoModo, analisarLinhaCifra: analisarLinhaCifra,
     limparTextoCifra: limparTextoCifra, limparCifraCifraClub: limparCifraCifraClub, transporCifra: transporCifra, detectarTom: detectarTom, extrairLetraDaCifra: extrairLetraDaCifra,
-    cifraParaSoLetra: cifraParaSoLetra, gerarTxtCifras: gerarTxtCifras, gerarDocxCifras: gerarDocxCifras, gerarHtmlCifras: gerarHtmlCifras
+    quebrarCifraPorLargura: quebrarCifraPorLargura, cifraParaSoLetra: cifraParaSoLetra, gerarTxtCifras: gerarTxtCifras, gerarDocxCifras: gerarDocxCifras, gerarHtmlCifras: gerarHtmlCifras
   };
 });

@@ -3244,3 +3244,37 @@ body.modo-mobile .app-ver {
     text-align: center;
   }
 }
+
+
+/* ============================================================================
+   ATUALIZAÇÃO V9.5.3: Cifra responsiva sem corte horizontal no Modo Palco mobile
+   ============================================================================ */
+.palco.so-cifra .palco-corpo {
+  grid-template-rows: minmax(0, 1fr);
+}
+.palco-cifra-corpo {
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.palco-est {
+  max-width: 100%;
+  overflow: hidden;
+}
+.palco-cifra .cf-pre {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.palco-letra-solo {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+@media (max-width: 640px) {
+  .palco-cifra-corpo {
+    padding: 8px 6px 64px;
+  }
+  .palco-est {
+    padding: 5px 6px;
+  }
+}

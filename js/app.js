@@ -1416,7 +1416,7 @@
     return base;
   }
   function estilo() { return Object.assign({ max: 48, maiusc: true, evitarQuebra: 0, pretoEntre: true, pretoNoFim: false, corNosSlides: true, exigirPareamento: true, transicaoSuave: true, msgEspera: paroquia().nome || 'Paróquia Sagrados Corações de Jesus e Maria' }, Dados.config && Dados.config.estilo); }
-  const APP_VERSAO = 'v9.5.2';
+  const APP_VERSAO = 'v9.5.3';
   const PAROQUIA_PADRAO = {
     appNome: 'Slides da Missa',
     nome: 'Paróquia Sagrados Corações de Jesus e Maria',
@@ -3930,6 +3930,28 @@
       info.r = resolver(info.parte, m, uso);
       return info;
     };
+    const medirMaxColsPalco = function () {
+      const wCorpo = elCifraCorpo.clientWidth || Math.max(260, window.innerWidth - 22);
+      const ehEstreito = window.innerWidth <= 960;
+      const duasCol = op.colunas === 2 && !ehEstreito;
+      const padH = window.innerWidth <= 640 ? 32 : 64;
+      const wCol = duasCol ? ((wCorpo - 28) / 2) : wCorpo;
+      const wDisp = Math.max(150, wCol - padH);
+      const fsPx = op.fs || (window.innerWidth <= 640 ? 14 : 16);
+      let charW = fsPx * 0.61;
+      try {
+        const probe = document.createElement('span');
+        probe.className = 'cf-pre';
+        probe.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;white-space:pre;font-size:' + fsPx + 'px;padding:0;margin:0;border:0;';
+        probe.textContent = '0123456789';
+        elCifraCorpo.appendChild(probe);
+        const w10 = probe.getBoundingClientRect().width;
+        probe.remove();
+        if (w10 > 20) charW = w10 / 10;
+      } catch (eProbe) { /* fallback */ }
+      return Math.max(20, Math.floor(wDisp / Math.max(4, charW)));
+    };
+
     const desenharCifraPalco = function (forcarTopo) {
       const cur = montada[st.idx];
       const parteK = cur ? cur.parte : '';
@@ -3938,10 +3960,12 @@
       const temCifra = !!(cf && cf.cifra && cf.cifra.trim());
       const item = cf ? cf.item : null;
 
-      elCifraCorpo.style.setProperty('--p-fs', (op.fs || 16) + 'px');
+      const fsEfetivo = op.fs || (window.innerWidth <= 640 ? 14 : 16);
+      elCifraCorpo.style.setProperty('--p-fs', fsEfetivo + 'px');
       elCifraCorpo.classList.toggle('duas-col', op.colunas === 2 && temCifra);
 
       const mudouParte = st.parteAtualCifra !== parteK;
+      const scrollAnt = (!mudouParte && !forcarTopo) ? elCifraCorpo.scrollTop : 0;
       if (mudouParte || forcarTopo) {
         pararRolagem();
         st.parteAtualCifra = parteK;
@@ -3975,8 +3999,8 @@
       if (linkMidia) {
         ferr.appendChild(h('a', { class: 'bt mini', href: linkMidia, target: '_blank', rel: 'noopener noreferrer', title: 'Abrir áudio / vídeo de referência em nova aba' }, '▶ Ouvir'));
       }
-      ferr.appendChild(h('button', { class: 'bt mini', type: 'button', title: 'Diminuir letra da cifra', onclick: function (e) { e.currentTarget.blur(); op.fs = Math.max(11, (op.fs || 16) - 1); salvarOp(); elCifraCorpo.style.setProperty('--p-fs', op.fs + 'px'); } }, 'A−'));
-      ferr.appendChild(h('button', { class: 'bt mini', type: 'button', title: 'Aumentar letra da cifra', onclick: function (e) { e.currentTarget.blur(); op.fs = Math.min(26, (op.fs || 16) + 1); salvarOp(); elCifraCorpo.style.setProperty('--p-fs', op.fs + 'px'); } }, 'A+'));
+      ferr.appendChild(h('button', { class: 'bt mini', type: 'button', title: 'Diminuir letra da cifra', onclick: function (e) { e.currentTarget.blur(); op.fs = Math.max(11, fsEfetivo - 1); salvarOp(); desenharCifraPalco(false); } }, 'A−'));
+      ferr.appendChild(h('button', { class: 'bt mini', type: 'button', title: 'Aumentar letra da cifra', onclick: function (e) { e.currentTarget.blur(); op.fs = Math.min(26, fsEfetivo + 1); salvarOp(); desenharCifraPalco(false); } }, 'A+'));
       if (temCifra) {
         ferr.appendChild(h('button', { class: 'bt mini' + (op.colunas === 2 ? ' ativo' : ''), type: 'button', title: 'Exibir cifra em 2 colunas para caber sem rolar', onclick: function (e) { e.currentTarget.blur(); op.colunas = op.colunas === 2 ? 1 : 2; salvarOp(); desenharCifraPalco(false); } }, op.colunas === 2 ? '1 col' : '2 col'));
         const lblVel = h('span', { class: 'palco-vel', title: 'Velocidade da rolagem (1 a 5)' }, (op.vel || 2) + 'x');
@@ -4009,14 +4033,17 @@
 
       if (temCifra) {
         const textoFinal = (tomOrig && tomExibido) ? C.transporCifra(cf.cifra, tomOrig, tomExibido) : cf.cifra;
+        const maxCols = medirMaxColsPalco();
         const blocos = C.limparTextoCifra(textoFinal).replace(/\s+$/, '').split(/\n\s*\n/).filter(function (b) { return b.trim(); });
         blocos.forEach(function (bloco) {
-          const dEst = h('div', { class: 'palco-est' }, elCifraPre(bloco));
+          const blocoAjustado = C.quebrarCifraPorLargura(bloco, maxCols);
+          const dEst = h('div', { class: 'palco-est' }, elCifraPre(blocoAjustado));
           estrofesAtuais.push(dEst);
           estrofesNorm.push(C.normalizar(letrasDaEstrofeCifra(bloco)));
           elCifraCorpo.appendChild(dEst);
         });
         if (mudouParte || forcarTopo) elCifraCorpo.scrollTop = 0;
+        else if (scrollAnt > 0) elCifraCorpo.scrollTop = scrollAnt;
       } else {
         const textoBase = info && info.r && info.r.texto ? C.textoPuro(info.r.texto) : textoDoDesenho(cur && cur.desenho);
         const estSolo = (info && info.r && info.r.estrofes && info.r.estrofes.trim()) ? ('\n\n── Estrofes (só para o músico) ──\n' + info.r.estrofes.trim()) : '';
@@ -4296,6 +4323,7 @@
       el.classList.toggle('so-cifra', st.soCifra);
       btSoCifra.classList.toggle('ativo', st.soCifra);
       btSoCifra.textContent = st.soCifra ? 'Mostrar slides' : 'Só cifra';
+      setTimeout(function () { if (palcoAtivo) desenharCifraPalco(false); }, 40);
     };
     el.classList.toggle('so-cifra', st.soCifra);
     if (st.soCifra) btSoCifra.textContent = 'Mostrar slides';
@@ -4339,6 +4367,7 @@
       encerrarOuvinteTx();
       if (st.transmitindo) { st.transmitindo = false; Dados.enviarTelao(st.salaAtual, montarPayloadRemoto(false)).catch(function () {}); }
       if (st.unsubSeguir) { try { st.unsubSeguir(); } catch (e) { /* ok */ } st.unsubSeguir = null; }
+      window.removeEventListener('resize', aoResizePalco);
       document.removeEventListener('keydown', aoTecla, true);
       document.removeEventListener('visibilitychange', aoVis);
       try { if (st.wakeLock) st.wakeLock.release(); } catch (e) { /* ok */ }
@@ -4349,6 +4378,8 @@
       if (S.aba === 'montar') { desenharRoteiro(); selecionarSlide(S.slideSel); }
     };
 
+    const aoResizePalco = adia(function () { if (palcoAtivo) desenharCifraPalco(false); }, 140);
+    window.addEventListener('resize', aoResizePalco);
     document.addEventListener('keydown', aoTecla, true);
     document.body.appendChild(el);
     document.body.appendChild(capaPe);

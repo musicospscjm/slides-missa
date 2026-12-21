@@ -136,6 +136,7 @@ Sistema web completo (PWA) para **montagem de slides litúrgicos (`.pptx`)**, **
 
 ## 📝 Histórico de Versões
 
+- **v9.5.3:** **Quebra inteligente de cifra + letra no Modo Palco mobile**: linhas longas de cifras agora quebram automaticamente conforme a largura real da tela e o tamanho da letra (`A−`/`A+`, rotação do celular e modo `Só cifra`), mantendo cada acorde exatamente alinhado sobre sua sílaba sem cortar o final das frases no celular.
 - **v9.5.2:** **Correção definitiva de sincronização do Telão Remoto no celular (iPhone/Android) e TV Box**:
   - Removido `enablePersistence({ synchronizeTabs: true })` (que travava streams `onSnapshot` e filas de escrita no Safari mobile; o cache offline continua garantido via `localStorage` + Service Worker).
   - Adicionada camada híbrida **Firestore REST API + SDK** no Telão Remoto: presença ociosa publicada direto via HTTPS `PATCH` (sem deadlock de cache/WebChannel), botão `↻` de sincronização manual na barra do Telão e watchdog automático (2,5s) que mantém os slides sincronizados mesmo se o navegador mobile derrubar o stream em tempo real.
