@@ -136,6 +136,9 @@ Sistema web completo (PWA) para **montagem de slides litúrgicos (`.pptx`)**, **
 
 ## 📝 Histórico de Versões
 
+- **v1.0 (Redesign do Telão Remoto, Tela 2 HDMI e Modais de Salas):**
+  - *Modais de salas (`Transmitir`, `Seguir` e `Abrir Telão`):* cards sóbrios com faixa lateral de status, título e selo alinhados na mesma linha (com indicador CSS real no lugar de emojis) e campo de pareamento 4 dígitos refinado.
+  - *Telão Remoto (`#telao/<sala>`) & Tela 2 (HDMI):* barra flutuante redesenhada em 1 linha compacta e retangular (`10px`), Tela de Espera em **preto puro `#000`** com brasão, divisor dourado sutil e **código de pareamento centralizado** (eliminando sobreposição no canto inferior direito), além de aviso lower-third limpo — mantendo os slides projetados 100% em fundo preto com letra branca.
 - **v1.0 (Novo Modo Palco em 3 Colunas):**
   - *Layout profissional em 3 colunas no desktop (`>= 1120px`):* **Roteiro** ganha coluna própria de altura total à esquerda (mostrando 10–14 cantos de uma vez com `+ Canto extra` e `♪ Só músicas`), **Cifra** fica livre no centro (com `Só cifra` junto aos controles de leitura) e **Telão ao Vivo + Próximo Slide** ficam à direita.
   - *Cabeçalho enxuto sem corte nem poluição:* `← Sair` fixo à esquerda e apenas os controles de conexão (`Transmitir Telão`, `Seguir ao vivo`, `HDMI`, `🌙`) à direita; os controles de projeção (`Espera W`, `Tela preta B`, `Aviso`, `Pedal M`) passam para uma grade compacta 2×2 logo abaixo da prévia.

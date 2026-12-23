@@ -6508,3 +6508,383 @@ body.palco-aberto {
   }
   .palco-vivo-bts .bt-so-desktop { display: none !important; }
 }
+
+
+/* ============================================================================
+   ATUALIZAÇÃO V1.0 — REDESIGN DO TELÃO REMOTO E MODAIS DE SALAS (TRANSMITIR,
+   SEGUIR E PAREAMENTO) — SÓBRIO, LIMPO E SEM OVERLAP NO CÓDIGO
+   ============================================================================ */
+
+/* ── 1) Modais de Salas (Transmitir / Seguir / Abrir Telão) ── */
+.sala-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sala-card {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding: 13px 15px;
+  background: var(--folha);
+  border: 1px solid var(--linha);
+  border-left: 3px solid var(--linha-forte);
+  border-radius: 8px;
+  box-shadow: var(--sombra-card);
+  transition: border-color .15s ease, background .15s ease;
+}
+.sala-card:hover {
+  border-color: var(--linha-forte);
+  background: var(--campo-bg);
+}
+.sala-card.online {
+  border-left-color: var(--certo);
+}
+.sala-card.ocupada {
+  border-left-color: var(--perigo);
+  background: var(--folha);
+}
+.sala-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.sala-tit-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+.sala-info strong {
+  font: 700 1.05rem/1.2 var(--f-titulo);
+  color: var(--tinta);
+}
+.sala-info small {
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--apagado);
+}
+.sala-slug {
+  font-family: var(--f-mono);
+  font-size: 11px;
+  color: var(--apagado);
+  background: var(--campo-bg);
+  border: 1px solid var(--linha);
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+.sala-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .01em;
+  line-height: 1.25;
+  border: 1px solid transparent;
+}
+.sala-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+}
+.sala-badge.livre {
+  background: var(--campo-bg);
+  border-color: var(--linha);
+  color: var(--apagado);
+}
+.sala-badge.livre .sala-dot {
+  background: var(--apagado);
+  opacity: .55;
+}
+.sala-badge.pronta {
+  background: var(--cor-suave);
+  border-color: var(--cor-borda);
+  color: var(--certo);
+}
+.sala-badge.pronta .sala-dot {
+  background: var(--certo);
+  box-shadow: 0 0 0 2px rgba(30, 96, 70, .18);
+}
+.sala-badge.ocupada {
+  background: rgba(165, 42, 42, .09);
+  border-color: rgba(165, 42, 42, .28);
+  color: var(--perigo);
+}
+.sala-badge.ocupada .sala-dot {
+  background: var(--perigo);
+}
+.sala-acoes {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.sala-acoes .bt.mini {
+  min-height: 32px;
+  height: 32px;
+  padding: 0 12px;
+  font-size: 12.5px;
+}
+.pin-input {
+  font: 700 1.45rem/1 var(--f-mono) !important;
+  letter-spacing: .32em;
+  text-align: center;
+  max-width: 170px;
+  height: 46px !important;
+  min-height: 46px !important;
+}
+@media (max-width: 540px) {
+  .sala-card {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .sala-acoes {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .sala-acoes .bt.mini { flex: 1 1 auto; }
+}
+
+/* ── 2) Telão Remoto: Barra Superior Sóbria (1 linha limpa, retangular 10px) ── */
+.remoto-bar {
+  position: fixed;
+  top: calc(14px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 92;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  width: auto;
+  max-width: min(95vw, 960px);
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: rgba(20, 20, 18, .92);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, .13);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .65);
+  color: #F2EFE9;
+  font: 500 13px/1.2 var(--f-texto);
+}
+.remoto-bar-l {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.remoto-bar-r {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.remoto-st {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 2px;
+  white-space: nowrap;
+  color: #F2EFE9;
+  font-size: 13px;
+}
+.remoto-ver {
+  margin-left: 0;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, .07);
+  border: 1px solid rgba(255, 255, 255, .13);
+  color: #B4AFA1;
+  font: 600 11px/1 var(--f-mono);
+}
+.remoto-bar .bt {
+  min-height: 30px;
+  height: 30px;
+  padding: 0 10px;
+  font-size: 12.5px;
+  font-weight: 500;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, .06);
+  border: 1px solid rgba(255, 255, 255, .14);
+  color: #F2EFE9;
+}
+.remoto-bar .bt:hover {
+  background: rgba(255, 255, 255, .13);
+  border-color: rgba(255, 255, 255, .28);
+}
+.remoto-bar .bt.primario {
+  background: #1E6046;
+  border-color: #2A7D5B;
+  color: #FFFFFF;
+  font-weight: 600;
+}
+.remoto-bar .bt.primario:hover {
+  background: #257354;
+  border-color: #349670;
+}
+.remoto-bar select {
+  min-height: 30px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, .06);
+  border: 1px solid rgba(255, 255, 255, .14);
+  color: #F2EFE9;
+  font-size: 12.5px;
+}
+.remoto-bar select option {
+  background: #1A1916;
+  color: #F2EFE9;
+}
+.remoto-margem {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 30px;
+  padding: 0 3px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, .05);
+  border: 1px solid rgba(255, 255, 255, .14);
+}
+.remoto-margem .bt {
+  min-height: 24px;
+  height: 24px;
+  min-width: 24px;
+  width: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #F2EFE9;
+  font-weight: 600;
+}
+.remoto-margem .bt:hover {
+  background: rgba(255, 255, 255, .12);
+}
+.remoto-margem-lbl {
+  font: 600 11.5px/1 var(--f-mono);
+  color: #CFCBC0;
+  padding: 0 5px;
+}
+
+/* ── 3) Tela de Espera (Fundo preto puro #000 + brasão + código centralizado!) ── */
+.remoto-espera {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5cqw;
+  padding: 5%;
+  text-align: center;
+  background: #000000;
+  color: #FFFFFF;
+  container-type: inline-size;
+  position: relative;
+}
+.remoto-espera .remoto-espera-brasao,
+.remoto-espera img {
+  width: 15cqw;
+  height: 15cqw;
+  max-width: 196px;
+  max-height: 196px;
+  border-radius: 50%;
+  background: #FBF9E9;
+  box-shadow: 0 0 0 1.5px rgba(212, 174, 84, .45), 0 14px 40px rgba(0, 0, 0, .75);
+}
+.remoto-espera-div {
+  display: block;
+  width: clamp(38px, 4.5cqw, 64px);
+  height: 1.5px;
+  background: rgba(212, 174, 84, .55);
+  margin: .3cqw 0;
+}
+.remoto-espera h1 {
+  font: 700 clamp(1.25rem, 3.3cqw, 3.1rem)/1.16 var(--f-titulo);
+  color: #FFFFFF;
+  letter-spacing: -0.005em;
+  max-width: 80%;
+  margin: 0;
+}
+.remoto-espera p {
+  font: 400 clamp(.85rem, 1.65cqw, 1.4rem)/1.35 var(--f-texto);
+  color: rgba(242, 239, 233, .66);
+  max-width: 72%;
+  margin: 0;
+}
+
+/* Código centralizado e integrado abaixo do subtítulo (zero sobreposição no canto!) */
+.remoto-pin-box {
+  position: static;
+  right: auto;
+  bottom: auto;
+  transform: none;
+  margin-top: 1.4cqw;
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 1.4cqw;
+  padding: .75cqw 1.5cqw;
+  border-radius: 8px;
+  background: #141412;
+  border: 1px solid rgba(255, 255, 255, .14);
+  color: rgba(242, 239, 233, .68);
+}
+.remoto-pin-lbl {
+  font: 600 clamp(10px, 1.05cqw, 13px)/1.2 var(--f-texto);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: rgba(242, 239, 233, .62);
+}
+.remoto-pin-box strong,
+.remoto-pin-val {
+  font-family: var(--f-mono);
+  font-size: clamp(16px, 2cqw, 26px);
+  font-weight: 700;
+  letter-spacing: .2em;
+  color: #FFFFFF;
+  padding-left: .2em;
+}
+
+/* Aviso Lower-Third limpo e discreto */
+.remoto-alerta {
+  left: 3.5%;
+  right: 3.5%;
+  bottom: 3.5%;
+  padding: 1.2% 2.2%;
+  border-radius: 8px;
+  background: rgba(16, 16, 14, .95);
+  border: 1px solid rgba(255, 255, 255, .16);
+  border-left: 5px solid var(--sl-az, #D4AE54);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, .8);
+  color: #FFFFFF;
+  font: 600 clamp(14px, 2.3cqw, 34px)/1.25 var(--f-texto);
+}
+
+@media (max-width: 900px) {
+  .remoto-bar {
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: 95vw;
+    gap: 6px 8px;
+    padding: 8px 10px;
+  }
+  .remoto-bar-l { width: 100%; justify-content: center; }
+  .remoto-bar-r { flex-wrap: wrap; justify-content: center; }
+  .remoto-pin-box {
+    flex-direction: column;
+    gap: 3px;
+    padding: 8px 16px;
+  }
+}

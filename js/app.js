@@ -3039,12 +3039,13 @@
   function elTelaEspera(titulo, subtitulo, salaNome, codigoPin) {
     const brasao = $('#brasao');
     return h('div', { class: 'remoto-espera' },
-      brasao ? h('img', { src: brasao.src, alt: '' }) : null,
+      brasao ? h('img', { class: 'remoto-espera-brasao', src: brasao.src, alt: '' }) : null,
+      h('span', { class: 'remoto-espera-div', 'aria-hidden': 'true' }),
       h('h1', null, titulo || estilo().msgEspera || paroquia().nome || PAROQUIA_PADRAO.nome),
       subtitulo ? h('p', null, subtitulo) : null,
       codigoPin ? h('div', { class: 'remoto-pin-box' },
-        h('span', null, (salaNome ? salaNome + ' · ' : '') + 'Código do Telão'),
-        h('strong', null, codigoPin)) : null);
+        h('span', { class: 'remoto-pin-lbl' }, 'Código de pareamento' + (salaNome ? (' · ' + salaNome) : '')),
+        h('strong', { class: 'remoto-pin-val' }, codigoPin)) : null);
   }
 
   function abrirSeletorTelaoRemoto() {
@@ -3054,9 +3055,11 @@
     salas.forEach(function (sl) {
       listaEl.appendChild(h('div', { class: 'sala-card' },
         h('div', { class: 'sala-info' },
-          h('strong', null, sl.nome),
-          h('small', null, 'Link direto: #telao/' + sl.id)),
-        h('div', { class: 'linha-botoes' },
+          h('div', { class: 'sala-tit-row' },
+            h('strong', null, sl.nome),
+            h('span', { class: 'sala-slug' }, '#telao/' + sl.id)),
+          h('small', null, 'Abre o receptor deste projetor ou TV Box')),
+        h('div', { class: 'sala-acoes' },
           h('button', { class: 'bt mini', type: 'button', onclick: async function () {
             const url = linkTelaoRemoto(sl.id);
             try { await navigator.clipboard.writeText(url); aviso('Link de ' + sl.nome + ' copiado.'); }
@@ -3120,12 +3123,12 @@
     let overscan = Number(lerLocal('telaoOverscan', 100));
     if (!overscan || overscan < 86 || overscan > 100) overscan = 100;
     const elPalco = h('div', { class: 'remoto-palco' });
-    const lblMargem = h('span', { class: 'remoto-margem-lbl', title: 'Ajuste de margem/overscan para projetores ou TV Box que cortam as bordas' }, 'Margem ' + overscan + '%');
+    const lblMargem = h('span', { class: 'remoto-margem-lbl', title: 'Ajuste de margem/overscan para projetores ou TV Box que cortam as bordas' }, overscan + '%');
     const aplicarOverscan = function (v) {
       overscan = Math.max(86, Math.min(100, v));
       gravarLocal('telaoOverscan', overscan);
       elPalco.style.transform = overscan < 100 ? ('scale(' + (overscan / 100).toFixed(3) + ')') : '';
-      lblMargem.textContent = 'Margem ' + overscan + '%';
+      lblMargem.textContent = overscan + '%';
     };
     aplicarOverscan(overscan);
     const elDot = h('span', { class: 'palco-dot' });
@@ -3147,8 +3150,10 @@
     const btRecon = h('button', { class: 'bt', type: 'button', title: 'Forçar sincronização imediata com o servidor', onclick: function (e) { e.stopPropagation(); forcarSincronizacaoTelao(); } }, '↻');
     const btSair = h('button', { class: 'bt', type: 'button', onclick: function (e) { e.stopPropagation(); fechar(); } }, 'Sair');
     const elBar = h('div', { class: 'remoto-bar' },
-      h('span', { class: 'remoto-st' }, elDot, elTxt, h('span', { class: 'remoto-ver', title: 'Versão do app no projetor' }, APP_VERSAO)),
-      selSala, ctrlMargem, btFs, btRecon, btCopiar, btSair);
+      h('div', { class: 'remoto-bar-l' },
+        h('span', { class: 'remoto-st' }, elDot, elTxt),
+        h('span', { class: 'remoto-ver', title: 'Versão do app no projetor' }, APP_VERSAO)),
+      h('div', { class: 'remoto-bar-r' }, selSala, ctrlMargem, btFs, btRecon, btCopiar, btSair));
     const raiz = h('div', { class: 'remoto', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Telão Remoto — ' + salaNome }, elPalco, elBar);
 
     let fechou = false;
@@ -3961,12 +3966,14 @@
           const telaPronta = !ocupada && telaoEstaOnline(d);
           const cls = ocupada ? ' ocupada' : (telaPronta ? ' online' : '');
           const badge = ocupada
-            ? h('span', { class: 'sala-badge ocupada' }, '🔴 Ao vivo: ' + (d.operadorNome || 'Em uso'))
-            : (telaPronta ? h('span', { class: 'sala-badge pronta' }, '🟢 Projetor ligado · aguardando') : h('span', { class: 'sala-badge livre' }, '⚪ Livre'));
+            ? h('span', { class: 'sala-badge ocupada' }, h('i', { class: 'sala-dot' }), 'Ao vivo · ' + (d.operadorNome || 'Em uso'))
+            : (telaPronta
+              ? h('span', { class: 'sala-badge pronta' }, h('i', { class: 'sala-dot' }), 'Projetor pronto')
+              : h('span', { class: 'sala-badge livre' }, h('i', { class: 'sala-dot' }), 'Livre'));
           const det = ocupada
-            ? (d.titulo ? ('Missa: ' + d.titulo + ' · Slide ' + ((d.idx || 0) + 1) + '/' + (d.total || '?')) : 'Transmissão ativa')
-            : (telaPronta ? (estilo().exigirPareamento !== false ? 'Exibindo código de pareamento na tela' : 'Telão aberto e pronto para receber slides') : 'Nenhum projetor conectado agora (pode iniciar antes)');
-          const acoes = h('div', { class: 'linha-botoes' });
+            ? (d.titulo ? (d.titulo + ' · Slide ' + ((d.idx || 0) + 1) + '/' + (d.total || '?')) : 'Transmissão ativa nesta sala')
+            : (telaPronta ? (estilo().exigirPareamento !== false ? 'Aguardando código de pareamento exibido na tela' : 'Telão aberto e pronto para receber slides') : 'Nenhum projetor aberto agora · você pode iniciar antes');
+          const acoes = h('div', { class: 'sala-acoes' });
           if (intencao === 'transmitir') {
             const mesmoOp = !!(ocupada && d && d.operadorUid && Dados.usuario && d.operadorUid === Dados.usuario.uid);
             if (ocupada) {
@@ -3981,7 +3988,9 @@
             acoes.appendChild(h('button', { class: 'bt mini ' + (ocupada ? 'primario' : ''), type: 'button', onclick: function () { fecharJanela(); alternarSeguir(true, sl.id); } }, ocupada ? 'Seguir ao vivo' : 'Aguardar nesta sala'));
           }
           lista.appendChild(h('div', { class: 'sala-card' + cls },
-            h('div', { class: 'sala-info' }, h('strong', null, sl.nome), badge, h('small', null, det)),
+            h('div', { class: 'sala-info' },
+              h('div', { class: 'sala-tit-row' }, h('strong', null, sl.nome), badge),
+              h('small', null, det)),
             acoes));
         });
       };
@@ -4186,13 +4195,13 @@
         '#proj-palco{width:min(100vw,calc(100vh * 16 / 9));height:min(100vh,calc(100vw * 9 / 16));position:relative}' +
         '.slide{position:relative;width:100%;height:100%;overflow:hidden;background:#000;color:#fff;container-type:inline-size;font-family:Arial,"Liberation Sans",Helvetica,sans-serif}' +
         '.sl-cx{position:absolute;display:flex;flex-direction:column}.sl-p{margin:0;overflow-wrap:break-word}.sl-p .b{font-weight:700}.sl-p .i{font-style:italic}.sl-p .az{color:var(--sl-az,#7CC7FF)}.sl-img{position:absolute;object-fit:fill}' +
-        '#proj-bar{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:10;display:flex;align-items:center;gap:10px;padding:8px 14px;border-radius:999px;background:rgba(20,18,12,.88);border:1px solid #514a31;color:#f5f1dd;font:500 14px/1.2 "Segoe UI",Arial,sans-serif;transition:opacity .3s}' +
-        '#proj-bar button{padding:6px 12px;border-radius:999px;border:0;background:#6FCBA4;color:#0f1410;font:700 13px inherit;cursor:pointer}' +
+        '#proj-bar{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:10;display:flex;align-items:center;gap:12px;padding:8px 14px;border-radius:10px;background:rgba(20,20,18,.92);border:1px solid rgba(255,255,255,.14);color:#F2EFE9;font:500 13.5px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.6);transition:opacity .3s}' +
+        '#proj-bar button{padding:6px 13px;border-radius:6px;border:0;background:#1E6046;color:#FFFFFF;font:600 13px inherit;cursor:pointer}' +
         '#proj-bar.oculto{opacity:0;pointer-events:none}:fullscreen #proj-bar{display:none!important}' +
-        '.proj-espera{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;text-align:center;background:radial-gradient(circle,#1b1810,#070604 75%);color:#f5f1dd;padding:5%}' +
-        '.proj-espera img{width:180px;height:180px;border-radius:50%;background:#fdfce0;box-shadow:0 0 0 3px rgba(253,193,11,.45)}' +
-        '.proj-espera h1{margin:0;font:700 42px/1.15 Georgia,serif}.proj-espera p{margin:0;font:500 24px/1.3 Arial,sans-serif;color:#cfc6a6}' +
-        '.proj-alerta{position:absolute;left:3%;right:3%;bottom:3.5%;padding:14px 24px;border-radius:10px;background:rgba(15,13,9,.92);border:2px solid var(--sl-az,#FDC10B);color:#fff;text-align:center;font:700 30px/1.25 Arial,sans-serif}' +
+        '.proj-espera{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;text-align:center;background:#000000;color:#FFFFFF;padding:5%}' +
+        '.proj-espera img{width:172px;height:172px;border-radius:50%;background:#FBF9E9;border:1.5px solid rgba(212,174,84,.45)}' +
+        '.proj-espera h1{margin:0;font:700 42px/1.15 Georgia,"Times New Roman",serif;color:#FFFFFF}.proj-espera p{margin:0;font:400 22px/1.3 -apple-system,"Segoe UI",Arial,sans-serif;color:rgba(242,239,233,.68)}' +
+        '.proj-alerta{position:absolute;left:3%;right:3%;bottom:3.5%;padding:14px 24px;border-radius:8px;background:rgba(16,16,14,.95);border:1px solid rgba(255,255,255,.16);border-left:5px solid var(--sl-az,#D4AE54);color:#fff;text-align:center;font:600 28px/1.25 -apple-system,"Segoe UI",Arial,sans-serif;box-shadow:0 12px 36px rgba(0,0,0,.75)}' +
         '@keyframes projFade{from{opacity:0}to{opacity:1}}.fade-in{animation:projFade .26s ease-out}' +
         '</style></head><body>' +
         '<div id="proj-bar"><span>Arraste esta janela para o projetor</span><button id="proj-fs" type="button">Tela cheia</button></div>' +
