@@ -136,10 +136,10 @@ Sistema web completo (PWA) para **montagem de slides litúrgicos (`.pptx`)**, **
 
 ## 📝 Histórico de Versões
 
-- **v1.0 (Lançamento Oficial):** **Rebranding Visual Sóbrio & Editorial (Desktop e Mobile) + Correção definitiva do campo de Data no celular**:
-  - Nova identidade visual leve e sóbria: fundo off-white suave (`#F7F6F2`), cards brancos com borda fina (`1px`), botões retangulares (`6px`), abas limpas com sublinhado litúrgico, tipografia `Alegreya` + `Inter` + `JetBrains Mono` e Modo Escuro grafite — preservando os slides 16:9 estritamente em fundo preto puro com letra branca.
-  - Correção definitiva do campo de data (`#m-data` envolvido em `.data-wrap`) para não cortar a borda direita nem o texto no Safari do iPhone e no Android.
-  - Mantém 100% de todas as funcionalidades desenvolvidas até a v9.6.3 (Aclamação com Aleluia automático, partes adicionais em qualquer posição, link único por missa, Seguir ao vivo sem cadastro, boas-vindas com Tour, quebra inteligente de cifras no celular, Caderno de Cifras v9.5, Guia Litúrgico e motor híbrido do Telão Remoto).
+- **v1.0 (Lançamento Oficial):** **Rebranding Editorial Sóbrio (Desktop 2 faixas + Roteiro sem pontilhado + Mobile corrigido)**:
+  - Cabeçalho em 2 faixas no desktop (marca + ações no topo; abas centralizadas com sublinhado litúrgico abaixo) e correção do `sticky` que cortava o topo ao rolar.
+  - Roteiro de *Montar missa* redesenhado em layout limpo de 2 linhas por parte (sem linhas pontilhadas), dando largura total ao seletor de músicas e às caixas de texto do Salmo e Aclamação, corrigindo o botão *Estrofes do Salmo* e o breakpoint de 1 coluna abaixo de `1060px`.
+  - Paleta leve `#F7F6F2` + cards brancos `1px` + botões `6px` + tipografia `Alegreya` / `Inter` / `JetBrains Mono`, preservando a projeção 16:9 em fundo preto puro com letra branca e corrigindo o corte do campo de Data (`#m-data`) no iOS/Android.
 - **v9.6.3:** **Refino definitivo da Aclamação ao Evangelho**: corrige regex de remoção de Aleluia duplicado no `✨ Formatar` (maiúsculas), evita falso positivo quando a própria estrofe contém a palavra "Aleluia", atualiza imediatamente o refrão e os slides ao trocar o *Tempo / Solenidade* (ex.: Quaresma), adiciona confirmação visual discreta do refrão automático abaixo da caixa da estrofe e libera a opção **Mostrar o banco todo** no seletor de melodias.
 - **v9.6.2:** **Correção completa da Aclamação ao Evangelho (Aleluia automático + Estrofe do dia)**:
   - Agora o sistema puxa automaticamente o refrão do **Aleluia** (da melodia escolhida no banco — lendo `Slides` ou `Cifra` — ou o padrão `*Aleluia, aleluia, aleluia!*` / `*Louvor e glória a ti, Senhor!*` na Quaresma) **antes e depois** da estrofe do dia nos slides, prévia 16:9, `.pptx` e Telão, sem duplicar caso o usuário já tenha digitado o refrão.
