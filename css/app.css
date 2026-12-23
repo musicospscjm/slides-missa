@@ -7796,3 +7796,12 @@ body.modo-mobile .montar .cores .cor {
 }
 .pronto-topo:focus { outline: none; }
 .auto-intro:focus { outline: none; }
+.guia-lit-salmo { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: .92rem; }
+.guia-lit-salmo.certo { color: var(--certo); font-weight: 600; }
+.guia-lit-salmo.ruim { color: var(--perigo); font-weight: 600; }
+.salmo-manual { margin-top: 14px; border-top: 1px solid var(--linha); padding-top: 10px; }
+.salmo-manual summary { cursor: pointer; font-weight: 600; min-height: 32px; }
+.salmo-manual .salmo-passos { margin-top: 10px; }
+.salmo-fonte { font-size: .85rem; margin: 4px 0 8px; }
+#salmo-dia:focus { outline: none; }
+.salmo-janela .campo { margin-bottom: 10px; }

@@ -336,6 +336,49 @@
     return { salmos: salmos, aclamacoes: aclamacoes };
   }
 
-  return { pascoa: function (a) { return iso(pascoa(a)); }, celebracao: celebracao, liturgiaDaMissa: liturgiaDaMissa, horaDoTexto: horaDoTexto,
+  /* ───────── Resposta da API Liturgia Diária (v3) ───────── */
+  const RE_NOITE = /\b(?:noite|vespertina|vig[ií]lia)/i;
+
+  /** Estrofes com um verso por linha e linha em branco entre elas */
+  function arrumarEstrofes(t) {
+    return String(t || '').replace(/\r/g, '').split(/\n+/).map(function (l) {
+      const s = l.replace(/^\s*[—–-]\s*/, '').replace(/\s+/g, ' ').trim();
+      if (!s) return '';
+      if (s.indexOf('*') >= 0) return s.split(/\s*\*\s*/).join('\n').replace(/([.!?])\s+(?=[A-ZÀ-Ý“"])/g, '$1\n').trim();
+      return s.replace(/([.!?;])\s+(?=[A-ZÀ-Ý“"])/g, '$1\n');
+    }).filter(Boolean).join('\n\n');
+  }
+
+  /** Só o que o app usa: data, celebrações, salmos e aclamações. null se o formato não for o esperado. */
+  function lerApi(json) {
+    if (!json || !Array.isArray(json.celebracoes) || !json.celebracoes.length) return null;
+    const cel = json.celebracoes.map(function (c) {
+      const salmos = [], acl = []; let grupos = 0;
+      (Array.isArray(c.leituras) ? c.leituras : []).forEach(function (l) {
+        const ops = Array.isArray(l.opcoes) ? l.opcoes : [];
+        if (l.tipo === 'salmo') {
+          grupos++;
+          ops.forEach(function (o) {
+            const r = String(o.refrao || '').replace(/\s+/g, ' ').trim(), e = arrumarEstrofes(o.texto);
+            if (r) salmos.push({ ref: String(o.referencia || '').trim(), refrao: r, estrofes: e, nEstrofes: e ? e.split('\n\n').length : 0 });
+          });
+        } else if (l.tipo === 'aclamacao') ops.forEach(function (o) { const t = String(o.texto || '').replace(/\s+/g, ' ').trim(); if (t) acl.push(t); });
+      });
+      return { nome: String(c.liturgia || '').trim(), principal: !!c.principal, salmos: salmos, grupos: grupos, aclamacoes: acl };
+    }).filter(function (c) { return c.salmos.length; });
+    const dt = dataNoTexto(json.data);
+    return dt && cel.length ? { data: dt, celebracoes: cel } : null;
+  }
+
+  /** Posição da celebração que combina com o horário (24/12 tem a da manhã e a da noite) */
+  function celebracaoDoHorario(lista, noite) {
+    const cand = lista.map(function (c, i) { return i; }).filter(function (i) { return RE_NOITE.test(lista[i].nome) === !!noite; });
+    const base = cand.length ? cand : lista.map(function (c, i) { return i; });
+    const p = base.find(function (i) { return lista[i].principal; });
+    return p === undefined ? base[0] : p;
+  }
+
+  return { lerApi: lerApi, celebracaoDoHorario: celebracaoDoHorario, arrumarEstrofes: arrumarEstrofes, RE_NOITE: RE_NOITE,
+    pascoa: function (a) { return iso(pascoa(a)); }, celebracao: celebracao, liturgiaDaMissa: liturgiaDaMissa, horaDoTexto: horaDoTexto,
     porExtenso: porExtenso, dataNoTexto: dataNoTexto, conferirDia: conferirDia, lerLiturgia: lerLiturgia, DIAS: DIAS };
 });

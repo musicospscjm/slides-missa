@@ -1293,7 +1293,7 @@
     return base;
   }
   function estilo() { return Object.assign({ max: 48, maiusc: true, evitarQuebra: 0, pretoEntre: true, pretoNoFim: false, corNosSlides: true, exigirPareamento: true, transicaoSuave: true, msgEspera: paroquia().nome || 'Paróquia Sagrados Corações de Jesus e Maria' }, Dados.config && Dados.config.estilo); }
-  const APP_VERSAO = 'v1.1.0';
+  const APP_VERSAO = 'v1.2.0';
   const PAROQUIA_PADRAO = {
     appNome: 'Slides da Missa',
     nome: 'Paróquia Sagrados Corações de Jesus e Maria',
@@ -5002,6 +5002,107 @@
     return LIT.porExtenso(c.iso).replace(/^./, function (x) { return x.toUpperCase(); });
   }
 
+  const URL_API_LITURGIA = 'https://liturgia.up.railway.app/v3/';
+  const memLiturgia = {};
+  /** Busca as leituras de um dia. Guarda no aparelho para funcionar depois sem internet. */
+  async function buscarDiaLiturgia(isoDia) {
+    if (memLiturgia[isoDia]) return memLiturgia[isoDia];
+    let guard = {};
+    try { guard = JSON.parse(localStorage.getItem(CHAVE + 'liturgia') || '{}') || {}; } catch (e) { guard = {}; }
+    if (guard[isoDia] && guard[isoDia].celebracoes) return (memLiturgia[isoDia] = guard[isoDia]);
+    const p = isoDia.split('-'), ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    const t = setTimeout(function () { if (ctl) ctl.abort(); }, 12000);
+    let r;
+    try {
+      const resp = await fetch(URL_API_LITURGIA + p[2] + '-' + p[1] + '-' + p[0], ctl ? { signal: ctl.signal } : {});
+      if (!resp.ok) throw new Error('A fonte da liturgia respondeu ' + resp.status + '.');
+      r = LIT.lerApi(await resp.json());
+    } finally { clearTimeout(t); }
+    if (!r) throw new Error('A fonte da liturgia não trouxe o Salmo deste dia.');
+    // trava do dia errado: só aceita se a própria resposta disser que é do dia pedido
+    if (r.data !== isoDia) throw new Error('A fonte devolveu a liturgia de outro dia.');
+    memLiturgia[isoDia] = r; guard[isoDia] = r;
+    Object.keys(guard).sort().slice(0, -20).forEach(function (k) { delete guard[k]; });
+    try { localStorage.setItem(CHAVE + 'liturgia', JSON.stringify(guard)); } catch (e) { /* sem espaço: segue só na memória */ }
+    return r;
+  }
+  /** Celebrações possíveis para a missa e qual combina com o horário */
+  async function buscarLiturgiaDaMissa(c) {
+    const noite = c.chave === 'ceia' || c.chave === 'vigilia-pascal' || (c.hora !== null && c.hora >= 16);
+    if (c.vigiliaPropria) {
+      // Missa da Noite de Natal e vigílias aparecem na data da véspera
+      try {
+        const v = await buscarDiaLiturgia(c.dataMissa), so = v.celebracoes.filter(function (x) { return LIT.RE_NOITE.test(x.nome); });
+        if (so.length) return { lista: so, i: LIT.celebracaoDoHorario(so, true) };
+      } catch (e) { /* segue com a do dia */ }
+    }
+    const r = await buscarDiaLiturgia(c.iso);
+    return { lista: r.celebracoes, i: LIT.celebracaoDoHorario(r.celebracoes, c.vespera ? false : noite) };
+  }
+  function refraoParaSlide(t) { return String(t || '').split('\n').map(function (l) { return '*' + l.trim(); }).join('\n'); }
+  function porSalmoNaMissa(m, c, sal, acl, nome) {
+    const antS = m.escolhas.salmo && m.escolhas.salmo.m === 'texto' ? m.escolhas.salmo : {};
+    const s = { m: 'texto', t: sal.t };
+    if (sal.estrofes) s.estrofes = sal.estrofes;
+    ['c', 'tom', 'melodiaId'].forEach(function (k) { const v = antS[k] || sal[k]; if (v) s[k] = v; });
+    m.escolhas.salmo = s; m.salmoDe = c.iso; m.salmoId = c.id; m.salmoAuto = sal.t; m.salmoNome = nome || ''; m.salmoVesp = !!c.vigiliaPropria;
+    m.ativos = m.ativos || {}; m.ativos.salmo = true;
+    if (acl) {
+      const antA = m.escolhas.aclamacao && m.escolhas.aclamacao.m === 'texto' ? m.escolhas.aclamacao : {};
+      m.escolhas.aclamacao = Object.assign({}, antA, { m: 'texto', t: acl }); m.aclAuto = acl;
+      m.ativos.aclamacao = true;
+    }
+    missaMudou();
+  }
+  /** O Salmo da missa é desta liturgia? Noite de Natal e dia de Natal têm Salmos diferentes. */
+  function salmoEhDesta(m, c) { return m.salmoDe === c.iso && (m.salmoVesp === undefined || !!m.salmoVesp === !!c.vigiliaPropria); }
+  /** O app pode mexer no Salmo? Só se estiver vazio ou se foi ele mesmo que colocou e ninguém editou. */
+  function salmoPodeSerAutomatico(m, c) {
+    if (!c || !podeEditarMissa(m) || !parteEstaAtivaNaMissa(m, 'salmo') || salmoEhDesta(m, c)) return false;
+    const e = m.escolhas && m.escolhas.salmo;
+    if (!e || e.m === 'nada') return true;
+    if (e.m !== 'texto') return false;
+    const t = String(e.t || '').trim();
+    return !t || t === m.salmoAuto;
+  }
+  function aclamacaoLivre(m) {
+    const e = m.escolhas && m.escolhas.aclamacao;
+    if (!parteEstaAtivaNaMissa(m, 'aclamacao')) return false;
+    if (!e || e.m === 'nada') return true;
+    if (e.m !== 'texto') return false;
+    const t = String(e.t || '').trim();
+    // melodia escolhida e estrofe vazia: a letra pode já estar na melodia, então não mexe
+    return t ? t === m.aclAuto : !e.melodiaId;
+  }
+  let estadoSalmo = { id: '', iso: '', st: '', txt: '' };
+  /** Coloca sozinho o Salmo e a Aclamação da liturgia certa (sábado à noite = domingo) */
+  async function salmoAutomatico(m, insistir) {
+    const c = litDaMissa(m);
+    if (!c || !salmoPodeSerAutomatico(m, c)) return;
+    if (!insistir && estadoSalmo.id === m.id && estadoSalmo.iso === c.iso && estadoSalmo.st) return;
+    const meu = estadoSalmo = { id: m.id, iso: c.iso, st: 'buscando', txt: '' };
+    redesenharGuiaLit();
+    let r = null;
+    try { r = await buscarLiturgiaDaMissa(c); } catch (e) { r = null; }
+    const agora = S.missa === m ? litDaMissa(m) : null;
+    if (estadoSalmo !== meu || !agora || agora.iso !== c.iso || agora.vespera !== c.vespera) return;   // mudou de missa ou de data no meio do caminho
+    if (!r) { meu.st = 'erro'; redesenharGuiaLit(); return; }
+    const cel = r.lista[r.i];
+    if (cel.grupos > 1) { meu.st = 'varios'; redesenharGuiaLit(); return; }
+    if (!salmoPodeSerAutomatico(m, c)) { meu.st = ''; return; }
+    const s = cel.salmos[0];
+    porSalmoNaMissa(m, c, { t: refraoParaSlide(s.refrao), estrofes: s.estrofes }, aclamacaoLivre(m) ? (cel.aclamacoes[0] || '') : '', cel.nome);
+    meu.st = 'ok'; meu.txt = s.ref;
+    const foco = document.activeElement, rot = $('#roteiro');
+    if (S.aba === 'montar' && rot) {
+      if (foco && rot.contains(foco) && /^(?:INPUT|TEXTAREA|SELECT)$/.test(foco.tagName)) foco.addEventListener('blur', function () { setTimeout(function () { if (S.missa === m) desenharRoteiro(); }, 150); }, { once: true });
+      else desenharRoteiro();
+      desenharTelao();
+    }
+    redesenharGuiaLit();
+    aviso('Salmo de ' + LIT.porExtenso(c.iso) + ' colocado' + (s.ref ? ' · ' + s.ref : '') + '.');
+  }
+
   function abrirSalmoDoDia() {
     const m = S.missa; if (!m) return;
     if (!podeEditarMissa(m)) { aviso('Esta missa é só para visualização. Duplique para editar.', 'erro'); return; }
@@ -5010,25 +5111,15 @@
     const est = { qual: 0, qualA: 0, forcar: false };
     const dia = +c.iso.slice(8);
 
-    const colocar = function (sal, acl, origem) {
-      const antS = m.escolhas.salmo && m.escolhas.salmo.m === 'texto' ? m.escolhas.salmo : {};
-      const s = { m: 'texto', t: sal.t };
-      if (sal.estrofes) s.estrofes = sal.estrofes;
-      ['c', 'tom', 'melodiaId'].forEach(function (k) { const v = antS[k] || sal[k]; if (v) s[k] = v; });
-      m.escolhas.salmo = s; m.salmoDe = c.iso; m.salmoId = c.id;
-      m.ativos = m.ativos || {}; m.ativos.salmo = true;
-      if (acl) {
-        const antA = m.escolhas.aclamacao && m.escolhas.aclamacao.m === 'texto' ? m.escolhas.aclamacao : {};
-        m.escolhas.aclamacao = Object.assign({}, antA, { m: 'texto', t: acl });
-        m.ativos.aclamacao = true;
-      }
-      missaMudou(); fecharJanela(); desenharRoteiro(); desenharTelao(); redesenharGuiaLit();
+    const colocar = function (sal, acl, origem, nome) {
+      porSalmoNaMissa(m, c, sal, acl, nome);
+      fecharJanela(); desenharRoteiro(); desenharTelao(); redesenharGuiaLit();
       aviso(origem || 'Salmo colocado: refrão no telão e estrofes só para o músico.');
     };
     const temTexto = function () { const e = m.escolhas.salmo; return !!(e && ((e.m === 'texto' && String(e.t || '').trim()) || e.m === 'item')); };
-    const colocarComCuidado = async function (sal, acl, origem) {
+    const colocarComCuidado = async function (sal, acl, origem, nome) {
       if (temTexto() && !(await confirmar('Trocar o Salmo?', 'Esta missa já tem um Salmo. Trocar pelo de ' + LIT.porExtenso(c.iso) + '?', 'Trocar'))) return;
-      colocar(sal, acl, origem);
+      colocar(sal, acl, origem, nome);
     };
 
     // Outras missas da mesma liturgia (a de domingo cedo aproveita o que foi feito no sábado, e vice-versa)
@@ -5044,9 +5135,10 @@
     });
     iguais.sort(function (a, b) { return a.data < b.data ? 1 : -1; });
 
-    const ta = h('textarea', { id: 'salmo-colar', rows: '6', 'data-foco': true, 'aria-label': 'Texto da liturgia', placeholder: 'Cole aqui a página inteira da liturgia, ou só o Salmo. O app separa sozinho.' });
+    const ta = h('textarea', { id: 'salmo-colar', rows: '6', 'aria-label': 'Texto da liturgia', placeholder: 'Cole aqui a página inteira da liturgia, ou só o Salmo. O app separa sozinho.' });
     const res = h('div', { id: 'salmo-res', 'aria-live': 'polite' });
     const chkA = h('input', { type: 'checkbox', checked: true, id: 'salmo-acl' });
+    const autoBox = h('div', { id: 'salmo-auto', 'aria-live': 'polite' });
     const btUsar = h('button', { class: 'bt primario', id: 'salmo-usar', type: 'button', disabled: true }, 'Usar nesta missa');
     let lido = null;
     const ler = function () {
@@ -5081,20 +5173,21 @@
     btUsar.addEventListener('click', function () {
       if (!lido || !lido.salmos.length) return;
       const s = lido.salmos[est.qual];
-      const refrao = s.refrao.split('\n').map(function (l) { return '*' + l; }).join('\n');
-      colocarComCuidado({ t: refrao, estrofes: s.estrofes }, (chkA.checked && lido.aclamacoes.length) ? lido.aclamacoes[est.qualA] : '');
+      colocarComCuidado({ t: refraoParaSlide(s.refrao), estrofes: s.estrofes }, (chkA.checked && lido.aclamacoes.length) ? lido.aclamacoes[est.qualA] : '');
     });
 
     const cont = h('div', { class: 'salmo-janela' },
-      h('div', { class: 'lit-faixa destaque', id: 'salmo-dia' }, h('strong', null, c.titulo + (c.domingo || c.solene ? ' · Ano ' + c.ano : '')), h('span', null, textoDiaLit(c) + '.'),
+      h('div', { class: 'lit-faixa destaque', id: 'salmo-dia', tabindex: '-1', 'data-foco': true }, h('strong', null, c.titulo + (c.domingo || c.solene ? ' · Ano ' + c.ano : '')), h('span', null, textoDiaLit(c) + '.'),
         c.vigiliaPropria ? h('span', { class: 'lit-nota' }, 'Atenção: esta celebração tem Missa da Vigília com leituras próprias. O Salmo pode ser diferente do da missa do dia. Confirme com o padre.') : null,
         c.confirmar ? h('span', { class: 'lit-nota' }, 'Duas celebrações se encontram nesta noite. Confirme com o padre qual será rezada.') : null),
       iguais.length ? h('div', { class: 'salmo-iguais' }, h('strong', null, 'Já preparado em outra missa desta mesma liturgia'),
         iguais.slice(0, 3).map(function (o) {
           const e = o.escolhas.salmo, a = o.escolhas.aclamacao;
           return h('div', { class: 'salmo-igual' }, h('span', null, dataCurta(o.data) + (o.ministerio ? ' · ' + o.ministerio : '') + ': “' + C.textoPuro(e.t).split('\n')[0] + '”'),
-            h('button', { class: 'bt mini primario', type: 'button', onclick: function () { colocarComCuidado(e, a && a.m === 'texto' ? a.t : '', 'Salmo aproveitado da missa de ' + dataCurta(o.data) + '.'); } }, 'Usar este'));
+            h('button', { class: 'bt mini primario', type: 'button', onclick: function () { colocarComCuidado(e, a && a.m === 'texto' ? a.t : '', 'Salmo aproveitado da missa de ' + dataCurta(o.data) + '.', o.salmoNome); } }, 'Usar este'));
         })) : null,
+      autoBox,
+      h('details', { class: 'salmo-manual', id: 'salmo-manual' }, h('summary', null, 'Colar de outro lugar'),
       h('ol', { class: 'salmo-passos' },
         h('li', null, h('a', { class: 'bt', href: URL_LITURGIA, target: '_blank', rel: 'noopener noreferrer' }, '📖 Abrir a Liturgia Diária da CNBB'),
           h('p', null, 'O site abre no dia de hoje. No calendário dele, toque no dia ', h('strong', null, String(dia)), ' (' + LIT.porExtenso(c.iso) + ').')),
@@ -5105,8 +5198,35 @@
             catch (e) { aviso('O navegador não deixou colar sozinho. Toque na caixa e escolha Colar.', 'erro'); ta.focus(); }
           } }, '📋 Colar') : null), ta)),
       res,
-      h('div', { class: 'linha-botoes fim' }, h('button', { class: 'bt', type: 'button', onclick: function () { fecharJanela(); } }, 'Cancelar'), btUsar));
+      h('div', { class: 'linha-botoes fim' }, btUsar)));
+    const carregar = async function () {
+      limpa(autoBox).appendChild(h('p', { class: 'lit-faixa' }, 'Buscando o Salmo de ' + LIT.porExtenso(c.iso) + '…'));
+      let r;
+      try { r = await buscarLiturgiaDaMissa(c); }
+      catch (e) {
+        limpa(autoBox).appendChild(h('div', { class: 'lit-faixa', id: 'salmo-auto-erro' }, h('span', null, 'Não consegui buscar agora' + (navigator.onLine === false ? ' porque este aparelho está sem internet.' : '. ' + (/liturgia/.test(e.message || '') ? e.message : 'A fonte pode estar fora do ar.'))),
+          h('div', { class: 'linha-botoes' }, h('button', { class: 'bt mini', type: 'button', onclick: carregar }, 'Tentar de novo'))));
+        const d = cont.querySelector('#salmo-manual'); if (d) d.open = true;
+        return;
+      }
+      let ic = r.i, is = 0, ia = 0;
+      const pintar = function () {
+        const cel = r.lista[ic], s = cel.salmos[is] || cel.salmos[0], acl = cel.aclamacoes[ia] || '';
+        const chk = h('input', { type: 'checkbox', checked: aclamacaoLivre(m) || !(m.escolhas.aclamacao && m.escolhas.aclamacao.melodiaId) });
+        limpa(autoBox).appendChild(h('div', null,
+          r.lista.length > 1 ? h('label', { class: 'campo' }, h('span', null, 'Qual missa?'), h('select', { id: 'salmo-cel', onchange: function (e) { ic = +e.target.value; is = 0; ia = 0; pintar(); } }, r.lista.map(function (x, i) { return h('option', { value: String(i), selected: i === ic }, x.nome); }))) : null,
+          cel.salmos.length > 1 ? h('label', { class: 'campo' }, h('span', null, 'Há ' + cel.salmos.length + ' Salmos. Qual será cantado?'), h('select', { id: 'salmo-qual', onchange: function (e) { is = +e.target.value; pintar(); } }, cel.salmos.map(function (x, i) { return h('option', { value: String(i), selected: i === is }, (x.ref ? x.ref + ' · ' : '') + x.refrao); }))) : null,
+          h('div', { class: 'salmo-previa' },
+            h('div', null, h('small', null, 'No telão' + (s.ref ? ' · ' + s.ref : '')), h('p', { class: 'salmo-refrao', id: 'salmo-auto-refrao' }, s.refrao)),
+            h('div', null, h('small', null, 'Só para o músico (' + plural(s.nEstrofes, 'estrofe', 'estrofes') + ')'), h('p', { class: 'salmo-estrofes' }, s.estrofes || 'Sem estrofes.'))),
+          acl ? h('label', { class: 'lit-check' }, chk, h('span', null, 'Preencher também a Aclamação: “' + acl + '”')) : null,
+          h('p', { class: 'apagado salmo-fonte' }, 'Textos da CNBB, pela API Liturgia Diária. Confira com o folheto da paróquia.'),
+          h('div', { class: 'linha-botoes fim' }, h('button', { class: 'bt primario', id: 'salmo-auto-usar', type: 'button', onclick: function () { colocarComCuidado({ t: refraoParaSlide(s.refrao), estrofes: s.estrofes }, acl && chk.checked ? acl : '', '', cel.nome); } }, 'Usar nesta missa'))));
+      };
+      pintar();
+    };
     abrirJanela('Salmo do dia', cont, { larga: true });
+    carregar();
   }
 
   const PARTES_REPETEM = { ato_penitencial: 1, gloria: 1, santo: 1, cordeiro: 1, palavra: 1 };
@@ -5165,7 +5285,7 @@
         m.escolhas[l.p.k] = { m: 'item', id: l.ops[l.i].it.id }; m.ativos[l.p.k] = true; n++;
         if (m.tons) delete m.tons[l.p.k];
       });
-      missaMudou(); fecharJanela(); desenharRoteiro(); desenharTelao();
+      missaMudou(); fecharJanela(); desenharRoteiro(); desenharTelao(); salmoAutomatico(m, true);
       aviso(plural(n, 'música colocada', 'músicas colocadas') + '. Troque qualquer uma tocando nela.');
     });
     rotulo();
@@ -5203,6 +5323,7 @@
       }
       const dif = diferencasLit(m, c).filter(function (x) { return x.k !== 'titulo'; });
       if (dif.length) add('erro', 'Diferente do calendário (' + c.titulo + '): ' + dif.map(function (x) { return x.txt; }).join(', ') + '.', 'Corrigir', function () { aplicarLit(m, c); refletirCabecalhoMissa(m); desenharRoteiro(); desenharTelao(); redesenharGuiaLit(); abrirProntoParaMissa(); });
+      if (c.vigiliaPropria && !LIT.RE_NOITE.test(m.salmoNome || '')) add('atencao', c.titulo + ' tem Missa da Vigília própria. Confirme com o padre se o Salmo será o da vigília ou o do dia.');
       if (m.salmoDe && m.salmoDe !== c.iso && parteEstaAtivaNaMissa(m, 'salmo')) add('erro', 'O Salmo é de ' + LIT.porExtenso(m.salmoDe) + ', mas esta missa usa a liturgia de ' + LIT.porExtenso(c.iso) + '.', 'Trocar Salmo', abrirSalmoDoDia);
     }
     if (!tituloSemCopia(m.titulo)) add('atencao', 'A missa está sem título.', 'Escrever', function () { fecharJanela(); setTimeout(function () { const t = $('#m-titulo'); if (t) t.focus(); }, 80); });
@@ -5296,6 +5417,7 @@
         aplicarLit(m, c); refletirCabecalhoMissa(m); desenharRoteiro(); desenharTelao();
       }
       desenharGuiaLit();
+      salmoAutomatico(m, true);
     };
     const esquerda = h('div', { class: 'col-roteiro' },
       avisoAcesso,
@@ -5401,6 +5523,17 @@
       const trocar = function (modo) {
         m.celebra = modo; missaMudou(); aoMudarDia();
       };
+      let linhaSalmo = null;
+      if (parteEstaAtivaNaMissa(m, 'salmo')) {
+        const es = estadoSalmo.id === m.id && estadoSalmo.iso === c.iso ? estadoSalmo.st : '', ps = m.escolhas && m.escolhas.salmo;
+        const tem = !!(ps && (ps.m === 'item' || String(ps.t || '').trim()));
+        const p = function (cls, txt, bt, fn) { return h('p', { class: 'guia-lit-salmo ' + cls, id: 'lit-salmo' }, h('span', null, txt), bt && !travada ? h('button', { class: 'bt mini', type: 'button', onclick: fn }, bt) : null); };
+        if (tem && m.salmoDe && m.salmoDe !== c.iso) linhaSalmo = p('ruim', '✋ O Salmo é de ' + LIT.porExtenso(m.salmoDe) + ', mas esta missa usa a liturgia de ' + LIT.porExtenso(c.iso) + '.');
+        else if (tem && m.salmoDe === c.iso) linhaSalmo = p('certo', '✓ Salmo de ' + LIT.porExtenso(c.iso) + (LIT.RE_NOITE.test(m.salmoNome || '') ? ' (' + m.salmoNome + ')' : ''));
+        else if (!tem && es === 'buscando') linhaSalmo = p('', 'Buscando o Salmo de ' + LIT.porExtenso(c.iso) + '…');
+        else if (!tem && es === 'varios') linhaSalmo = p('', 'Esta celebração tem vários Salmos. Escolha qual será cantado.', 'Escolher', abrirSalmoDoDia);
+        else if (!tem && es === 'erro') linhaSalmo = p('ruim', 'Não consegui buscar o Salmo' + (navigator.onLine === false ? ' (sem internet)' : '') + '.', 'Tentar de novo', function () { salmoAutomatico(m, true); });
+      }
       const tag = function (tem, nome) { return h('span', { class: 'guia-tag ' + (tem ? 'ok' : 'alerta') }, (tem ? '✓ Com ' : '✗ Sem ') + nome); };
       box.appendChild(h('div', { class: 'guia-lit' + (dif.length ? ' guia-lit-pendente' : '') },
         h('div', { class: 'guia-lit-topo' },
@@ -5415,16 +5548,22 @@
         c.vigiliaPropria ? h('p', { class: 'guia-lit-dica' }, 'Esta celebração tem Missa da Vigília própria: as leituras e o Salmo podem ser diferentes. Confirme com o padre.') : null,
         c.confirmar ? h('p', { class: 'guia-lit-dica' }, 'Nesta noite se encontram ' + c.titulo + ' e ' + c.outra.titulo + '. Confirme com o padre qual será rezada.') : null,
         g ? h('p', { class: 'guia-lit-dica' }, g.dica) : null,
+        linhaSalmo,
         h('div', { class: 'guia-lit-acao' },
           h('button', { class: 'bt mini quieto', type: 'button', onclick: function () { irPara('liturgia'); } }, 'Guia de Liturgia'),
           !travada ? h('button', { class: 'bt mini', id: 'bt-salmo-dia', type: 'button', onclick: abrirSalmoDoDia }, '📖 Salmo do dia') : null,
           dif.length ? h('button', { class: 'bt mini primario guia-bt-aplicar', id: 'lit-aplicar', type: 'button', onclick: function () {
             aplicarLit(m, c); refletirCabecalhoMissa(m); desenharRoteiro(); desenharTelao(); desenharGuiaLit();
             aviso('Missa ajustada para ' + c.titulo + '.');
+            salmoAutomatico(m, true);
           } }, 'Ajustar: ' + dif.map(function (x) { return x.txt; }).join(', ')) : null)));
     };
     redesenharGuiaLit = desenharGuiaLit;
-    setTimeout(function () { desenharGuiaLit(); desenharRoteiro(); desenharTelao(); }, 0);
+    setTimeout(function () {
+      desenharGuiaLit(); desenharRoteiro(); desenharTelao();
+      // ao abrir uma missa sua, já salva e ainda por acontecer, completa o Salmo se estiver vazio
+      if (!travada && Dados.missas.has(m.id) && m.data >= hojeISO() && (Dados.modo !== 'firebase' || (Dados.usuario && m.criadoPor === Dados.usuario.uid))) salmoAutomatico(m);
+    }, 0);
     return raiz;
   }
 
@@ -7966,7 +8105,7 @@
       '<text x="24" y="33.5" text-anchor="middle" fill="#9A7218" class="s" font-size="11.5" font-weight="700">✝</text>' +
       '<text x="43" y="28" fill="#1A1916" class="s" font-size="13" font-weight="700">Slides da Missa</text>' +
       '<rect x="131" y="17" width="28" height="14" rx="3" fill="#EEF5F1" stroke="#C4DDD1"/>' +
-      '<text x="145" y="27" text-anchor="middle" fill="#1E6046" class="t" font-size="8.5" font-weight="700">v1.0</text>' +
+      '<text x="145" y="27" text-anchor="middle" fill="#1E6046" class="t" font-size="7.5" font-weight="700">' + APP_VERSAO + '</text>' +
       '<text x="43" y="42" fill="#706C60" class="t" font-size="8.5">Paróquia Sagrados Corações</text>' +
       '<text x="206" y="33" text-anchor="middle" fill="#1E6046" class="t" font-size="10.5" font-weight="700">Montar missa</text>' +
       '<rect x="172" y="52" width="68" height="3" fill="#1E6046"/>' +
@@ -7984,9 +8123,9 @@
       svgRing(169, 13, 74, 34, 5) + svgRing(248, 13, 68, 34, 5) + svgRing(320, 13, 152, 34, 5) + svgRing(549, 13, 61, 32, 6) + svgRing(610, 13, 62, 32, 6) +
       '<rect x="18" y="106" width="150" height="144" rx="10" fill="#FFFFFF" stroke="#E2DFD5" stroke-width="1.2"/>' +
       '<text x="32" y="132" fill="#1A1916" class="s" font-size="13.5" font-weight="700">Montar missa</text>' +
-      '<text x="32" y="152" fill="#706C60" class="t" font-size="10.5">Roteiro em 2 linhas,</text>' +
-      '<text x="32" y="167" fill="#706C60" class="t" font-size="10.5">tons, Aclamação auto,</text>' +
-      '<text x="32" y="182" fill="#706C60" class="t" font-size="10.5">partes extras (+),</text>' +
+      '<text x="32" y="152" fill="#706C60" class="t" font-size="10.5">Celebração e Salmo</text>' +
+      '<text x="32" y="167" fill="#706C60" class="t" font-size="10.5">pela data, sugestões,</text>' +
+      '<text x="32" y="182" fill="#706C60" class="t" font-size="10.5">conferência, tons,</text>' +
       '<text x="32" y="197" fill="#706C60" class="t" font-size="10.5">prévia 16:9, Modo</text>' +
       '<text x="32" y="212" fill="#706C60" class="t" font-size="10.5">Palco e Caderno A4.</text>' +
       '<rect x="182" y="106" width="150" height="144" rx="10" fill="#FFFFFF" stroke="#E2DFD5" stroke-width="1.2"/>' +
@@ -8020,39 +8159,39 @@
       '<rect x="18" y="14" width="644" height="148" rx="10" fill="#FFFFFF" stroke="#E2DFD5" stroke-width="1.2"/>' +
       '<text x="34" y="34" fill="#706C60" class="t" font-size="10" font-weight="600">Celebração</text>' +
       '<rect x="34" y="40" width="290" height="32" rx="6" fill="#FFFFFF" stroke="#CFCAB9"/>' +
-      '<text x="44" y="60" fill="#1A1916" class="s" font-size="14" font-weight="700">16º Domingo do Tempo Comum</text>' +
+      '<text x="44" y="60" fill="#1A1916" class="s" font-size="14" font-weight="700">Sagrada Família de Jesus…</text>' +
       '<text x="338" y="34" fill="#706C60" class="t" font-size="10" font-weight="600">Horário / Ministério</text>' +
       '<rect x="338" y="40" width="166" height="32" rx="6" fill="#FFFFFF" stroke="#CFCAB9"/>' +
-      '<text x="348" y="60" fill="#1A1916" class="t" font-size="11.5">Dom 19h · Min. Música</text>' +
+      '<text x="348" y="60" fill="#1A1916" class="t" font-size="11.5">Sáb 19h · Min. Música</text>' +
       '<text x="518" y="34" fill="#706C60" class="t" font-size="10" font-weight="600">Data</text>' +
       '<rect x="518" y="40" width="128" height="32" rx="6" fill="#FFFFFF" stroke="#CFCAB9"/>' +
-      '<text x="528" y="60" fill="#1A1916" class="t" font-size="11.5">27/12/2026</text>' +
+      '<text x="528" y="60" fill="#1A1916" class="t" font-size="11.5">26/12/2026</text>' +
       '<line x1="34" y1="86" x2="646" y2="86" stroke="#E2DFD5"/>' +
       '<text x="34" y="104" fill="#706C60" class="t" font-size="10" font-weight="600">Tempo / Solenidade</text>' +
       '<rect x="34" y="110" width="220" height="32" rx="6" fill="#FFFFFF" stroke="#CFCAB9"/>' +
-      '<text x="44" y="130" fill="#1A1916" class="t" font-size="11.5">Tempo Comum ▾</text>' +
+      '<text x="44" y="130" fill="#1A1916" class="t" font-size="11.5">Tempo do Natal ▾</text>' +
       '<text x="278" y="104" fill="#706C60" class="t" font-size="10" font-weight="600">Cor litúrgica</text>' +
-      '<circle cx="292" cy="126" r="11" fill="#1E6046" stroke="#1A1916" stroke-width="2.2"/>' +
+      '<circle cx="292" cy="126" r="10" fill="#1E6046" stroke="#E2DFD5"/>' +
       '<circle cx="322" cy="126" r="10" fill="#5B3E8C" stroke="#E2DFD5"/>' +
-      '<circle cx="350" cy="126" r="10" fill="#D4A82A" stroke="#E2DFD5"/>' +
+      '<circle cx="350" cy="126" r="11" fill="#D4A82A" stroke="#1A1916" stroke-width="2.2"/>' +
       '<circle cx="378" cy="126" r="10" fill="#A4242A" stroke="#E2DFD5"/>' +
       '<circle cx="406" cy="126" r="10" fill="#B45681" stroke="#E2DFD5"/>' +
-      '<text x="426" y="130" fill="#1E6046" class="t" font-size="11.5" font-weight="600">Verde · Tempo Comum</text>' +
+      '<text x="426" y="130" fill="#9A7218" class="t" font-size="11.5" font-weight="600">Branco · Natal</text>' +
       '<rect x="18" y="172" width="644" height="44" rx="10" fill="#EEF5F1" stroke="#C4DDD1"/>' +
       '<rect x="18" y="172" width="4" height="44" rx="2" fill="#1E6046"/>' +
-      '<text x="34" y="191" fill="#1E6046" class="t" font-size="11.5" font-weight="700">📖 Guia Litúrgico · Tempo Comum</text>' +
-      '<text x="34" y="206" fill="#4A473F" class="t" font-size="10.5">Regras de Glória e Aleluia + botão 1 clique para aplicar cor</text>' +
+      '<text x="34" y="191" fill="#1E6046" class="t" font-size="11.5" font-weight="700">📅 Sagrada Família · Ano B  ·  ✓ Salmo de domingo</text>' +
+      '<text x="34" y="206" fill="#4A473F" class="t" font-size="10.5">🌙 Sábado à noite já usa a liturgia de domingo, 27 de dezembro</text>' +
       '<rect x="498" y="182" width="72" height="22" rx="4" fill="#FFFFFF" stroke="#C4DDD1"/>' +
       '<text x="534" y="196.5" text-anchor="middle" fill="#1E6046" class="t" font-size="10" font-weight="600">✓ Com Glória</text>' +
       '<rect x="576" y="182" width="74" height="22" rx="4" fill="#FFFFFF" stroke="#C4DDD1"/>' +
-      '<text x="613" y="196.5" text-anchor="middle" fill="#1E6046" class="t" font-size="10" font-weight="600">✓ Com Aleluia</text>' +
+      '<text x="613" y="196.5" text-anchor="middle" fill="#1E6046" class="t" font-size="10" font-weight="600">✓ Com Creio</text>' +
       svgBtn(18, 228, 82, 30, 'Nova missa', false) +
       svgBtn(105, 228, 106, 30, 'Missas anteriores', false) +
       svgBtn(216, 228, 92, 30, 'Duplicar missa', false) +
       svgBtn(313, 228, 102, 30, '+ Adicionar parte', false) +
       svgBtn(420, 228, 86, 30, 'Ocultar fixas', false) +
-      '<text x="660" y="247" text-anchor="end" fill="#706C60" class="t" font-size="11">● Salva às 19:02</text>' +
-      svgPin(34, 38, 1) + svgPin(250, 110, 2) + svgPin(276, 228, 3) + svgPin(385, 228, 4);
+      svgBtn(560, 228, 102, 30, '🔗 Compartilhar', false) +
+      svgPin(504, 40, 1) + svgPin(18, 172, 2) + svgPin(308, 228, 3) + svgPin(560, 228, 4);
     return criarSvgGuia(680, 284, c);
   }
 
@@ -8108,7 +8247,7 @@
     const c =
       '<rect width="680" height="310" fill="#F7F6F2"/>' +
       '<rect x="18" y="14" width="644" height="282" rx="10" fill="#FFFFFF" stroke="#E2DFD5" stroke-width="1.2"/>' +
-      '<text x="34" y="36" fill="#706C60" class="t" font-size="10.5" font-weight="700">LITURGIA DA PALAVRA — LAYOUT LIMPO EM 2 LINHAS (SEM PONTILHADO)</text>' +
+      '<text x="34" y="36" fill="#706C60" class="t" font-size="10.5" font-weight="700">SALMO E ACLAMAÇÃO DO DIA JÁ PREENCHIDOS</text>' +
       '<line x1="34" y1="44" x2="646" y2="44" stroke="#E2DFD5"/>' +
       '<rect x="34" y="54" width="14" height="14" rx="3" fill="#1E6046"/>' +
       '<text x="41" y="64.5" text-anchor="middle" fill="#FFFFFF" class="t" font-size="10" font-weight="700">✓</text>' +
@@ -8133,14 +8272,15 @@
       svgBtn(594, 146, 50, 32, 'banco', false) +
       '<rect x="56" y="184" width="320" height="26" rx="6" fill="#EEF5F1" stroke="#C4DDD1"/>' +
       '<text x="66" y="201" fill="#1E6046" class="t" font-size="11" font-weight="600">♪ Melodia: Salmo Suave (D) · 📄 Estrofes (só p/ músico)</text>' +
+      '<text x="388" y="201" fill="#1E6046" class="t" font-size="11" font-weight="700">✓ Salmo de domingo (automático)</text>' +
       '<line x1="34" y1="220" x2="646" y2="220" stroke="#E2DFD5"/>' +
       '<rect x="34" y="230" width="14" height="14" rx="3" fill="#1E6046"/>' +
       '<text x="41" y="240.5" text-anchor="middle" fill="#FFFFFF" class="t" font-size="10" font-weight="700">✓</text>' +
       '<text x="56" y="241" fill="#1A1916" class="t" font-size="10.5" font-weight="700">ACLAMAÇÃO AO EVANGELHO</text>' +
       '<rect x="56" y="248" width="210" height="24" rx="6" fill="#FAF9F6" stroke="#CFCAB9"/>' +
       '<text x="66" y="264" fill="#1A1916" class="t" font-size="11" font-weight="600">♪ Aleluia padrão (automático)</text>' +
-      '<text x="278" y="264" fill="#1E6046" class="t" font-size="10.5" font-weight="600">Slides: “Aleluia!” → sua estrofe → repete</text>' +
-      svgPin(41, 56, 1) + svgPin(200, 196, 2) + svgPin(543, 74, 3) + svgPin(634, 61, 4);
+      '<text x="278" y="264" fill="#1E6046" class="t" font-size="10.5" font-weight="600">“Aleluia!” → versículo do dia → repete</text>' +
+      svgPin(41, 56, 1) + svgPin(56, 197, 2) + svgPin(484, 74, 3) + svgPin(634, 61, 4);
     return criarSvgGuia(680, 310, c);
   }
 
@@ -8175,7 +8315,7 @@
       '<circle cx="99" cy="39" r="9" fill="#FBF9E9" stroke="#E2DFD5"/>' +
       '<text x="114" y="42" fill="#1A1916" class="s" font-size="11" font-weight="700">Slides da Missa</text>' +
       '<rect x="192" y="32" width="24" height="13" rx="3" fill="#EEF5F1"/>' +
-      '<text x="204" y="41.5" text-anchor="middle" fill="#1E6046" class="t" font-size="8" font-weight="700">v1.0</text>' +
+      '<text x="204" y="41.5" text-anchor="middle" fill="#1E6046" class="t" font-size="7" font-weight="700">' + APP_VERSAO + '</text>' +
       '<text x="278" y="43" text-anchor="end" fill="#1A1916" class="t" font-size="10">🌙 📺 👤</text>' +
       '<rect x="92" y="64" width="188" height="26" rx="6" fill="#FFFFFF" stroke="#E2DFD5"/>' +
       '<rect x="95" y="67" width="91" height="20" rx="4" fill="#1E6046"/>' +
@@ -8337,11 +8477,14 @@
       '<rect x="432" y="58" width="234" height="176" rx="10" fill="#FFFFFF" stroke="#E2DFD5"/>' +
       '<text x="444" y="75" fill="#A52A2A" class="t" font-size="9.5" font-weight="700">● NO AR</text>' +
       '<text x="654" y="75" text-anchor="end" fill="#1E6046" class="t" font-size="9.5" font-weight="700">4/32 · Telão ✓</text>' +
-      '<rect x="444" y="82" width="210" height="72" rx="6" fill="#000000"/>' +
-      '<text x="549" y="114" text-anchor="middle" fill="#FFFFFF" class="t" font-size="10.5" font-weight="700">ALEGRES VAMOS À CASA DO PAI</text>' +
-      '<text x="549" y="130" text-anchor="middle" fill="#FFFFFF" class="t" font-size="10.5" font-weight="700">CANTAR SEU LOUVOR!</text>' +
-      svgBtn(444, 160, 96, 22, '‹ Anterior', false) +
-      svgBtn(546, 160, 108, 22, 'Próximo ›', true) +
+      '<rect x="444" y="80" width="210" height="56" rx="6" fill="#000000"/>' +
+      '<text x="549" y="105" text-anchor="middle" fill="#FFFFFF" class="t" font-size="10.5" font-weight="700">ALEGRES VAMOS À CASA DO PAI</text>' +
+      '<text x="549" y="120" text-anchor="middle" fill="#FFFFFF" class="t" font-size="10.5" font-weight="700">CANTAR SEU LOUVOR!</text>' +
+      svgBtn(444, 140, 96, 21, '‹ Anterior', false) +
+      svgBtn(546, 140, 108, 21, 'Próximo ›', true) +
+      svgBtn(444, 165, 66, 19, '⏮ Início', false) +
+      svgBtn(516, 165, 66, 19, 'Refrão', false) +
+      svgBtn(588, 165, 66, 19, 'Estrofe ›', false) +
       svgBtn(444, 187, 102, 19, 'Espera (W)', false) +
       svgBtn(552, 187, 102, 19, 'Tela preta (B)', false) +
       svgBtn(444, 210, 102, 19, 'Aviso', false) +
@@ -8349,7 +8492,7 @@
       '<rect x="432" y="242" width="234" height="42" rx="10" fill="#FFFFFF" stroke="#E2DFD5"/>' +
       '<text x="444" y="259" fill="#706C60" class="t" font-size="9" font-weight="700">PRÓXIMO SLIDE</text>' +
       '<text x="444" y="274" fill="#1A1916" class="t" font-size="10">Em sua casa somos felizes…</text>' +
-      svgPin(400, 12, 1) + svgPin(495, 196, 2) + svgPin(170, 82, 3) + svgPin(310, 12, 4);
+      svgPin(446, 12, 1) + svgPin(444, 187, 2) + svgPin(534, 12, 3) + svgPin(588, 165, 4);
     return criarSvgGuia(680, 296, c);
   }
 
@@ -8413,8 +8556,8 @@
       h('p', { class: 'bv-intro' }, 'Aqui os ministérios de música montam as celebrações, acessam o banco de cifras transpostas e projetam os slides ao vivo — direto do computador, tablet ou celular.'),
       h('div', { class: 'bv-destaques' },
         h('div', { class: 'bv-item' },
-          h('strong', null, '🎼 Montar Missa & Liturgia'),
-          h('span', null, 'Guia de Glória, Aleluia e cor litúrgica em 1 clique + Banco compartilhado.')),
+          h('strong', null, '🎼 Escolha a data e pronto'),
+          h('span', null, 'Celebração, cor, Glória, Creio e Salmo do dia entram sozinhos. Sábado à noite já usa o domingo.')),
         h('div', { class: 'bv-item' },
           h('strong', null, '🎸 Cifras & Capotraste'),
           h('span', null, 'Transposição instantânea, Capo individual, PDF, Word e versão Só letra.')),
@@ -8495,18 +8638,40 @@
       },
       {
         aba: 'montar', sel: '.cab-missa', secao: 'Montar Missa',
-        titulo: '3. Celebração, Tempo Litúrgico e Cor',
-        texto: 'Preencha o título (vira o 1º slide), Horário/Ministério, Data e escolha o Tempo / Solenidade.',
+        titulo: '3. Horário e Data: o app preenche o resto',
+        texto: 'Escreva o Horário / Ministério (ex.: Sáb 19h · Min. Luz) e escolha a Data. O app descobre a celebração sozinho.',
         itens: [
-          'Ao escolher Advento, Quaresma, Natal, Páscoa ou Solenidade, aparece o Guia Litúrgico com regras de Glória e Aleluia.',
-          'Botão de 1 clique aplica a cor litúrgica e ativa/oculta o Glória automaticamente.',
-          'O Banco também já abre pré-filtrado para o tempo escolhido!'
+          'Com o título vazio, ele preenche o título (vira o 1º slide), o tempo, a cor, o Glória e o Creio.',
+          'Se você digitou um título, ele não mexe em nada: só oferece o botão "Ajustar".',
+          'O Banco também já abre filtrado para o tempo da missa.'
         ],
         dica: 'A missa salva sozinha na nuvem após 1 segundo e fica vinculada à sua conta.'
       },
       {
-        aba: 'montar', sel: '.col-roteiro > .linha-botoes', secao: 'Montar Missa',
-        titulo: '4. Ações rápidas, Duplicar e + Adicionar parte',
+        aba: 'montar', sel: '#guia-lit-box', secao: 'Montar Missa',
+        titulo: '4. A liturgia certa e o Salmo do dia automático',
+        texto: 'Este cartão mostra a celebração, o Ano (A, B ou C), a cor e se tem Glória, Creio e Aleluia.',
+        itens: [
+          '🌙 Sábado à noite já usa a liturgia de DOMINGO, inclusive o Salmo. Vale a partir das 16h ou sem horário escrito. O botão ao lado troca para a de sábado.',
+          'O Salmo entra sozinho: o refrão vai ao telão, as estrofes ficam só para o músico, e a Aclamação do dia também é preenchida.',
+          'Se você editar o Salmo, ele não é mais trocado. Se a data mudar, o app avisa que o Salmo é de outro dia.',
+          'Sem internet? Toque em 📖 Salmo do dia para tentar de novo ou colar o texto.'
+        ],
+        dica: 'Em vigílias e quando duas festas se encontram, o app avisa para confirmar com o padre.'
+      },
+      {
+        aba: 'montar', sel: '.montar-destaque', secao: 'Montar Missa',
+        titulo: '5. Montar automático e Pronto para a missa?',
+        texto: 'Dois botões que poupam trabalho e evitam surpresa no altar:',
+        itens: [
+          '✨ Montar automático: sugere músicas do banco só para as partes vazias, pelo tempo litúrgico, por terem cifra e por não terem sido tocadas há pouco. Você troca ou aceita antes de aplicar.',
+          '✅ Pronto para a missa?: mostra o que falta resolver (parte vazia, Salmo de outro dia, slide com texto demais, Aleluia na Quaresma, música sem cifra) com um botão para corrigir cada item.'
+        ],
+        dica: 'Use o "Pronto para a missa?" no fim da montagem e de novo quando chegar à igreja.'
+      },
+      {
+        aba: 'montar', sel: '.montar-acoes', secao: 'Montar Missa',
+        titulo: '6. Ações rápidas, Duplicar e + Adicionar parte',
         texto: 'Cada missa pertence a quem criou — mas você pode compartilhar o link único dela com toda a equipe:',
         itens: [
           'Use 🔗 Compartilhar (abaixo da prévia à direita) para gerar o link único desta missa (#missa/...) e o link direto p/ a banda seguir ao vivo sem cadastro!',
@@ -8516,18 +8681,18 @@
       },
       {
         aba: 'montar', sel: '#roteiro', secao: 'Montar Missa',
-        titulo: '5. Escolher cantos, Salmo e Avisos com Imagem',
+        titulo: '7. Escolher cantos, Salmo e Avisos com Imagem',
         texto: 'Desmarque a caixinha à esquerda de qualquer parte para pulá-la na celebração.',
         itens: [
           'Nas músicas: clique em Escolher… (vê selo ⏱ de uso recente), ajuste o tom (− / +) ou clique em ♪ para editar a cifra.',
-          'No Salmo e Aclamação: clique em ✨ Formatar, aplique uma ♪ Melodia base e use "📄 + Estrofes (só p/ músico)" para ler no palco sem jogar no telão.',
+          'O Salmo e a Aclamação do dia já vêm preenchidos. Escolha só a ♪ Melodia base; as estrofes aparecem no palco e não vão ao telão.',
           'Precisa de mais uma música ou oração no meio da missa? Clique no "+" à direita de qualquer linha para escolher Música ou Parte fixa naquela posição.',
           'Em Avisos paroquiais: insira 🖼️ Imagens 16:9 (vão pro Telão e .pptx) ou clique em 📢 Puxar da semana.'
         ]
       },
       {
         aba: 'montar', sel: '.telao-acoes', secao: 'Exportar & Palco',
-        titulo: '6. Modo Palco, .pptx, Caderno de Cifras e WhatsApp',
+        titulo: '8. Modo Palco, .pptx, Caderno de Cifras e WhatsApp',
         texto: 'Depois de conferir a prévia 16:9, escolha como levar a missa para o altar:',
         itens: [
           'Modo Palco: painel ao vivo (vamos abrir ele agora no próximo passo!).',
@@ -8541,7 +8706,7 @@
     const passosPalco = [
       {
         modo: 'palco', sel: '.palco-topo', secao: 'Modo Palco & Telão',
-        titulo: (soPalco ? '1. ' : '7. ') + 'Bem-vindo ao Modo Palco (aberto ao vivo!)',
+        titulo: (soPalco ? '1. ' : '9. ') + 'Bem-vindo ao Modo Palco (aberto ao vivo!)',
         texto: 'Abrimos o Modo Palco para você ver cada controle na prática. Ele SEMPRE inicia em "Local · Ensaio" — nada vai para o projetor até você conectar.',
         itens: [
           'À esquerda (ampla): cifra transposta da música atual com barra compacta de 1 linha e destaque automático da estrofe.',
@@ -8552,7 +8717,7 @@
       },
       {
         modo: 'palco', sel: '#p-bt-tx', secao: 'Projeção Sem Fio',
-        titulo: (soPalco ? '2. ' : '8. ') + 'Transmitir Telão (sem fio — PC, TV Box ou 2º celular)',
+        titulo: (soPalco ? '2. ' : '10. ') + 'Transmitir Telão (sem fio — PC, TV Box ou 2º celular)',
         texto: 'Ideal quando o projetor está ligado em outro computador, TV Box ou 2º celular na igreja:',
         itens: [
           'No aparelho do projetor: abra o link da sala (ex.: #telao/matriz) ou clique em 📺 Telão no topo e ative Tela cheia (F). Links digitados errado abrem o seletor automaticamente.',
@@ -8563,7 +8728,7 @@
       },
       {
         modo: 'palco', sel: ehMob ? '.palco-topo' : '#p-bt-telao', secao: 'Projeção por Cabo',
-        titulo: (soPalco ? '3. ' : '9. ') + 'HDMI (Tela 2 — cabo direto no notebook, sem internet)',
+        titulo: (soPalco ? '3. ' : '11. ') + 'HDMI (Tela 2 — cabo direto no notebook, sem internet)',
         texto: ehMob
           ? 'No computador/notebook ligado por cabo HDMI ao projetor aparece o botão "HDMI" no topo — funciona 100% sem internet!'
           : 'Se o projetor está ligado por cabo HDMI direto neste notebook, você nem precisa de internet:',
@@ -8576,7 +8741,7 @@
       },
       {
         modo: 'palco', sel: '#p-bt-seguir', secao: 'Para a Banda',
-        titulo: (soPalco ? '4. ' : '10. ') + 'Seguir ao vivo + Só cifra (C) para o resto da banda',
+        titulo: (soPalco ? '4. ' : '12. ') + 'Seguir ao vivo + Só cifra (C) para o resto da banda',
         texto: 'Os outros músicos (violão, teclado, baixo, cantores) não precisam passar slide nenhum:',
         itens: [
           'Funciona MESMO SEM CADASTRO: basta abrir o link compartilhado da missa (#missa/.../seguir) ou clicar em "Seguir ao vivo".',
@@ -8586,8 +8751,19 @@
         dica: 'Conforme o operador avança os slides, a cifra e a estrofe destacada mudam juntas no aparelho de toda a banda.'
       },
       {
+        modo: 'palco', sel: '.palco-musica-bts', secao: 'Controles ao Vivo',
+        titulo: (soPalco ? '5. ' : '13. ') + 'Início da música (I), Refrão (F) e Estrofe (E)',
+        texto: 'Para quando o canto não segue a ordem dos slides:',
+        itens: [
+          '⏮ Início (I): volta ao começo da música atual, no telão e na cifra.',
+          'Refrão (F): vai para o refrão, mesmo que ele apareça só uma vez na letra.',
+          'Estrofe › (E): vai para a próxima estrofe que ainda não foi cantada, sem repetir a anterior.'
+        ],
+        dica: 'Refrão e Estrofe só acendem quando a música tem o refrão marcado em negrito (com * no Banco).'
+      },
+      {
         modo: 'palco', sel: '#p-bt-espera', secao: 'Controles ao Vivo',
-        titulo: (soPalco ? '5. ' : '11. ') + 'Espera (W), Aviso, Tela preta (B) e Modo Pedal (M)',
+        titulo: (soPalco ? '6. ' : '14. ') + 'Espera (W), Aviso, Tela preta (B) e Modo Pedal (M)',
         texto: 'Quatro botões essenciais para uma projeção limpa e profissional:',
         itens: [
           'Espera (W): mostra o brasão da paróquia antes e depois da missa.',
@@ -8598,7 +8774,7 @@
       },
       {
         modo: 'palco', sel: '.palco-cifra-cab', secao: 'Cifra no Palco',
-        titulo: (soPalco ? '6. ' : '12. ') + 'Barra Compacta da Cifra: Tom, Capo, Só cifra e Rolar',
+        titulo: (soPalco ? '7. ' : '15. ') + 'Barra Compacta da Cifra: Tom, Capo, Só cifra e Rolar',
         texto: 'Tudo numa barra enxuta para deixar o máximo de espaço para os acordes:',
         itens: [
           'Tom (− / +), Capo (C1–C7, só no seu aparelho), A−/A+, Só cifra (C) e 2 col.',
@@ -8608,7 +8784,7 @@
       },
       {
         modo: 'palco', sel: '#p-bt-rot-mob', secao: 'Roteiro & Emergência',
-        titulo: (soPalco ? '7. ' : '13. ') + '📋 Roteiro (ocultável), ♪ Só músicas e + Canto extra!',
+        titulo: (soPalco ? '8. ' : '16. ') + '📋 Roteiro (ocultável), ♪ Só músicas e + Canto extra!',
         texto: 'O Roteiro fica oculto por padrão para dar largura total à cifra. Clique em "📋 Roteiro" (ou aperte L) sempre que precisar:',
         itens: [
           'Pular para qualquer canto ou parte da missa em 1 clique e filtrar com "♪ Só músicas".',
@@ -8621,7 +8797,7 @@
     const passosResto = [
       {
         aba: 'liturgia', sel: '.lit-tela .guia-filtros', secao: 'Liturgia',
-        titulo: '14. Aba 📖 Liturgia (3ª ed. Missal Romano + PDF A4)',
+        titulo: '17. Aba 📖 Liturgia (3ª ed. Missal Romano + PDF A4)',
         texto: 'Guia litúrgico completo baseado no Missal Romano (3ª ed. CNBB), IGMR, Musicam Sacram e Doc. 79:',
         itens: [
           'Ordinário e textos imutáveis (3 fórmulas do Ato Penitencial, Glória, Santo, 3 Aclamações Memoriais, Pai-Nosso, Cordeiro, Sequências e 4 aclamações quaresmais).',
@@ -8631,7 +8807,7 @@
       },
       {
         aba: 'banco', sel: '.banco-top', secao: 'Banco de Músicas',
-        titulo: '15. Banco em 3 abas + Novo Editor Amplo',
+        titulo: '18. Banco em 3 abas + Novo Editor Amplo',
         texto: 'Barra no topo com 🎵 Músicas, 🎶 Melodias e 📜 Fixas, e editor redesenhado com espaço amplo para letra e cifra:',
         itens: [
           'Título, Parte da missa, ★ Oficial, Duplicar, Apagar e Salvar ficam direto no topo do editor.',
@@ -8641,7 +8817,7 @@
       },
       {
         aba: 'importar', sel: '.zona', secao: 'Importar',
-        titulo: '16. Importar .pptx antigos sem redigitar',
+        titulo: '19. Importar .pptx antigos sem redigitar',
         texto: 'Arraste arquivos do PowerPoint (ou baixados do Google Slides como .pptx): o sistema separa cada música e oração e avisa o que já existe no banco.',
         dica: 'Em "Como usar" você encontra também o busca-rápido de Dúvidas Frequentes, Manuais em PDF e Mensagens prontas para WhatsApp!'
       }
@@ -8649,7 +8825,7 @@
     if (ehCoordenador()) {
       passosResto.push({
         aba: 'ajustes', sel: '.aj-tabs', secao: 'Coordenação',
-        titulo: '17. Ajustes em 6 abas (Coord. / Admin)',
+        titulo: '20. Ajustes em 6 abas (Coord. / Admin)',
         texto: 'Gerencie tudo sem mexer em código: ⛪ Paróquia (nome, brasão, link e tema — atualiza até favicon, manuais e Caderno de Cifras!), 🎨 Slides (com Fade), 📋 Roteiro, 📺 Telão e Salas, 👥 Usuários (aprovação em 1 clique) e 💾 Backup/Lixeira/Duplicadas.',
         dica: 'Para alterar o ícone da tela inicial (PWA) no celular, troque icon-192.png e icon-512.png no repositório.'
       });
@@ -8896,7 +9072,7 @@
         h('div', null,
           h('small', null, (pq.nome || PAROQUIA_PADRAO.nome) + (pq.subtitulo ? (' · ' + pq.subtitulo) : '')),
           h('h3', null, 'Manual Completo de Operação — ' + (pq.appNome || PAROQUIA_PADRAO.appNome) + ' (' + APP_VERSAO + ')'),
-          h('p', null, 'Guia definitivo para músicos, equipes de projeção, coordenadores e administradores: primeiro acesso guiado, contas, Guia Litúrgico, partes adicionais em qualquer posição, link único por missa, Banco em 3 abas, Caderno de Cifras profissional, Modo Palco (+ Canto extra, quebra inteligente no celular), Telão multi-salas (sem fio e HDMI) e solução de problemas.'),
+          h('p', null, 'Guia definitivo para músicos, equipes de projeção, coordenadores e administradores: primeiro acesso guiado, contas, calendário litúrgico com Salmo do dia automático, montagem automática, conferência da missa, partes adicionais em qualquer posição, link único por missa, Banco em 3 abas, Caderno de Cifras profissional, Modo Palco (+ Canto extra, quebra inteligente no celular), Telão multi-salas (sem fio e HDMI) e solução de problemas.'),
           h('div', { class: 'man-links' },
             h('span', null, 'Site oficial: ', h('a', { href: siteUrl, target: '_blank', rel: 'noopener' }, siteUrl)),
             h('span', null, 'Telão (' + salaPri + '): ', h('a', { href: linkTelao, target: '_blank', rel: 'noopener' }, linkTelao))))),
@@ -8920,7 +9096,7 @@
         ], true),
         h('h5', null, 'As áreas do aplicativo'),
         elTabelaManual(['Aba', 'Para que serve'], [
-          ['Montar missa', 'Tela principal: escolhe cantos, insere músicas ou partes fixas extras em qualquer posição (+), compartilha link único da missa (🔗), configura Salmo/Avisos, baixa arquivos e abre o Modo Palco.'],
+          ['Montar missa', 'Tela principal: preenche a celebração e o Salmo pela data, sugere e escolhe cantos, confere se está tudo pronto, insere músicas ou partes fixas extras em qualquer posição (+), compartilha link único da missa (🔗), configura Salmo/Avisos, baixa arquivos e abre o Modo Palco.'],
           ['Banco', 'Separado em 3 abas: 🎵 Músicas (com letra, cifra e link YouTube), 🎶 Melodias (cifras reutilizáveis de Salmo/Aclamação) e 📜 Fixas (orações/respostas sem cifra).'],
           ['Importar', 'Lê arquivos .pptx antigos (PowerPoint ou Google Slides) e separa cada canto automaticamente sem redigitar nada.'],
           ['📖 Liturgia', 'Guia rápido baseado no Missal Romano (3ª ed.) e IGMR: textos imutáveis, momentos da missa, tabela de tempos/cores e boas práticas (com PDF).'],
@@ -8955,15 +9131,22 @@
         h('h4', null, '4. Montando uma Missa Passo a Passo (com Melodias e Estrofes do Salmo)'),
         h('ol', null,
           h('li', null, h('strong', null, 'Comece sua missa: '), 'clique em ', h('strong', null, 'Nova missa'), ' (ou ', h('strong', null, 'Duplicar missa'), ' / ', h('strong', null, 'Missas anteriores → Usar de base'), ').'),
-          h('li', null, h('strong', null, 'Preencha o cabeçalho: '), 'escreva ', h('strong', null, 'Celebração'), ' (vira o 1º slide), ', h('strong', null, 'Horário / Ministério'), ', ', h('strong', null, 'Data'), ' e escolha a ', h('strong', null, 'Cor litúrgica'), '.'),
+          h('li', null, h('strong', null, 'Escreva o horário e escolha a data: '), 'em ', h('strong', null, 'Horário / Ministério'), ' escreva, por exemplo, ', cd('Sáb 19h · Min. Luz'), ' e escolha a ', h('strong', null, 'Data'), '. Com o título vazio, o app preenche a celebração (vira o 1º slide), o tempo litúrgico, a cor, o Glória e o Creio. Se você digitou um título, ele só oferece o botão ', h('strong', null, 'Ajustar'), '.'),
+          h('li', null, h('strong', null, 'Confira o cartão da celebração: '), h('strong', null, 'sábado à noite já usa a liturgia de domingo'), ' (a partir das 16h ou sem horário escrito). O mesmo vale para a noite de 24/12, 31/12, 7/12, 11/10 e da véspera de Corpus Christi, com horário escrito. O botão ao lado da data troca para a liturgia do próprio dia.'),
+          h('li', null, h('strong', null, 'Salmo do dia automático: '), 'o refrão entra no telão, as estrofes ficam só para o músico e a Aclamação do dia é preenchida. O app confere a data da fonte e recusa Salmo de outro dia. Se você editar o texto, ele não troca mais. Para escolher outro Salmo, tentar de novo ou colar um texto, toque em ', h('strong', null, '📖 Salmo do dia'), '.'),
+          h('li', null, h('strong', null, 'Montar automático: '), h('strong', null, '✨ Montar automático'), ' sugere músicas do banco só para as partes vazias. Desmarque, toque em ', h('strong', null, 'Trocar'), ' ou escolha outra na lista antes de aplicar. Nada que você já escolheu é alterado.'),
           h('li', null, h('strong', null, 'Ocultar fixas (preferência da sua conta): '), 'clique em ', h('strong', null, 'Ocultar fixas'), ' na barra superior do roteiro para esconder as partes fixas já preenchidas e focar apenas nos cantos do dia. Sua escolha fica salva no seu perfil!'),
           h('li', null, h('strong', null, 'Escolha os cantos com filtros inteligentes: '), 'clique em ', h('strong', null, 'Escolher…'), '. Filtre por ', h('strong', null, 'Tempo litúrgico'), ' ou por ', h('strong', null, '♪ Com cifra / Sem cifra'), '. Músicas usadas nos últimos 14 dias mostram o selo ', h('strong', null, '⏱ há Xd'), ' para ajudar a variar o repertório, e músicas com link cadastrado mostram ', h('strong', null, '▶ Ouvir referência'), '.'),
           h('li', null, h('strong', null, 'Colar cifra na hora + ✨ Limpar: '), 'se a música escolhida não tiver cifra, clique em ', h('strong', null, '+ Cifra'), ' na prévia, cole a cifra (ex.: do CifraClub), clique em ', h('strong', null, '✨ Limpar'), ' para remover cabeçalhos/tablaturas e clique em ', h('strong', null, 'Salvar cifra e usar'), '.'),
           h('li', null, h('strong', null, 'Ajuste o tom: '), 'toda música com cifra mostra o seletor alinhado ', h('strong', null, '− [Tom] +'), ' (★ indica o tom original) e o botão ', h('strong', null, '♪'), ' para abrir ou editar a cifra.'),
-          h('li', null, h('strong', null, 'Salmo e Aclamação ao Evangelho (Aleluia automático + Melodias): '), 'na ', h('strong', null, 'Aclamação ao Evangelho'), ', o app já puxa o ', h('strong', null, 'Aleluia'), ' (padrão, ou a melodia escolhida no banco — e "Louvor e glória a ti, Senhor, Cristo, Palavra de Deus!" na Quaresma) automaticamente ', h('strong', null, 'antes e depois'), ' da estrofe do dia que você digitar, tanto nos slides quanto na cifra! No ', h('strong', null, 'Salmo'), ', cole o refrão, escolha uma ', h('strong', null, '♪ Melodia base'), ' e use ', h('strong', null, '📄 + Estrofes (só p/ músico)'), ' para ler as estrofes sem jogar no telão.'),
-          h('li', null, h('strong', null, 'Guia Litúrgico por Tempo / Solenidade: '), 'selecione o tempo (Advento, Quaresma, Natal, Páscoa, Solenidade…) para ver regras de Glória/Aleluia, dicas de repertório, aplicar a cor com 1 clique e filtrar o Banco automaticamente.'),
+          h('li', null, h('strong', null, 'Salmo e Aclamação ao Evangelho (Aleluia automático + Melodias): '), 'na ', h('strong', null, 'Aclamação ao Evangelho'), ', o app já puxa o ', h('strong', null, 'Aleluia'), ' (padrão, ou a melodia escolhida no banco — e "Louvor e glória a ti, Senhor, Cristo, Palavra de Deus!" na Quaresma) automaticamente ', h('strong', null, 'antes e depois'), ' da estrofe do dia que você digitar, tanto nos slides quanto na cifra! No ', h('strong', null, 'Salmo'), ', com o refrão já preenchido, escolha uma ', h('strong', null, '♪ Melodia base'), ' e use ', h('strong', null, '📄 + Estrofes (só p/ músico)'), ' para revisar as estrofes que não vão ao telão.'),
+          h('li', null, h('strong', null, 'Festa do padroeiro ou celebração especial: '), 'mude à mão o título, o ', h('strong', null, 'Tempo / Solenidade'), ' e a cor. O app respeita a sua escolha e só mostra a diferença para o calendário.'),
           h('li', null, h('strong', null, 'Músicas e partes fixas adicionais em qualquer posição (+): '), 'precisa de um 2º canto de comunhão, ladainha, consagração ou rito especial? Clique em ', h('strong', null, '+ Adicionar parte'), ' (no topo) ou no botão ', h('strong', null, '+'), ' à direita de qualquer linha, escolha ', h('strong', null, '🎵 Música/Canto'), ' ou ', h('strong', null, '📜 Parte fixa/Oração'), ', selecione a posição e escolha do banco ou digite o texto. Depois use ', h('strong', null, '↑ ↓ ✎ ×'), ' para mover, renomear ou remover só naquela missa.'),
-          h('li', null, h('strong', null, 'Avisos paroquiais com Imagens e Avisos da Semana: '), 'marque ', h('strong', null, 'Avisos paroquiais'), ' para incluir texto, ', h('strong', null, '🖼️ + Imagem'), ' (cartazes 16:9 no Telão e .pptx) ou ', h('strong', null, '📢 Puxar da semana'), ' (Coordenadores salvam 1 vez para todas as missas).'))),
+          h('li', null, h('strong', null, 'Avisos paroquiais com Imagens e Avisos da Semana: '), 'marque ', h('strong', null, 'Avisos paroquiais'), ' para incluir texto, ', h('strong', null, '🖼️ + Imagem'), ' (cartazes 16:9 no Telão e .pptx) ou ', h('strong', null, '📢 Puxar da semana'), ' (Coordenadores salvam 1 vez para todas as missas).'),
+          h('li', null, h('strong', null, 'Pronto para a missa? '), 'toque em ', h('strong', null, '✅ Pronto para a missa?'), ' no fim. O app separa o que é preciso ', h('strong', null, 'resolver antes'), ' do que ', h('strong', null, 'vale olhar'), ', com um botão para corrigir cada item.')),
+        h('div', { class: 'man-destaque info' },
+          h('strong', { class: 'tit' }, 'De onde vem o Salmo'),
+          'Os textos são da CNBB e chegam pela API Liturgia Diária, um serviço público independente da paróquia. Ele pode sair do ar: nesse caso o app avisa e você cola o texto. Os Salmos já buscados ficam guardados no aparelho. Em vigílias com leituras próprias, confirme com o padre.')),
 
       h('section', { class: 'man-bloco' },
         h('h4', null, '5. Downloads, Resumo de Ensaio e Relatório Meu Repertório'),
@@ -9015,6 +9198,7 @@
         h('ul', null,
           h('li', null, h('strong', null, 'Seletor de Capotraste (Capo 1 a 7): '), 'ao lado do tom na cifra, mostra os acordes no formato fácil de tocar (ex.: ', cd('Soando em A · Capo 2 (formato G)'), ') apenas no seu aparelho, sem alterar o tom salvo da missa para o restante da banda.'),
           h('li', null, h('strong', null, 'Seguir ao vivo sem cadastro + Só cifra (C) + Quebra inteligente no celular: '), 'qualquer músico (mesmo sem conta!) pode entrar em ', h('strong', null, 'Seguir ao vivo'), ' (com motor híbrido REST + tempo real) e ativar ', h('strong', null, 'Só cifra'), '. No celular, as linhas longas quebram sozinhas ao ajustar A−/A+ ou girar a tela, mantendo cada acorde sobre sua sílaba.'),
+          h('li', null, h('strong', null, 'Início (I), Refrão (F) e Estrofe (E): '), 'três botões abaixo de Anterior / Próximo. Voltam ao começo da música, repetem o refrão ou vão para a próxima estrofe que falta, sem procurar slide por slide.'),
           h('li', null, h('strong', null, 'Filtro ♪ Só músicas no roteiro: '), 'oculta partes fixas/orações na lista lateral do Modo Palco para pular direto de canto em canto durante o ensaio.'),
           h('li', null, h('strong', null, '+ Canto extra (emergência), Fade e Reconexão automática: '), 'no painel do Roteiro do Modo Palco, clique em ', h('strong', null, '+ Canto extra'), ' para buscar e projetar um canto fora do roteiro sem encerrar a transmissão. O Telão conta com fade suave e reconexão automática se o Wi-Fi oscilar.'),
           h('li', null, h('strong', null, 'Espera (W), Aviso, Tela preta (B), ▶ Ouvir e Modo Pedal (M): '), 'exibe o brasão antes da missa, envia aviso no rodapé sem sair do slide, abre o link de áudio do canto e permite trocar slides com pedal/mouse.')),
@@ -9022,6 +9206,7 @@
           ['→ · Espaço · PageDown · Enter', 'Próximo slide (no celular/tablet: deslize o dedo para a esquerda na prévia).'],
           ['← · PageUp · Backspace', 'Slide anterior (no celular/tablet: deslize o dedo para a direita).'],
           ['Home / End', 'Vai para o 1º ou para o último slide da missa.'],
+          ['I  |  F  |  E', 'Início da música atual  |  Refrão  |  Próxima estrofe ainda não cantada.'],
           ['L  |  C', 'Abre ou oculta o painel 📋 Roteiro  |  Alterna Só cifra (cifra em tela cheia).'],
           ['W', 'Liga ou desliga a Tela de Espera com o brasão da paróquia.'],
           ['B ou . (ponto)', 'Liga ou desliga a Tela preta (blackout).'],
@@ -9039,6 +9224,9 @@
           ['★ oficial', 'Música revisada pela coordenação — protegida contra edição/exclusão por músicos comuns.'],
           ['⏱ há Xd', 'Alerta discreto de música usada nos últimos 14 dias (ajuda a evitar repetições).'],
           ['Soando em X · Capo N', 'Indica que a cifra está sendo exibida com capotraste apenas no seu aparelho.'],
+          ['🌙 Sábado à noite já usa…', 'A missa está usando a liturgia do dia seguinte (domingo ou solenidade).'],
+          ['✓ Salmo de domingo, 27…', 'O Salmo da missa é o da liturgia certa.'],
+          ['✋ O Salmo é de…', 'O Salmo é de outro dia. Toque em 📖 Salmo do dia para trocar.'],
           ['📄 Estrofes (só p/ músico)', 'Indica que o Salmo tem estrofes extras cadastradas só para o Modo Palco/Caderno (não vão ao telão).'],
           ['· Telão ✓', 'Confirmação real de que o projetor recebeu exatamente o slide atual.'],
           ['● NO AR · [Sala] / 👁 SEGUINDO', 'Indica se o seu Modo Palco está transmitindo ao vivo, seguindo outro operador ou em Local · Ensaio.']
@@ -9064,7 +9252,9 @@
         elTabelaManual(['Problema', 'Como resolver na hora'], [
           ['As bordas do texto estão cortando no projetor ou TV Box', 'Mova o mouse na tela do Telão Remoto e ajuste o controle "Margem − / +" (de 100% para 94% ou 92%). O valor fica salvo automaticamente naquele aparelho.'],
           ['Colei uma cifra do CifraClub e veio cheia de tablatura e acordes no final', 'Clique no botão "✨ Limpar" ao lado do seletor de tom: ele remove cabeçalhos, tablaturas e diagramas de acordes automaticamente.'],
-          ['Quero ler as estrofes do Salmo no Modo Palco sem jogar elas no telão', 'Na linha do Salmo em Montar missa, deixe só o refrão na caixa principal e cole as estrofes em "📄 + Estrofes do Salmo (só p/ músico)".'],
+          ['A missa de sábado à noite está com o Salmo de sábado', 'Escreva o horário (ex.: Sáb 19h) e confira se o cartão diz "Sábado à noite já usa a liturgia de domingo". Se o Salmo foi digitado à mão, toque em "📖 Salmo do dia" → "Usar nesta missa".'],
+          ['O Salmo não veio sozinho', 'Sem internet ou com a fonte fora do ar, o cartão mostra "Tentar de novo". Você também pode abrir "📖 Salmo do dia" → "Colar de outro lugar" e colar a página da Liturgia Diária: o app separa refrão, estrofes e aclamação.'],
+          ['Quero ler as estrofes do Salmo no Modo Palco sem jogar elas no telão', 'Já é assim: com o Salmo automático, só o refrão vai ao telão. Se digitar à mão, use "📄 + Estrofes do Salmo (só p/ músico)".'],
           ['Abri em guia anônima / sem login e os botões de editar estão travados', 'É o comportamento normal (Modo visualização). Mesmo sem cadastro você consegue abrir links compartilhados de missas, baixar .pptx/cifras e usar Modo Palco → Seguir ao vivo com a banda! Só precisa de conta aprovada para editar ou transmitir ao projetor.'],
           ['Preciso colocar uma música extra ou oração adicional no meio da missa', 'Clique em "+ Adicionar parte" no topo de Montar missa ou no botão "+" à direita de qualquer linha. Escolha 🎵 Música ou 📜 Parte fixa, defina a posição e use ↑ ↓ ✎ × para ajustar.'],
           ['Quero mandar o link exato da missa de domingo no grupo do WhatsApp', 'Clique em "🔗 Compartilhar" em Montar missa (ou no ícone 🔗 em Missas anteriores): o app gera o link único da celebração e o link direto para a banda já entrar em Seguir ao vivo.'],
@@ -9098,7 +9288,7 @@
         h('div', null,
           h('small', null, (pq.nome || PAROQUIA_PADRAO.nome) + ' · Guia Ilustrado (' + APP_VERSAO + ')'),
           h('h3', null, 'Como Operar o ' + (pq.appNome || PAROQUIA_PADRAO.appNome)),
-          h('p', null, 'Passo a passo visual com boas-vindas guiada, contas, Guia Litúrgico, partes adicionais em qualquer posição, link único por missa, Banco em 3 abas, Caderno de Cifras, Modo Palco (com quebra de cifras no celular) e Telão multi-salas.'),
+          h('p', null, 'Passo a passo visual com boas-vindas guiada, contas, calendário litúrgico, Salmo do dia automático, partes adicionais em qualquer posição, link único por missa, Banco em 3 abas, Caderno de Cifras, Modo Palco (com quebra de cifras no celular) e Telão multi-salas.'),
           h('div', { class: 'man-links' },
             h('span', null, 'Sistema dos músicos: ', h('a', { href: siteUrl, target: '_blank', rel: 'noopener' }, siteUrl)),
             h('span', null, 'Telão (' + salaPri + '): ', h('a', { href: linkTelao, target: '_blank', rel: 'noopener' }, linkTelao))))),
@@ -9120,10 +9310,10 @@
       h('section', { class: 'man-bloco' },
         h('h4', null, '3. Montando a celebração em 4 passos'),
         elTabelaManual(['Etapa', 'Ação na tela', 'O que conferir'], [
-          ['Passo 1', 'Criar ou duplicar missa', 'Clique em Nova missa ou Duplicar missa. Preencha Celebração, Horário/Ministério, Data e Cor litúrgica. Use "Ocultar fixas" para focar só nos cantos.'],
-          ['Passo 2', 'Escolher cantos e tons', 'Clique em Escolher…, filtre por Tempo litúrgico ou Com/Sem cifra, confira o selo ⏱ de uso recente, clique em ▶ Ouvir se precisar, cole cifra (+ ✨ Limpar) e ajuste o tom em − / +.'],
-          ['Passo 3', 'Salmo, Partes extras e Avisos', 'Formate o Salmo (✨ Formatar + ♪ Melodia + 📄 Estrofes só p/ músico). Precisa de mais uma música ou oração em qualquer lugar? Clique em "+ Adicionar parte" ou no "+" da linha (↑ ↓ ✎ ×). Ative Avisos com 🖼️ Imagens 16:9 se houver.'],
-          ['Passo 4', 'Compartilhar, ensaio e palco', 'Use 🔗 Compartilhar para mandar o link único da missa (ou link direto p/ banda seguir ao vivo sem cadastro), baixe .pptx / Caderno de Cifras (com 🎤 Só letra) ou abra o Modo Palco.']
+          ['Passo 1', 'Criar ou duplicar missa', 'Clique em Nova missa ou Duplicar missa. Escreva o horário (ex.: Sáb 19h) e escolha a data: celebração, cor, Glória, Creio e Salmo entram sozinhos. Confira no cartão se o dia da liturgia está certo (sábado à noite = domingo).'],
+          ['Passo 2', 'Escolher cantos e tons', 'Toque em ✨ Montar automático para receber sugestões, ou clique em Escolher…, filtre por Tempo litúrgico ou Com/Sem cifra, confira o selo ⏱ de uso recente, clique em ▶ Ouvir se precisar, cole cifra (+ ✨ Limpar) e ajuste o tom em − / +.'],
+          ['Passo 3', 'Salmo, Partes extras e Avisos', 'O Salmo já vem com refrão e estrofes; escolha só a ♪ Melodia. Precisa de mais uma música ou oração em qualquer lugar? Clique em "+ Adicionar parte" ou no "+" da linha (↑ ↓ ✎ ×). Ative Avisos com 🖼️ Imagens 16:9 se houver.'],
+          ['Passo 4', 'Conferir, compartilhar e palco', 'Toque em ✅ Pronto para a missa? e resolva o que aparecer. Use 🔗 Compartilhar para mandar o link único da missa (ou link direto p/ banda seguir ao vivo sem cadastro), baixe .pptx / Caderno de Cifras (com 🎤 Só letra) ou abra o Modo Palco.']
         ])),
 
       h('section', { class: 'man-bloco' },
@@ -9140,6 +9330,7 @@
           h('li', null, h('strong', null, 'Espera (W), Aviso e Só cifra (C): '), 'exiba o brasão antes da missa, dispare aviso no rodapé ou esconda os slides com C (ideal para a banda em Seguir ao vivo).'),
           h('li', null, h('strong', null, 'Controles da cifra e Capotraste: '), 'mude o tom da missa (− / +) ou ative Capo 1–7 só no seu aparelho, ajuste letra (A− / A+), 2 colunas, ▶ Ouvir ou rolagem automática (▶ Rolar).'),
           h('li', null, h('strong', null, 'Destaque automático + ♪ Só músicas: '), 'a estrofe atual acende sozinha e o filtro ♪ Só músicas no roteiro permite pular direto entre os cantos no ensaio.'),
+          h('li', null, h('strong', null, 'Início (I), Refrão (F) e Estrofe (E): '), 'volte ao começo da música, repita o refrão ou vá para a próxima estrofe que falta.'),
           h('li', null, h('strong', null, 'Navegação e Modo Pedal (M): '), 'avance com botões, swipe no celular, setas/Espaço do teclado ou mouse/pedal no pé.'))),
 
       h('section', { class: 'man-bloco' },
@@ -9152,7 +9343,8 @@
           [
             ['No projetor/TV Box: ', 'abrir o link da sala certa (#telao/matriz), ativar Tela cheia (F), conferir Margem (overscan) se necessário e anotar o código de 4 dígitos.'],
             ['No aparelho do músico: ', 'conferir login na conta aprovada e abrir sua missa em Missas anteriores → Minhas missas.'],
-            ['Conferir avisos, Salmo e tons: ', 'verificar se nenhuma parte ativa ficou vazia, se as estrofes do Salmo (só p/ músico) e os tons/melodias estão certos.'],
+            ['Pronto para a missa? ', 'tocar no botão ✅ em Montar missa e resolver o que aparecer em "Resolver antes" (parte vazia, Salmo de outro dia, slide cortando).'],
+            ['Conferir avisos e tons: ', 'olhar os avisos paroquiais e se os tons e melodias são os do ensaio.'],
             ['Conectar ao Telão: ', 'abrir Modo Palco → Transmitir Telão → escolher a sala → digitar os 4 dígitos e testar 2 slides (confirmar · Telão ✓).'],
             ['Deixar pronto para iniciar: ', 'ativar Espera (W) com o brasão da paróquia ou Tela preta (B) até começar a celebração.'],
             ['Demais músicos da banda: ', 'abrir o link compartilhado (#missa/.../seguir — funciona mesmo sem cadastro!), ativar Só cifra (C) e ajustar seu Capotraste (quebra automática de linhas no celular!).'],
@@ -9184,7 +9376,7 @@
         h('div', { class: 'bolso-check-grid' },
           h('span', null, '☐ Projetor no link da sala (#telao/matriz) + Tela cheia (F)'),
           h('span', null, '☐ Confirmar "pronto p/ transmitir" e anotar código 4 dígitos'),
-          h('span', null, '☐ Conferir login (👤) e abrir sua missa em Minhas missas'),
+          h('span', null, '☐ Abrir sua missa e tocar em ✅ Pronto para a missa?'),
           h('span', null, '☐ Modo Palco → Transmitir Telão → testar 2 slides (· Telão ✓)'),
           h('span', null, '☐ Deixar em Espera (W) ou Tela preta (B) até começar'),
           h('span', null, '☐ Ao terminar: fechar Modo Palco para liberar a sala'))),
@@ -9209,9 +9401,9 @@
         h('h5', null, '🎼 Montar a Missa sem Retrabalho (Destaques da ' + APP_VERSAO + ')'),
         h('div', { class: 'bolso-cols-txt' },
           h('ul', null,
-            h('li', null, h('strong', null, 'Tempo Litúrgico: '), 'selecione Advento, Quaresma, Páscoa… para aplicar cor e regras de Glória/Aleluia em 1 clique.'),
-            h('li', null, h('strong', null, 'Aclamação automática: '), 'escolha o Aleluia (ou deixe o padrão) e digite só a estrofe — o refrão entra antes e depois sozinho.'),
-            h('li', null, h('strong', null, 'Salmo limpo: '), 'cole o refrão (vai ao telão), aplique uma ♪ Melodia e cole as estrofes em ', h('strong', null, '📄 Estrofes (só p/ músico)'), '.')),
+            h('li', null, h('strong', null, 'Horário + Data: '), 'celebração, cor, Glória, Creio e Salmo entram sozinhos. ', h('strong', null, 'Sábado à noite = domingo.')),
+            h('li', null, h('strong', null, '✨ Montar automático: '), 'sugere cantos só para as partes vazias. Troque ou aceite.'),
+            h('li', null, h('strong', null, 'Salmo e Aclamação: '), 'já vêm do dia; escolha só a ♪ Melodia e o Aleluia. Estrofes não vão ao telão.')),
           h('ul', null,
             h('li', null, h('strong', null, '+ Adicionar parte: '), 'clique no ', h('strong', null, '+'), ' de qualquer linha para inserir música extra ou parte fixa em qualquer posição (↑ ↓ ✎ ×).'),
             h('li', null, h('strong', null, '🔗 Compartilhar: '), 'gera o link único da missa (', h('strong', null, '#missa/…'), ') e o link direto da banda (', h('strong', null, '/seguir'), ').'),
@@ -9222,6 +9414,7 @@
         elTabelaManual(['Atalho / Gesto', 'Ação imediata'], [
           ['→  ·  Espaço  ·  Enter  ·  PageDown', 'Próximo slide (no celular/tablet: deslize o dedo para a esquerda na prévia)'],
           ['←  ·  Backspace  ·  PageUp  ·  Home/End', 'Slide anterior (Home = capa da missa · End = último slide)'],
+          ['I  |  F  |  E', 'Início da música  |  Refrão  |  Próxima estrofe'],
           ['L  |  C  |  W  |  B (ou .)', 'Abre/oculta 📋 Roteiro  |  Só cifra  |  Espera (brasão)  |  Tela preta'],
           ['R  |  M (Modo Pedal USB / mouse no pé)', 'Auto-rolar cifra (1x–5x)  |  Pedal: esq. avança · dir. volta · meio tela preta'],
           ['Ctrl + K (no app)  |  Esc', 'Busca rápida em músicas e missas  |  Sai do Pedal ou fecha o Modo Palco']
@@ -9238,6 +9431,7 @@
         h('h5', null, '🚨 SOS no Meio da Missa — Resolva em 5 Segundos'),
         elTabelaManual(['Situação inesperada', 'O que fazer na hora'], [
           ['Padre puxou um canto fora do roteiro', 'No Modo Palco, clique em "📋 Roteiro" (L) → "+ Canto extra", busque o canto e projete sem sair do ar.'],
+          ['Repetir o refrão ou recomeçar o canto', 'Modo Palco: botões "Refrão" (F) e "⏮ Início" (I).'],
           ['Wi-Fi da igreja caiu ou oscilou', 'NÃO feche a aba! O cache PWA segura a missa e reconecta sozinho (ou conecte o cabo clicando em HDMI).'],
           ['Sala aparece ocupada por outra equipe', 'Feche o Modo Palco no aparelho anterior, aguarde 60s sem sinal (libera sozinho) ou peça a um Admin assumir.'],
           ['Texto cortando nas bordas da TV/projetor', 'Mova o mouse na tela do Telão Remoto e reduza "Margem − / +" para 94% ou 92% (fica salvo no aparelho).'],
@@ -9316,7 +9510,7 @@
         '',
         '✅ *10 minutos antes da missa:*',
         '1. Confira que está logado (*👤 Entrar*) e abra sua missa em *Missas anteriores → Minhas missas*.',
-        '2. Confira cor litúrgica, Salmo (refrão + estrofes só p/ músico), Aclamação e os tons das cifras.',
+        '2. Toque em *✅ Pronto para a missa?* e resolva o que aparecer. Confira também os tons das cifras.',
         '3. No projetor, confira se o link *#telao/matriz* está em *Tela cheia (F)* e veja o *código de 4 dígitos* abaixo do brasão.',
         '4. No seu aparelho, abra *Modo Palco → Transmitir Telão*, escolha a sala, digite os 4 dígitos e teste 2 slides (*· Telão ✓*).',
         '5. Demais músicos da banda (mesmo sem cadastro!): abram o link da missa (*🔗 Compartilhar*), liguem *Seguir ao vivo*, ativem *Só cifra (C)* e ajustem seu *Capo*!',
@@ -9332,13 +9526,19 @@
       '🔗 Site oficial: ' + siteUrl,
       '📺 Telão (' + salaPri + '): ' + linkTelao,
       '',
+      '✨ *Novidades desta versão:*',
+      '• Escolha a *data* e o app preenche celebração, cor, Glória, Creio e *Salmo do dia* sozinho.',
+      '• Missa de *sábado à noite já usa a liturgia de domingo*, inclusive o Salmo.',
+      '• *✨ Montar automático* sugere cantos do banco, e *✅ Pronto para a missa?* mostra o que falta.',
+      '• No Modo Palco: botões *Início da música (I)*, *Refrão (F)* e *Estrofe (E)*.',
+      '',
       '👤 *1. Acesso fácil, Link único e Montagem flexível:*',
       '• Na 1ª visita o site já abre boas-vindas com *Tour Guiado*! Mesmo sem cadastro, qualquer músico abre o link único da missa (*🔗 Compartilhar*), baixa cifras e acompanha em *Seguir ao vivo*.',
       '• Para editar missas e projetar, entre em *👤 Entrar* (Google ou e-mail — aprovação única pelo Admin).',
       '• Novo *+ Adicionar parte* (e botão *+* em cada linha): insira músicas adicionais ou partes fixas em qualquer posição da missa!',
       '',
       '🎵 *2. Guia Litúrgico, Banco em 3 abas e Novo Caderno de Cifras:*',
-      '• Aba *📖 Liturgia* + alerta automático de Glória/Aleluia/cor por Tempo Litúrgico.',
+      '• Aba *📖 Liturgia* com os textos imutáveis e as regras de cada tempo.',
       '• Banco em *🎵 Músicas*, *🎶 Melodias* (Salmo/Aclamação) e *📜 Fixas*, com *✨ Limpar* CifraClub e *Estrofes só p/ músico*.',
       '• Novo *Caderno de Cifras*: Índice no topo, Capotraste individual, Observações e modo *🎤 Só letra* para cantores (PDF, Word .docx e .html offline).',
       '',
@@ -9753,7 +9953,7 @@
         corpoEl.appendChild(h('div', { class: 'lit-secao' },
           h('div', { class: 'lit-sec-cab' },
             h('h3', null, '04 · Ano Litúrgico, Cores, Glória, Aleluia, Creio e Instrumentos'),
-            h('p', { class: 'apagado' }, 'Em Montar missa, ao escolher o Tempo / Solenidade, clique no botão "Aplicar" do banner litúrgico para ajustar a cor e o Glória em 1 clique (na Quaresma, o refrão padrão da Aclamação já muda automaticamente).')),
+            h('p', { class: 'apagado' }, 'Em Montar missa, escolha a data: o app preenche celebração, cor, Glória, Creio e Salmo pelo calendário do Brasil. Missa de sábado à noite usa a liturgia de domingo. Na Quaresma, o refrão da Aclamação muda sozinho.')),
           h('div', { class: 'lit-tabela-wrap' },
             h('table', { class: 'lit-tabela' },
               h('thead', null, h('tr', null,
@@ -9862,12 +10062,12 @@
       },
       {
         n: 3, trilha: ['missa'], secao: 'Montar missa',
-        titulo: 'Criar sua missa (vinculada à sua conta) e escolher a cor',
+        titulo: 'Criar sua missa: horário, data e o app preenche o resto',
         resumo: 'Cada missa pertence a quem criou — ninguém altera a missa de outro ministério por engano.',
-        img: svgCabecalhoMissa, legenda: 'Cabeçalho da tela Montar missa e ações rápidas',
+        img: svgCabecalhoMissa, legenda: 'Cabeçalho, cartão da celebração e ações rápidas',
         etapas: [
-          [bol(1), h('span', null, 'Digite o nome em ', tecla('Celebração'), ' (ex.: "2º Domingo do Advento") — vira o 1º slide! Preencha Horário/Ministério e Data.')],
-          [bol(2), h('span', null, 'Escolha o ', tecla('Tempo / Solenidade'), ' para ver as regras de Glória/Aleluia, dicas de repertório e aplicar a ', tecla('Cor litúrgica'), ' com 1 clique (o Banco também pré-filtra pelo tempo escolhido).')],
+          [bol(1), h('span', null, 'Escreva o ', tecla('Horário'), ' (ex.: Sáb 19h) e escolha a ', tecla('Data'), '. A ', tecla('Celebração'), ' (1º slide), o tempo, a cor, o Glória e o Creio são preenchidos sozinhos.')],
+          [bol(2), h('span', null, 'Confira o cartão da celebração: ', tecla('🌙 Sábado à noite'), ' já usa a liturgia de domingo, e o botão ao lado troca se precisar. Se algo estiver diferente do calendário, toque em ', tecla('Ajustar'), '.')],
           [bol(3), h('span', null, 'Use ', tecla('Duplicar missa'), ' para repetir um roteiro em outro horário, ', tecla('Ocultar fixas'), ' (salvo na sua conta!) para focar só nos cantos, e ', tecla('Missas anteriores'), ' para ver ', tecla('Minhas missas'), ' ou ', tecla('Todas'), '.')],
           [bol(4), h('span', null, 'Clique em ', tecla('🔗 Compartilhar'), ' (abaixo da prévia à direita) para gerar o link único da missa (', tecla('#missa/...'), ') ou o link direto p/ a banda seguir ao vivo — funciona mesmo sem cadastro!')]
         ],
@@ -9884,16 +10084,17 @@
           [bol(3), h('span', null, 'Na prévia à direita, se a música estiver sem cifra, clique em ', tecla('+ Cifra'), ', cole do CifraClub, clique em ', tecla('✨ Limpar'), ' (tira cabeçalhos/tablaturas) e clique em ', tecla('Salvar cifra e usar'), '.')],
           [bol(4), h('span', null, 'Clique em ', tecla('Usar esta'), ' (ou dê dois cliques no nome da música).')]
         ],
+        dica: 'Com pressa? Toque em ✨ Montar automático: ele sugere cantos do banco só para as partes vazias e você troca o que quiser antes de aplicar.',
         alerta: 'A música não existe no banco? Clique em "Criar item novo" lá embaixo, ou em "Digitar só para esta missa" para algo exclusivo do dia.'
       },
       {
         n: 5, trilha: ['missa', 'cifras'], secao: 'Salmo, partes fixas e tom',
         titulo: 'Pular partes, preencher o Salmo e transpor o tom das cifras',
-        resumo: 'Desligue o que não entra na celebração, preencha Salmo/Aclamação e mude o tom com um clique.',
+        resumo: 'Desligue o que não entra na celebração, confira o Salmo do dia e mude o tom com um clique.',
         img: svgSalmoETom, legenda: 'Caixinha liga/desliga, + Cifra do Salmo e seletor de tom − [Tom] +',
         etapas: [
           [bol(1), h('span', null, 'Não vai ter Glória (Quaresma/Advento) ou Pós-comunhão? ', tecla('Desmarque a caixinha'), ' à esquerda e a parte não entra nos slides.')],
-          [bol(2), h('span', null, 'Na ', tecla('Aclamação'), ': escolha o ', tecla('♪ Aleluia'), ' (ou use o padrão automático) e digite só a estrofe do dia — o Aleluia entra antes e depois nos slides e na cifra! No ', tecla('Salmo'), ': cole o refrão, escolha uma ', tecla('♪ Melodia base'), ' e use ', tecla('📄 + Estrofes (só p/ músico)'), '.')],
+          [bol(2), h('span', null, 'Na ', tecla('Aclamação'), ': escolha o ', tecla('♪ Aleluia'), ' (ou use o padrão automático); a estrofe do dia já vem preenchida e o Aleluia entra antes e depois nos slides e na cifra! No ', tecla('Salmo'), ': o refrão e as estrofes do dia já vêm preenchidos; escolha uma ', tecla('♪ Melodia base'), ' e revise em ', tecla('📄 Estrofes (só p/ músico)'), '.')],
           [bol(3), h('span', null, 'Toda música com cifra ganha o seletor ', tecla('−  G ★  +'), ' (★ indica o tom original). Todos os acordes são transpostos mantendo o alinhamento.')],
           [bol(4), h('span', null, 'Precisa de uma música extra ou parte fixa no meio da missa? Clique em ', tecla('+ Adicionar parte'), ' (ou no ', tecla('+'), ' à direita de qualquer linha), escolha Música ou Parte fixa e mova com ', tecla('↑ ↓ ✎ ×'), '.')]
         ],
@@ -9910,7 +10111,7 @@
           [bol(3), h('span', null, 'Prefere PowerPoint ou Google Slides? Clique em ', tecla('Baixar .pptx'), '.')],
           [bol(4), h('span', null, 'Use ', tecla('Baixar cifras'), ' (com Índice, Capo, Observações e ', tecla('🎤 Só letra'), ' em PDF, Word .docx, .html offline ou .txt), ', tecla('Copiar roteiro'), ' (p/ padre) ou ', tecla('Resumo p/ ensaio'), ' (WhatsApp da banda).')]
         ],
-        dica: 'Mesmo sem login (guia anônima), qualquer músico pode conferir slides e baixar o .pptx e as cifras.'
+        dica: 'Antes de baixar ou projetar, toque em ✅ Pronto para a missa?: ele mostra parte vazia, Salmo de outro dia, slide com texto demais e música sem cifra, com botão para corrigir.'
       },
       {
         n: 7, trilha: ['banco', 'cifras'], secao: 'Banco de músicas',
@@ -9935,7 +10136,7 @@
           [bol(1), h('span', null, 'SEM FIO POR SALA (PC, TV BOX OU CELULAR): abra uma sala cadastrada (ex.: ', tecla('#telao/matriz'), ' — links errados abrem o seletor). Assim que aparecer ', tecla('pronto p/ transmitir'), ', o painel ', tecla('Transmitir Telão'), ' detecta em tempo real (🟢) para digitar o ', tecla('código de 4 dígitos'), '.')],
           [bol(2), h('span', null, 'ESPERA E AVISO NO RODAPÉ: aperte ', tecla('W'), ' (', tecla('Espera'), ') para exibir o brasão antes da missa; clique em ', tecla('Aviso'), ' para disparar um comunicado no rodapé sem sair do slide atual.')],
           [bol(3), h('span', null, 'BANDA SEM CADASTRO, CAPOTRASTE & SÓ CIFRA: qualquer músico (mesmo sem login!) abre o link ', tecla('#missa/.../seguir'), ' ou clica em ', tecla('Seguir ao vivo'), ', ativa ', tecla('Só cifra (C)'), ' (quebra automática no celular!) e escolhe seu ', tecla('Capo 1–7'), ' individual.')],
-          [bol(4), h('span', null, 'ROTEIRO (L) & + CANTO EXTRA: clique em ', tecla('📋 Roteiro'), ' no topo para abrir a lista de cantos ou ', tecla('+ Canto extra'), ' (projeta música fora do roteiro sem sair do ar!). O Telão usa fade suave e reconecta sozinho.')]
+          [bol(4), h('span', null, 'INÍCIO (I), REFRÃO (F), ESTROFE (E): recomece a música, repita o refrão ou vá para a próxima estrofe. ROTEIRO (L) & + CANTO EXTRA: clique em ', tecla('📋 Roteiro'), ' no topo para abrir a lista de cantos ou ', tecla('+ Canto extra'), ' (projeta música fora do roteiro sem sair do ar!). O Telão usa fade suave e reconecta sozinho.')]
         ],
         alerta: 'CABO HDMI (SEM INTERNET): conecte o cabo no notebook, aperte Win + P → Estender, clique em HDMI no topo do Modo Palco, arraste a janela limpa para o projetor e clique em Tela cheia.',
         acao: { txt: 'Abrir Modo Palco desta missa', fn: function () { irPara('montar'); setTimeout(function () { abrirModoPalco(); }, 80); } }
@@ -10003,6 +10204,36 @@
 
     const FAQ_ITENS = [
       {
+        tags: 'salmo automatico dia sabado noite domingo vespera errado trocar liturgia cnbb',
+        p: 'O Salmo do dia vem sozinho? E na missa de sábado à noite?',
+        r: 'Sim. Ao escolher a data, o app busca o Salmo e a Aclamação da liturgia certa: o refrão vai ao telão e as estrofes ficam só para o músico.\n• Sábado à noite (a partir das 16h, ou sem horário escrito) usa o Salmo de DOMINGO. Se for missa de sábado de manhã, escreva o horário (ex.: Sáb 8h).\n• Se você editar o Salmo, o app não troca mais. Se a data mudar, ele avisa que o Salmo é de outro dia.\n• Os textos são da CNBB e vêm da API Liturgia Diária, um serviço externo. Em vigílias, confirme com o padre.'
+      },
+      {
+        tags: 'salmo nao veio buscar internet fora do ar colar tentar de novo',
+        p: 'O Salmo não veio ou apareceu "Não consegui buscar"',
+        r: 'Pode ser falta de internet ou a fonte fora do ar. Toque em "Tentar de novo" no cartão da celebração. Se continuar, abra "📖 Salmo do dia" → "Colar de outro lugar": copie a página da Liturgia Diária e cole. O app separa refrão, estrofes e aclamação, e bloqueia se o texto for de outro dia.'
+      },
+      {
+        tags: 'calendario liturgico cor gloria creio automatico titulo padroeiro ajustar data',
+        p: 'Como o app sabe a celebração, a cor, o Glória e o Creio?',
+        r: 'Pelo calendário litúrgico do Brasil, que funciona até sem internet. Com o título vazio, ele preenche tudo ao escolher a data. Se você digitou um título, só oferece o botão "Ajustar". Para festa do padroeiro, mude à mão o título, o Tempo / Solenidade e a cor.'
+      },
+      {
+        tags: 'montar automatico sugestao musicas repertorio vazias',
+        p: 'O que faz o "✨ Montar automático"? Ele troca o que eu já escolhi?',
+        r: 'Não troca nada. Ele sugere músicas do banco só para as partes vazias, dando preferência às marcadas para o tempo litúrgico, com cifra e que não foram tocadas há pouco. Você pode desmarcar, trocar ou escolher outra antes de aplicar. Quanto mais músicas tiverem o tempo marcado em "🏷️ Tempos, obs. e link", melhor a sugestão.'
+      },
+      {
+        tags: 'pronto para a missa conferir falta checklist vazia estouro',
+        p: 'Como saber se a missa está pronta?',
+        r: 'Em Montar missa, toque em "✅ Pronto para a missa?". O que está em "Resolver antes" pode dar problema no altar (parte vazia, Salmo de outro dia, slide com texto demais, Aleluia na Quaresma). O que está em "Vale olhar" é só atenção (música sem cifra, palavra partida). Cada item tem um botão para corrigir.'
+      },
+      {
+        tags: 'voltar inicio musica refrao estrofe repetir atalho i f e',
+        p: 'Como voltar ao início da música ou repetir o refrão no Modo Palco?',
+        r: 'Use os botões abaixo de Anterior / Próximo: "⏮ Início" (tecla I), "Refrão" (F) e "Estrofe ›" (E). O Estrofe vai para a próxima que ainda não foi cantada. Refrão e Estrofe só acendem quando a música tem o refrão marcado em negrito (com * no Banco).'
+      },
+      {
         tags: 'hdmi sem fio diferenca projetor cabo internet tela 2 transmitir',
         p: 'Qual a diferença entre "Transmitir Telão (sem fio)" e "HDMI" (Tela 2)?',
         r: '• HDMI (Tela 2): para quando o projetor está ligado por CABO direto no seu notebook (não precisa de internet!). Aperte Win + P → Estender, clique em HDMI no topo do Modo Palco, arraste a janela limpa para o projetor e clique em Tela cheia.\n• Transmitir Telão (sem fio): para quando o projetor está em outro PC, TV Box ou 2º celular. O projetor abre o link da sala (#telao/matriz) e você controla tudo do altar pelo seu celular, tablet ou notebook.'
@@ -10065,12 +10296,12 @@
       {
         tags: 'aclamacao evangelho aleluia estrofe versiculo quaresma melodia',
         p: 'Como funciona a Aclamação ao Evangelho? Preciso digitar "Aleluia" toda vez?',
-        r: 'Não! Na Aclamação ao Evangelho o app já puxa automaticamente o "Aleluia" (da melodia escolhida no banco ou o padrão "Aleluia, aleluia, aleluia!" — e "Louvor e glória a ti, Senhor, Cristo, Palavra de Deus!" na Quaresma) ANTES e DEPOIS da estrofe do dia que você escrever, tanto nos slides (.pptx/Telão) quanto na cifra (Modo Palco/Caderno). Basta escolher seu Aleluia e digitar só o versículo!'
+        r: 'Não! Na Aclamação ao Evangelho o app já puxa automaticamente o "Aleluia" (da melodia escolhida no banco ou o padrão "Aleluia, aleluia, aleluia!" — e "Louvor e glória a ti, Senhor, Cristo, Palavra de Deus!" na Quaresma) ANTES e DEPOIS da estrofe do dia que você escrever, tanto nos slides (.pptx/Telão) quanto na cifra (Modo Palco/Caderno). O versículo do dia já vem preenchido ao escolher a data; basta escolher seu Aleluia. Se a melodia escolhida já traz a letra do versículo, o app deixa a caixa vazia para não repetir.'
       },
       {
         tags: 'salmo melodia estrofes so musico nao ir pro telao',
         p: 'Como colocar o Salmo com Melodia base e ler as estrofes sem jogar no telão?',
-        r: 'Na linha do Salmo em Montar missa, deixe só o refrão na caixa principal (vai pro telão), clique em "♪ Melodia base" para aplicar uma cifra reutilizável e cole as estrofes em "📄 + Estrofes do Salmo (só p/ músico)". Assim o telão fica limpo no refrão e você lê tudo no Modo Palco e no Caderno de Cifras.'
+        r: 'O refrão e as estrofes do dia já vêm preenchidos ao escolher a data. Na linha do Salmo em Montar missa, a caixa principal é o que vai pro telão; clique em "♪ Melodia base" para aplicar uma cifra reutilizável e revise as estrofes em "📄 Estrofes do Salmo (só p/ músico)". Assim o telão fica limpo no refrão e você lê tudo no Modo Palco e no Caderno de Cifras.'
       },
       {
         tags: 'conta aprovacao pendente editar travado oficial missa outro',
@@ -10114,7 +10345,7 @@
 
     const faqSearchBar = h('div', { class: 'help-search-strip' },
       h('span', { class: 'help-search-ico', 'aria-hidden': 'true' }, '🔍'),
-      h('input', { type: 'search', class: 'faq-busca', 'aria-label': 'Buscar dúvida rápida', placeholder: 'Buscar dúvida rápida (ex.: HDMI, telão, PIN, capo, Wi-Fi, aclamação, salmo)…', oninput: function (e) { faqBusca = e.target.value; desenharFaq(); } }));
+      h('input', { type: 'search', class: 'faq-busca', 'aria-label': 'Buscar dúvida rápida', placeholder: 'Buscar dúvida rápida (ex.: salmo, sábado, refrão, HDMI, telão, capo, Wi-Fi)…', oninput: function (e) { faqBusca = e.target.value; desenharFaq(); } }));
 
     const faqCol = h('section', { class: 'help-col-faq' },
       h('h3', { class: 'help-sec-tit' }, 'Dúvidas rápidas'),

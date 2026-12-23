@@ -11,6 +11,11 @@ Sistema web completo (PWA) para **montagem de slides litúrgicos (`.pptx`)**, **
 ## ✨ Principais Recursos
 
 ### 🎼 Montar Missa
+- **Calendário litúrgico do Brasil (offline):** pela data, preenche título, tempo, cor, Glória e Creio e mostra o Ano (A/B/C). Título digitado à mão é respeitado.
+- **Sábado à noite = domingo:** a partir das 16h (ou sem horário escrito), a missa de sábado usa a liturgia de domingo, inclusive o Salmo. Vale também para vésperas de Natal, Santa Maria Mãe de Deus, Imaculada, Aparecida e Corpus Christi, com horário escrito.
+- **📖 Salmo do dia automático:** refrão no telão, estrofes só para o músico e Aclamação preenchida. Confere a data da fonte, não troca texto editado à mão e permite colar quando não houver internet.
+- **✨ Montar automático:** sugere músicas do banco só para as partes vazias (tempo litúrgico, cifra e uso recente).
+- **✅ Pronto para a missa?:** lista o que resolver antes e o que vale olhar, com botão de correção.
 - **Roteiro litúrgico completo** com cor litúrgica (Verde, Roxo, Branco/Ouro, Vermelho e Rosa) que adapta a interface e colore títulos/rubricas nos slides.
 - **Partes fixas automáticas** (Creio, Prefácio, Oração Eucarística, Pai-Nosso, orações da paróquia) com botão **Ocultar fixas** salvo no perfil de cada usuário.
 - **Salmo e Aclamação ao Evangelho inteligentes:**
@@ -35,6 +40,7 @@ Sistema web completo (PWA) para **montagem de slides litúrgicos (`.pptx`)**, **
   - **Ajuste de margem (overscan):** controle de `86%` a `100%` salvo localmente no aparelho do projetor/TV Box.
   - **Tela de Espera (`W`)** com brasão da paróquia, **Tela preta (`B`)** e **Aviso no rodapé** sem sair do slide atual.
 - **Recursos para músicos e banda:**
+  - **Início (`I`), Refrão (`F`) e Estrofe (`E`):** recomeça a música, repete o refrão ou vai para a próxima estrofe não cantada.
   - **Seguir ao vivo:** outros músicos acompanham os slides com a própria cifra sincronizada.
   - **Modo Só cifra (`C`):** oculta o painel de slides e expande a cifra para 100% da tela.
   - **Capotraste (`Capo 1` a `7`):** exibe os acordes no formato fácil de tocar apenas no aparelho do músico, sem mudar o tom da missa.
@@ -70,6 +76,7 @@ Sistema web completo (PWA) para **montagem de slides litúrgicos (`.pptx`)**, **
 | `→` · `Espaço` · `PgDn` · `Enter` | Modo Palco | Próximo slide |
 | `←` · `PgUp` · `Backspace` | Modo Palco | Slide anterior |
 | `Home` / `End` | Modo Palco | Primeiro / último slide |
+| `I` / `F` / `E` | Modo Palco | Início da música / Refrão / Próxima estrofe |
 | `C` | Modo Palco | Alterna modo **Só cifra** (tela cheia) |
 | `W` | Modo Palco | Liga/desliga **Tela de Espera** (brasão) |
 | `B` ou `.` | Modo Palco | Liga/desliga **Tela preta** (blackout) |
@@ -108,6 +115,7 @@ Sistema web completo (PWA) para **montagem de slides litúrgicos (`.pptx`)**, **
 ├── js/
 │   ├── assets.js                # Configuração Firebase, métricas de fonte e modelo .pptx
 │   ├── core.js                  # Motor puro: parser de slides, gerador .pptx/.docx/.html, transposição e limpeza de cifras
+│   ├── liturgia.js              # Calendário litúrgico do Brasil, regra de véspera e leitura do Salmo (API ou texto colado)
 │   └── app.js                   # Interface, estado, Firebase Auth/Firestore, Modo Palco, Telão e Manuais
 ├── scripts/
 │   └── backup-firestore.mjs     # Script Node.js para backup automático do Firestore
@@ -129,13 +137,21 @@ Sistema web completo (PWA) para **montagem de slides litúrgicos (`.pptx`)**, **
 2. Em **Firebase Console → Authentication → Sign-in method**, ative **Google** e **E-mail/Senha**, e adicione o domínio do GitHub Pages em *Authorized domains*.
 3. Em **Firebase Console → Firestore Database → Regras**, cole o conteúdo de `firestore.rules` e clique em **Publicar**.
 
-### 3. Backup Automático (opcional)
+### 3. Salmo do dia (serviço externo)
+- Os textos (CNBB) vêm da [API Liturgia Diária](https://github.com/Dancrf/liturgia-diaria), um serviço público independente. O endereço está em `URL_API_LITURGIA`, em `js/app.js`. Se ele sair do ar, o app avisa e aceita texto colado. Os últimos 20 dias consultados ficam guardados no aparelho.
+
+### 4. Backup Automático (opcional)
 - Adicione a secret `FIREBASE_SERVICE_ACCOUNT` (JSON da conta de serviço do Firebase) em **Settings → Secrets and variables → Actions**. O workflow `.github/workflows/backup.yml` exporta semanalmente um snapshot JSON das coleções `itens`, `missas` (sem `pinHash`), `imagens` e `config/geral` (nunca expõe `usuarios` nem `config/seguranca`), salvo como artefato do GitHub Actions por 90 dias.
 
 ---
 
 ## 📝 Histórico de Versões
 
+- **v1.2.0 (Salmo automático e documentação):**
+  - *Salmo e Aclamação do dia automáticos* ao escolher a data, com conferência da data da fonte, Missa da Noite de Natal separada da do dia, escolha quando há vários Salmos e opção de colar.
+  - *Pronto para a missa?* não acusa mais nomes compostos (`Cristo-Senhor`) nem vocalizes (`iê-i`) como palavra partida.
+  - *Documentação atualizada:* Tour (20 passos), Manual Completo, Manual Visual, Guia de Bolso, Passo a Passo, Dúvidas Rápidas, WhatsApp, ilustrações e README.
+- **v1.1.0 (Calendário litúrgico e conferência):** calendário do Brasil, regra de sábado à noite, `Montar automático`, `Pronto para a missa?` e botões Início / Refrão / Estrofe no Modo Palco.
 - **v1.0 (Auditoria Completa — C1–C7, I1–I11 e M1–M9):**
   - *Segurança & Estabilidade (C1–C7):* fim do PIN do Coordenador e da auto-promoção a Admin (`firestore.rules` + `js/app.js`), Telão com `serverTimestamp()` e medição monotônica de 90s imune a relógio errado, adoção automática de código entre dois telões na mesma sala + economia de leituras (15s), rascunho local de missas com recuperação e alerta ao fechar, navegação com `pushState`/`popstate` (botão Voltar seguro com confirmação ao vivo) e backup completo de imagens + artefato seguro no GitHub Actions.
   - *Confiabilidade & UX (I1–I11):* resolução de conflitos simultâneos ao editar músicas no Banco (`runTransaction`), remoção do PIN frágil de missa (mantendo leitura de docs antigos), alerta de texto longo estourado em *Montar missa* e *Banco*, correção do filtro de *Missas anteriores*, limpeza de `avisos` em *Usar de base*, separação de último uso vs. missa futura programada (contando só partes ativas), abertura automática na próxima missa agendada, destaque visual do botão *Aplicar* no guia litúrgico, bloqueio antecipado para visitante/pendente, aviso ao apagar música usada em missas futuras e limpeza inteligente de hífens de cifra.

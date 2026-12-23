@@ -1281,6 +1281,8 @@
       const chave = orig.toLowerCase();
       if (vistos[chave]) continue;
       if (reEnclise.test(orig) || reCompostoValido.test(orig)) continue;
+      if (/^[A-ZÀ-Ý][a-zà-ÿ]+(?:-[A-ZÀ-Ý][a-zà-ÿ]+)+$/.test(orig)) continue;   // nomes compostos: Cristo-Senhor
+      if (orig.split('-').every(function (x) { return x.length <= 2; })) continue;   // vocalizes: iê-i, ô-ô
       let sug = orig.replace(/([A-Za-zÀ-ÿ])-(?:\1)-?/gi, '$1');
       sug = sug.replace(/-/g, '');
       if (sug && sug.toLowerCase() !== chave) {
