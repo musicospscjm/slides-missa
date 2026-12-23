@@ -136,6 +136,10 @@ Sistema web completo (PWA) para **montagem de slides litúrgicos (`.pptx`)**, **
 
 ## 📝 Histórico de Versões
 
+- **v1.0 (Polimento Final — Cabeçalho 1 linha, Telão Remoto e Modais):**
+  - *Cabeçalho compacto em 1 linha no desktop (`>= 1040px`):* abas (`Montar missa`, `Banco`, `Importar`, `Liturgia`, `Ajustes`, `Como usar`) sobem para a mesma linha do título e dos botões da direita, economizando ~45 px verticais e aproveitando melhor a largura da tela (`#tela` até `1580px`).
+  - *Telão Remoto & HDMI:* corrigida a sobreposição da tag `v1.0` no seletor de sala (`.remoto-bar` ampliada e `.remoto-st` com truncamento limpo) e aplicada vinheta escura editorial suave com halo dourado discreto na **Tela de Espera** (mantendo os slides de letra 100% em fundo preto puro `#000`).
+  - *Modais:* adicionado `overflow: hidden` em `.janela` e `border-radius` no cabeçalho `.janela-cab`, eliminando os cantos quadrados no topo.
 - **v1.0 (Redesign do Telão Remoto, Tela 2 HDMI e Modais de Salas):**
   - *Modais de salas (`Transmitir`, `Seguir` e `Abrir Telão`):* cards sóbrios com faixa lateral de status, título e selo alinhados na mesma linha (com indicador CSS real no lugar de emojis) e campo de pareamento 4 dígitos refinado.
   - *Telão Remoto (`#telao/<sala>`) & Tela 2 (HDMI):* barra flutuante redesenhada em 1 linha compacta e retangular (`10px`), Tela de Espera em **preto puro `#000`** com brasão, divisor dourado sutil e **código de pareamento centralizado** (eliminando sobreposição no canto inferior direito), além de aviso lower-third limpo — mantendo os slides projetados 100% em fundo preto com letra branca.

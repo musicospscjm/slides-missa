@@ -4198,8 +4198,8 @@
         '#proj-bar{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:10;display:flex;align-items:center;gap:12px;padding:8px 14px;border-radius:10px;background:rgba(20,20,18,.92);border:1px solid rgba(255,255,255,.14);color:#F2EFE9;font:500 13.5px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.6);transition:opacity .3s}' +
         '#proj-bar button{padding:6px 13px;border-radius:6px;border:0;background:#1E6046;color:#FFFFFF;font:600 13px inherit;cursor:pointer}' +
         '#proj-bar.oculto{opacity:0;pointer-events:none}:fullscreen #proj-bar{display:none!important}' +
-        '.proj-espera{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;text-align:center;background:#000000;color:#FFFFFF;padding:5%}' +
-        '.proj-espera img{width:172px;height:172px;border-radius:50%;background:#FBF9E9;border:1.5px solid rgba(212,174,84,.45)}' +
+        '.proj-espera{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;text-align:center;background:radial-gradient(ellipse 72% 66% at 50% 42%,#1E1C17 0%,#10100D 54%,#060605 100%);color:#FFFFFF;padding:5%}' +
+        '.proj-espera img{width:172px;height:172px;border-radius:50%;background:#FBF9E9;box-shadow:0 0 0 2px rgba(212,174,84,.5),0 0 60px rgba(212,174,84,.14),0 18px 46px rgba(0,0,0,.75)}' +
         '.proj-espera h1{margin:0;font:700 42px/1.15 Georgia,"Times New Roman",serif;color:#FFFFFF}.proj-espera p{margin:0;font:400 22px/1.3 -apple-system,"Segoe UI",Arial,sans-serif;color:rgba(242,239,233,.68)}' +
         '.proj-alerta{position:absolute;left:3%;right:3%;bottom:3.5%;padding:14px 24px;border-radius:8px;background:rgba(16,16,14,.95);border:1px solid rgba(255,255,255,.16);border-left:5px solid var(--sl-az,#D4AE54);color:#fff;text-align:center;font:600 28px/1.25 -apple-system,"Segoe UI",Arial,sans-serif;box-shadow:0 12px 36px rgba(0,0,0,.75)}' +
         '@keyframes projFade{from{opacity:0}to{opacity:1}}.fade-in{animation:projFade .26s ease-out}' +
@@ -9201,7 +9201,7 @@
       {
         n: 1, trilha: ['missa'], secao: 'Visão geral',
         titulo: 'Entendendo a barra superior em 10 segundos',
-        resumo: 'No computador o cabeçalho fica em 2 faixas limpas (marca/ações em cima e abas centralizadas abaixo); no celular o menu vai automaticamente para a barra inferior fixa.',
+        resumo: 'No computador as abas ficam na mesma linha do título para aproveitar toda a altura da tela; no celular o menu vai automaticamente para a barra inferior fixa.',
         img: svgMapaApp, legenda: 'Mapa da barra superior (' + APP_VERSAO + ')',
         etapas: [
           [bol(1), h('span', null, tecla('Montar missa'), ' — Tela principal. Escolhe cantos, muda tons, revisa a prévia e baixa ou projeta.')],
