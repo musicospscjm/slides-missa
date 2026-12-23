@@ -136,6 +136,10 @@ Sistema web completo (PWA) para **montagem de slides litúrgicos (`.pptx`)**, **
 
 ## 📝 Histórico de Versões
 
+- **v1.0 (Modo Palco com Roteiro ocultável, barra compacta da cifra, Editor Amplo no Banco e Documentação/Tour 100% sincronizados):**
+  - *Modo Palco:* painel **📋 Roteiro** agora começa oculto no desktop (dando largura máxima à cifra) e abre/fecha pelo botão `📋 Roteiro` na barra superior (ou atalho `L`); barra de controles da cifra compactada em 1 linha (`26px`, `A−/A+` agrupado, `C1–C7`, `▶` auto-rolagem, `🎧`, `✎`, `↑`).
+  - *Banco de Músicas (Editor Amplo):* `Título`, `Parte`, `★ Oficial`, `Duplicar`, `Apagar` e `Salvar` sobem para uma única barra no topo; abas `Slides | Cifra` integradas às ferramentas na mesma linha; **Tempos litúrgicos, Observações e Link** recolhidos numa faixa resumo (`🏷️ Tempos, obs. e link`) que expande ao clicar — liberando quase toda a altura da tela para editar letra/cifra e prévia lado a lado sem precisar rolar.
+  - *Documentação, Ilustrações e Tour 100% atualizados:* atualizados o Tour Interativo (completo e Modo Palco), Manual Completo, Manual Visual, Guia de Bolso, Dúvidas Rápidas (FAQ), mensagens de WhatsApp e as ilustrações SVG (`svgMapaApp`, `svgBanco`, `svgModoPalco`).
 - **v1.0 (Correção crítica — Banco, Scroll do Caderno e PDF multi-página):**
   - *Banco de Músicas (`#banco`):* corrigida a sobreposição da barra `Salvar / Duplicar / Oficial / Apagar` sobre o campo de texto (`#ed-texto` e `#ed-cifra` voltam a fluir em altura normal dentro do editor rolável, com `.ed-acoes` fixada limpa no rodapé).
   - *Caderno de Cifras:* sidebar esquerda (`.caderno-sidebar`) e folha A4 direita (`.caderno-main`) agora têm rolagem 100% independente no desktop, preservando a posição de rolagem ao trocar Capotraste ou opções.

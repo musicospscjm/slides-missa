@@ -7246,3 +7246,378 @@ body.palco-aberto {
     max-height: none !important;
   }
 }
+
+
+/* ============================================================================
+   ATUALIZAÇÃO V1.0 — MODO PALCO COM ROTEIRO OCULTÁVEL + BARRA DA CIFRA EM 1
+   LINHA COMPACTA + NOVO EDITOR AMPLO DO BANCO DE MÚSICAS
+   ============================================================================ */
+
+/* ── 1) Modo Palco: Roteiro oculto por padrão no desktop + botão 📋 Roteiro no topo ── */
+.palco .bt-palco-rot {
+  display: inline-flex !important;
+}
+.palco-corpo {
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 386px);
+}
+.palco:not(.com-roteiro) .palco-corpo > .palco-roteiro {
+  display: none !important;
+}
+@media (min-width: 1020px) {
+  .palco.com-roteiro:not(.so-cifra) .palco-corpo {
+    grid-template-columns: 252px minmax(0, 1fr) minmax(308px, 360px) !important;
+  }
+  .palco.com-roteiro:not(.so-cifra) .palco-corpo > .palco-roteiro {
+    display: flex !important;
+  }
+}
+@media (max-width: 1019px) {
+  .palco-corpo > .palco-roteiro {
+    display: none !important;
+  }
+}
+.bt-rot-fechar {
+  min-width: 24px !important;
+  width: 24px !important;
+  padding: 0 !important;
+  font-size: 15px !important;
+  line-height: 1 !important;
+}
+
+/* ── 2) Modo Palco: Barra de controles da cifra super compacta (economiza altura!) ── */
+.palco .palco-cifra-cab {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  padding: 7px 14px;
+}
+.palco .palco-cifra-tit {
+  gap: 0;
+  min-width: 140px;
+}
+.palco .palco-cifra-tit small {
+  font-size: 10px;
+  letter-spacing: .07em;
+  line-height: 1.15;
+}
+.palco .palco-cifra-tit strong {
+  font-size: 1.06rem;
+  line-height: 1.18;
+}
+.palco .palco-capo-tag {
+  margin-top: 2px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 10.5px;
+}
+.palco .palco-cifra-ferr {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.palco .palco-cifra-ferr .bt,
+.palco .palco-cifra-ferr .bt.mini {
+  min-height: 26px !important;
+  height: 26px !important;
+  padding: 0 7px !important;
+  font-size: 11.5px !important;
+  border-radius: 5px;
+}
+.palco .palco-cifra-ferr .parte-tom {
+  height: 26px !important;
+  min-height: 26px !important;
+  padding: 1px 2px !important;
+  border-radius: 5px;
+  gap: 0 !important;
+}
+.palco .palco-cifra-ferr .parte-tom .bt.tom-passo {
+  width: 22px !important;
+  min-width: 22px !important;
+  height: 22px !important;
+  min-height: 22px !important;
+  font-size: 13px !important;
+  padding: 0 !important;
+}
+.palco .palco-cifra-ferr .parte-tom select.sel-tom {
+  width: 52px !important;
+  min-width: 52px !important;
+  max-width: 56px !important;
+  height: 22px !important;
+  min-height: 22px !important;
+  font-size: 11.5px !important;
+  padding: 0 2px !important;
+}
+.palco .palco-cifra-ferr .sel-capo {
+  min-height: 26px !important;
+  height: 26px !important;
+  padding: 0 5px !important;
+  font-size: 11.5px !important;
+  border-radius: 5px;
+}
+.palco-seg {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  border: 1px solid var(--linha-forte);
+  border-radius: 5px;
+  background: var(--folha);
+  overflow: hidden;
+}
+.palco-seg .bt {
+  border: 0 !important;
+  border-radius: 0 !important;
+  height: 24px !important;
+  min-height: 24px !important;
+  padding: 0 6px !important;
+  background: transparent !important;
+}
+.palco-seg .bt + .bt {
+  border-left: 1px solid var(--linha) !important;
+}
+.palco-seg .bt:hover {
+  background: var(--capsula-bg) !important;
+}
+.palco .palco-cifra-ferr .palco-rolar-grp {
+  height: 26px !important;
+  min-height: 26px !important;
+  padding: 1px 2px !important;
+  gap: 1px !important;
+  border-radius: 5px;
+}
+.palco .palco-cifra-ferr .palco-rolar-grp .bt {
+  height: 22px !important;
+  min-height: 22px !important;
+  min-width: 22px !important;
+  padding: 0 5px !important;
+  border: 0 !important;
+}
+.palco .palco-cifra-ferr .palco-vel {
+  font-size: 11px;
+  min-width: 20px;
+}
+
+/* ── 3) Banco de Músicas: Novo Editor Amplo (máxima altura para letra e cifra!) ── */
+.ed-top-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--linha);
+}
+.ed-titulo-inp {
+  flex: 1 1 200px !important;
+  width: auto !important;
+  min-width: 160px;
+  height: 36px !important;
+  min-height: 36px !important;
+  font: 700 1.08rem/1.2 var(--f-titulo) !important;
+  padding: 4px 10px !important;
+}
+.ed-parte-sel {
+  flex: 0 1 180px !important;
+  width: auto !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 4px 8px !important;
+  font-size: 12.5px !important;
+}
+.ed-top-acoes {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.ed-of-chk {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  background: var(--campo-bg);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--tinta);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ed-of-chk input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+}
+.ed-top-acoes .bt.mini {
+  height: 32px;
+  min-height: 32px;
+  padding: 0 11px;
+}
+
+.ed-mid-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+.ed-mid-bar .ed-abas {
+  flex: none;
+  padding: 2px;
+  margin: 0;
+}
+.ed-mid-bar .ed-aba {
+  padding: 4px 10px;
+  font-size: 12.5px;
+}
+.ed-mid-bar .ferramentas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.ed-mid-bar .ferramentas .bt.mini,
+.ed-inline-tools .bt.mini {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+.ed-inline-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  flex: 1 1 auto;
+  justify-content: flex-end;
+}
+.ed-inline-grp {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ed-inline-lbl {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--apagado);
+}
+.ed-inline-tools select {
+  width: auto !important;
+  min-width: 60px;
+  height: 28px !important;
+  min-height: 28px !important;
+  padding: 0 6px !important;
+  font-size: 12.5px !important;
+}
+.ed-inline-tools .cifra-teste {
+  gap: 3px;
+}
+.ed-inline-tools .cifra-teste .bt.mini {
+  min-height: 28px;
+  height: 28px;
+  padding: 0 6px;
+}
+
+.ed-meta-det {
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  background: var(--campo-bg);
+}
+.ed-meta-det > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 6px 10px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 12px;
+  user-select: none;
+}
+.ed-meta-det > summary::-webkit-details-marker { display: none; }
+.ed-det-lbl {
+  font-weight: 600;
+  color: var(--tinta);
+  white-space: nowrap;
+}
+.ed-det-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  flex: 1 1 auto;
+}
+.ed-det-hint {
+  color: var(--apagado);
+  font-size: 11.5px;
+}
+.ed-det-seta {
+  margin-left: auto;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--cor);
+  white-space: nowrap;
+}
+.ed-meta-det[open] .ed-det-seta {
+  opacity: .75;
+}
+.ed-meta-corpo {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px 12px;
+  border-top: 1px solid var(--linha);
+  background: var(--folha);
+  border-radius: 0 0 var(--raio) var(--raio);
+}
+.ed-cola-inline {
+  font-size: 11.5px;
+  color: var(--apagado);
+  line-height: 1.4;
+}
+.ed-audit {
+  font-size: 11.5px;
+  color: var(--apagado);
+  padding-top: 2px;
+  flex: none !important;
+}
+
+@media (min-width: 981px) and (min-height: 580px) {
+  body.aba-banco .banco-editor {
+    padding: 12px 16px 10px !important;
+    gap: 8px !important;
+  }
+  body.aba-banco .ed-corpo {
+    flex: 1 1 0% !important;
+    min-height: 340px !important;
+    align-items: stretch !important;
+    gap: 14px !important;
+  }
+  body.aba-banco .ed-texto {
+    display: flex !important;
+    flex-direction: column !important;
+    min-height: 0 !important;
+    height: 100% !important;
+  }
+  body.aba-banco #ed-texto,
+  body.aba-banco #ed-cifra {
+    flex: 1 1 0% !important;
+    height: 100% !important;
+    min-height: 320px !important;
+    resize: none !important;
+  }
+  body.aba-banco .ed-previa,
+  body.aba-banco .cifra-previa-box {
+    height: 100% !important;
+    max-height: none !important;
+    min-height: 320px !important;
+    overflow-y: auto !important;
+  }
+}
+@media (max-width: 980px) {
+  .ed-top-acoes { width: 100%; justify-content: flex-end; }
+  .ed-inline-tools { justify-content: flex-start; }
+}
