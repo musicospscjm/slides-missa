@@ -870,35 +870,35 @@
   const GUIA_LIT = {
     comum: {
       cor: 'verde', corTxt: 'Verde', gloria: true, aleluia: true,
-      dica: 'Escolha cantos em sintonia com o Evangelho do domingo e que facilitem a participação da assembleia.'
+      dica: 'Domingos têm Glória e Creio (dias de semana/memórias omitem ambos). Escolha cantos em sintonia com o Evangelho e de fácil participação da assembleia.'
     },
     advento: {
-      cor: 'roxo', corTxt: 'Roxo (ou Rosa no 3º Dom — Gaudete)', gloria: false, aleluia: true,
-      dica: 'Cantos de espera, vigilância e preparação para a vinda do Senhor. Evite antecipar cantos de Natal e use instrumentos com sobriedade.'
+      cor: 'roxo', corTxt: 'Roxo (Rosa no 3º Dom — Gaudete)', gloria: false, aleluia: true,
+      dica: 'Espera vigilante: omite o Glória (exceto Solenidades como Imaculada Conceição e Festas), mantém o Aleluia e modera os instrumentos (IGMR 313). Não antecipar cantos de Natal.'
     },
     natal: {
-      cor: 'branco', corTxt: 'Branco', gloria: true, aleluia: true,
-      dica: 'Cantos alegres da Encarnação e nascimento de Jesus. Repertório festivo e luminoso.'
+      cor: 'branco', corTxt: 'Branco / Dourado', gloria: true, aleluia: true,
+      dica: 'Repertório festivo e luminoso celebrando a Encarnação do Senhor (Natal, Sagrada Família, Santa Maria Mãe de Deus e Epifania).'
     },
     quaresma: {
-      cor: 'roxo', corTxt: 'Roxo (ou Rosa no 4º Dom — Laetare)', gloria: false, aleluia: false,
-      dica: 'Na Aclamação use "Louvor e glória a ti, Senhor" ou "Glória e louvor a vós, ó Cristo". Cantos de conversão e deserto; instrumentos só para sustentar o canto.'
+      cor: 'roxo', corTxt: 'Roxo (Rosa no 4º Dom — Laetare)', gloria: false, aleluia: false,
+      dica: 'Nunca cantar Aleluia (use aclamação quaresmal do Lecionário). IGMR 313: instrumentos apenas para sustentar o canto, exceto 4º Domingo (Laetare), Solenidades e Festas.'
     },
     pascoa: {
-      cor: 'branco', corTxt: 'Branco', gloria: true, aleluia: true,
-      dica: 'Cantos de Ressurreição e vida nova. Pode-se usar Aspersão no lugar do Ato Penitencial (e Sequência Pascal no Domingo de Páscoa).'
+      cor: 'branco', corTxt: 'Branco / Dourado', gloria: true, aleluia: true,
+      dica: 'Júbilo pascal com destaque para o Aleluia. Pode-se usar Aspersão no lugar do Ato Penitencial (omitindo o Kyrie). Sequência obrigatória no Domingo de Páscoa, antes do Aleluia.'
     },
     pentecostes: {
       cor: 'vermelho', corTxt: 'Vermelho', gloria: true, aleluia: true,
-      dica: 'Inclua a Sequência de Pentecostes antes da Aclamação ao Evangelho. Cantos ao Espírito Santo e missão.'
+      dica: 'Inclua a Sequência de Pentecostes (obrigatória — IGMR 64) antes da Aclamação ao Evangelho. Cantos ao Espírito Santo, Igreja e missão.'
     },
     mariano: {
       cor: 'branco', corTxt: 'Branco', gloria: true, aleluia: true,
-      dica: 'Cantos marianos alinhados ao mistério celebrado; na Comunhão, mantenha o foco principal em Cristo Eucaristia.'
+      dica: 'Cantos marianos alinhados ao mistério celebrado (Glória em Solenidades/Festas; em Memórias simples omite-se). Na Comunhão, manter o foco principal em Cristo Eucaristia.'
     },
     solenidades: {
       cor: 'branco', corTxt: 'Branco (ou Vermelho p/ Mártires)', gloria: true, aleluia: true,
-      dica: 'Sempre tem Glória (mesmo no Advento ou Quaresma) e inclui o Creio. Cantos festivos e próprios da solenidade ou padroeiro.'
+      dica: 'Sempre inclui Glória e Creio (mesmo caindo no Advento ou Quaresma; na Quaresma ainda omite o Aleluia). Repertório festivo e próprio da solenidade ou padroeiro.'
     }
   };
 
@@ -8747,150 +8747,286 @@
   }
 
 
-  function imprimirGuiaLiturgia() {
-    document.body.classList.add('imprimindo-guia');
-    const titOrig = document.title;
-    document.title = 'Guia de Liturgia para Músicos - Slides da Missa';
-    const limpar = function () {
-      document.body.classList.remove('imprimindo-guia');
-      document.title = titOrig;
-      window.removeEventListener('afterprint', limpar);
-    };
-    window.addEventListener('afterprint', limpar);
-    window.print();
-  }
-
-  function telaLiturgia() {
-    const brasao = $('#brasao');
-    const SECOES = [
+  const DADOS_LITURGIA = {
+    secoes: [
       { k: 'tudo', nome: 'Tudo' },
-      { k: 'fixos', nome: '🚫 Textos que não mudam' },
-      { k: 'momentos', nome: '🎵 Momentos da Missa' },
-      { k: 'tempos', nome: '📅 Tempos e Cores' },
-      { k: 'praticas', nome: '🎸 Postura e Equipe' }
-    ];
-    let secSel = 'tudo';
-
-    const TEXTOS_IMUTAVEIS = [
+      { k: 'fixos', nome: 'Ordinário e Textos Imutáveis' },
+      { k: 'hierarquia', nome: 'Hierarquia e Critérios' },
+      { k: 'momentos', nome: 'Momentos da Missa' },
+      { k: 'tempos', nome: 'Ano Litúrgico e Cores' },
+      { k: 'praticas', nome: 'Postura e Projeção' }
+    ],
+    textosImutaveis: [
       {
-        titulo: 'Santo (Sanctus)',
-        ref: 'IGMR 79b · 3ª ed. Missal Romano',
-        regra: 'Letra 100% imutável',
-        texto: 'Faz parte da Oração Eucarística — é o canto dos anjos com toda a Igreja. Nunca substitua por versões livres, não acrescente refrões inventados e não altere o texto oficial ("Santo, Santo, Santo, Senhor Deus do universo! O céu e a terra proclamam a vossa glória. Hosana nas alturas! Bendito o que vem em nome do Senhor. Hosana nas alturas!").'
-      },
-      {
-        titulo: 'Cordeiro de Deus (Agnus Dei)',
-        ref: 'IGMR 83 · 3ª ed. Missal Romano',
-        regra: 'Texto fixo oficial',
-        texto: 'Acompanha a fração do pão. Nunca troque por outro canto nem mude a letra ("Cordeiro de Deus, que tirais o pecado do mundo, tende piedade de nós / dai-nos a paz"). Pode ser repetido quantas vezes forem necessárias durante a fração do pão, sempre encerrando com "dai-nos a paz".'
+        titulo: 'Ato Penitencial e Kyrie',
+        ref: 'IGMR 51–52 · 3ª ed. Missal Romano',
+        regra: '3 fórmulas oficiais',
+        texto: 'O Missal prevê 3 fórmulas: (1ª) "Confesso a Deus..." seguida do Kyrie ("Senhor, tende piedade"); (2ª) diálogo breve + Kyrie; (3ª) três invocações tropadas que JÁ incluem "Senhor, tende piedade" — neste caso não se repete o Kyrie depois. Havendo Aspersão da água (especialmente no Tempo Pascal), ela substitui o Ato Penitencial e também omite o Kyrie.'
       },
       {
         titulo: 'Glória (Hino de Louvor)',
-        ref: 'IGMR 53',
-        regra: 'Não parafrasear nem substituir',
-        texto: 'Hino antiquíssimo e venerável da Igreja. O texto oficial do Missal nunca pode ser substituído por outro canto de louvor genérico ou versões que cortam/inventam trechos. Não se canta no Advento nem na Quaresma (exceto em Solenidades e Festas).'
-      },
-      {
-        titulo: 'Ato Penitencial (Kyrie)',
-        ref: 'IGMR 51–52',
-        regra: 'Respeitar a fórmula do Missal',
-        texto: 'Não substitua por músicas genéricas que não expressam pedido de perdão ou que inventam diálogos fora do rito. Quando houver aspersão da água (especialmente no Tempo Pascal), o canto de aspersão substitui o Ato Penitencial.'
+        ref: 'IGMR 53 · 3ª ed. Missal Romano',
+        regra: 'Texto integral imutável',
+        texto: 'Hino antiquíssimo da Igreja: nunca parafrasear nem substituir por canto de louvor genérico. Atenção à tradução da 3ª edição (CNBB): "e paz na terra aos homens por ele amados" e "Vós que tirais o pecado do mundo, tende piedade de nós... acolhei a nossa súplica". Canta-se nos domingos (fora Advento/Quaresma), Solenidades e Festas; omite-se em dias de semana e Memórias.'
       },
       {
         titulo: 'Salmo Responsorial',
         ref: 'IGMR 61 · Lecionário',
-        regra: 'É Palavra de Deus — não trocar',
-        texto: 'O Salmo faz parte da Liturgia da Palavra e dialoga diretamente com a 1ª Leitura. Não se deve trocar o Salmo do dia por outro canto ou por um salmo aleatório (apenas os salmos comuns previstos no Lecionário podem substituir em casos excepcionais). Deve ser proclamado/cantado do ambão.'
+        regra: 'Palavra de Deus proclamada',
+        texto: 'Parte integrante da Liturgia da Palavra em diálogo direto com a 1ª Leitura. Nunca substituir por música religiosa comum. Somente em real necessidade pastoral pode-se recorrer aos Salmos comuns previstos no Lecionário para cada tempo. Deve ser proclamado/cantado do ambão (ou lugar digno) com voz clara acima dos instrumentos.'
+      },
+      {
+        titulo: 'Aclamação ao Evangelho e Sequências',
+        ref: 'IGMR 62–64 · Lecionário',
+        regra: 'Versículo próprio obrigatório',
+        texto: 'Acolhe Cristo presente no Evangelho, sempre com o versículo do dia entre os refrãos. Se não for cantada, pode ser omitida (IGMR 63c). Na Quaresma nunca se canta "Aleluia" — use uma das 4 fórmulas oficiais do Lecionário ("Glória e louvor a vós, ó Cristo", "Glória a vós, ó Cristo, Verbo de Deus", "Louvor e glória a ti, Senhor, Cristo, Palavra de Deus" ou "Louvor a vós, ó Cristo, Rei da eterna glória"). Sequências vêm ANTES do Aleluia: obrigatórias na Páscoa e Pentecostes; facultativas em Corpus Christi e N. Sra. das Dores.'
+      },
+      {
+        titulo: 'Santo (Sanctus)',
+        ref: 'IGMR 79b · 3ª ed. Missal Romano',
+        regra: 'Letra 100% imutável',
+        texto: 'Faz parte da Oração Eucarística — é a aclamação da assembleia unida aos anjos e santos. Jamais alterar palavras ou inserir refrões livres. Texto oficial: "Santo, Santo, Santo, Senhor, Deus do universo. O céu e a terra proclamam a vossa glória. Hosana nas alturas! Bendito o que vem em nome do Senhor. Hosana nas alturas!".'
       },
       {
         titulo: 'Aclamação Memorial e Grande Amém',
-        ref: '3ª ed. Missal Romano',
-        regra: 'Fórmulas atualizadas e vigor',
-        texto: 'Respeite as respostas exatas da 3ª edição do Missal Romano ("Anunciamos, Senhor, a vossa morte...", "Todas as vezes que comemos deste pão...", "Salvador do mundo, salvai-nos..."). Ao final da Doxologia ("Por Cristo, com Cristo..."), o Grande Amém é a aclamação mais importante do povo — cante com firmeza!'
+        ref: 'IGMR 79d, 79h · 3ª ed. Missal Romano',
+        regra: 'Fórmulas da 3ª edição',
+        texto: 'Após o convite do celebrante ("Mistério da fé!" / "...e do amor!" / "...para a salvação do mundo!"), usar estritamente uma das 3 respostas oficiais: (1) "Anunciamos, Senhor, a vossa morte e proclamamos a vossa ressurreição. Vinde, Senhor Jesus!"; (2) "Todas as vezes que comemos deste pão e bebemos deste cálice, anunciamos, Senhor, a vossa morte, enquanto esperamos a vossa vinda!"; (3) "Salvador do mundo, salvai-nos, vós que nos libertastes pela cruz e ressurreição.". A Doxologia ("Por Cristo, com Cristo...") é só dos sacerdotes; a assembleia responde o Grande Amém com vigor.'
+      },
+      {
+        titulo: 'Pai-Nosso e Cordeiro de Deus (Agnus Dei)',
+        ref: 'IGMR 81–83 · 3ª ed. Missal Romano',
+        regra: 'Fidelidade no Rito da Comunhão',
+        texto: 'O Pai-Nosso é oração dominical intocável — evite melodias que mudem ou acrescentem palavras ao texto oficial. O gesto da paz é breve e não exige canto (IGMR 82). O Cordeiro de Deus acompanha a fração do pão ("Cordeiro de Deus, que tirais o pecado do mundo, tende piedade de nós / dai-nos a paz"): nunca troque por outro canto; pode ser repetido enquanto durar a fração, sempre encerrando com "dai-nos a paz".'
       }
-    ];
-
-    const MOMENTOS_MISSA = [
+    ],
+    hierarquia: [
+      {
+        grau: '1º Grau · Prioridade máxima',
+        classe: 'prio',
+        ref: 'Musicam Sacram 29 · Doc. 79 CNBB',
+        itens: 'Diálogos litúrgicos, Aclamações (Amém final, Aclamação ao Evangelho, Santo, Aclamação Memorial), Salmo Responsorial e Pai-Nosso.',
+        nota: 'Se a equipe for reduzida ou a celebração mais simples, priorize cantar primeiro estes momentos — são o coração dialogal da Missa.'
+      },
+      {
+        grau: '2º Grau · Muito recomendável',
+        classe: 'medio',
+        ref: 'Musicam Sacram 30 · IGMR 47, 86',
+        itens: 'Ordinário da Missa (Kyrie, Glória, Cordeiro de Deus) e os dois grandes cantos processionais (Canto de Entrada e Canto de Comunhão).',
+        nota: 'Acompanham ritos comunitários de abertura, louvor, fração do pão e procissão eucarística.'
+      },
+      {
+        grau: '3º Grau · Complementar / Opcional',
+        classe: 'opc',
+        ref: 'Musicam Sacram 31 · IGMR 74, 88',
+        itens: 'Preparação das Oferendas (pode ser instrumental ou silêncio), Ação de Graças (o silêncio sagrado já cumpre o rito) e Canto Final / Envio.',
+        nota: 'O Missal não exige canto de envio nem pós-comunhão; nunca sacrifique o Salmo ou o Santo para sobrar tempo para estes.'
+      }
+    ],
+    criterios: [
+      {
+        titulo: 'Critério Litúrgico',
+        ref: 'SC 112 · Doc. 79 CNBB',
+        texto: 'A letra deve ser teologicamente fiel às Escrituras e à função do rito naquele momento (ex.: Ofertório fala de oferta/partilha, não de consagração já feita; Comunhão é eucarístico e ligado ao Evangelho).'
+      },
+      {
+        titulo: 'Critério Musical',
+        ref: 'IGMR 40–41 · Musicam Sacram 4',
+        texto: 'Melodia digna, bela e em tonalidade acessível à voz média da assembleia — nem grave demais, nem aguda demais. Evite arranjos teatrais ou andamentos que impeçam o povo de cantar junto.'
+      },
+      {
+        titulo: 'Critério Pastoral',
+        ref: 'SC 14, 30 · Doc. 79 CNBB',
+        texto: 'Valoriza o caráter comunitário ("nós", Igreja reunida) em vez de letras excessivamente individualistas, promovendo a participação plena, consciente e ativa de toda a assembleia.'
+      }
+    ],
+    momentos: [
       {
         parte: '1. Canto de Entrada',
-        papel: 'Abre a celebração, une a assembleia e introduz no mistério do dia ou tempo litúrgico (IGMR 47).',
-        evitar: 'Evite cantos excessivamente individualistas ("eu e Jesus") ou fora do tempo litúrgico. Encerre quando o padre chegar ao altar e o beijar/incensar.'
+        ref: 'IGMR 47–48',
+        papel: 'Abre a celebração, promove a união da assembleia, introduz no mistério do tempo ou festa e acompanha a procissão de entrada.',
+        evitar: 'Evite cantos intimistas ("só eu e Jesus") ou fora do tempo litúrgico. Encerre logo que o celebrante chegar ao altar e o beijar/incensar.'
       },
       {
-        parte: '2. Salmo Responsorial',
-        papel: 'Resposta orante à 1ª Leitura. Use melodias que valorizem a clareza do texto e permitam que o povo cante o refrão com facilidade.',
-        evitar: 'Evite melodias difíceis demais para a assembleia ou tocar instrumentos altos cobrindo a voz do salmista.'
+        parte: '2. Ato Penitencial / Aspersão',
+        ref: 'IGMR 51–52',
+        papel: 'Prepara o coração para os sagrados mistérios reconhecendo a misericórdia de Deus (ou recorda o Batismo na Aspersão pascal).',
+        evitar: 'Na 3ª fórmula (com tropos cantados), não repita o Kyrie depois. Evite canções genéricas que não seguem o rito do Missal.'
       },
       {
-        parte: '3. Aclamação ao Evangelho',
-        papel: 'Acolhe Cristo presente na Palavra. Sempre inclua o versículo próprio do dia (cantado ou recitado entre os Aleluias).',
-        evitar: 'Na Quaresma, NUNCA se canta "Aleluia" — use "Louvor e glória a ti, Senhor" ou "Glória e louvor a vós, ó Cristo".'
+        parte: '3. Aclamação à Palavra (Refrão Meditativo)',
+        ref: 'Pastoral no Brasil · Doc. 79',
+        papel: 'Não é um canto obrigatório do Missal. Quando utilizado antes da 1ª Leitura, cria clima breve de escuta e recolhimento.',
+        evitar: 'Deve ser brevíssimo (apenas 1 refrão curto e meditativo), nunca longo ou agitado concorrendo com a Aclamação ao Evangelho.'
       },
       {
-        parte: '4. Preparação das Oferendas (Ofertório)',
-        papel: 'Acompanha a procissão do pão, do vinho e da coleta (IGMR 74). Fala de oferta, trabalho humano, partilha e doação.',
-        evitar: 'Evite cantos que já falam da consagração como acontecida — o pão e o vinho ainda não foram consagrados! Não precisa estender o canto depois que o altar já está pronto.'
+        parte: '4. Salmo Responsorial',
+        ref: 'IGMR 61',
+        papel: 'Resposta orante à 1ª Leitura. Melodia simples e clara para que a assembleia cante o refrão com facilidade e entenda cada estrofe.',
+        evitar: 'Nunca substitua o Salmo do dia por outro canto comum; não deixe instrumentos altos abafando a voz do salmista.'
       },
       {
-        parte: '5. Canto de Comunhão',
-        papel: 'Expressa a união dos que comungam em Cristo (IGMR 86). Deve ter caráter processional, eucarístico e ligação com o Evangelho do dia.',
-        evitar: 'Evite cantos de animação agitados ou substituir o canto eucarístico por canto mariano (deixe cantos a Nossa Senhora para o Final ou Ação de Graças).'
+        parte: '5. Aclamação ao Evangelho (+ Sequência)',
+        ref: 'IGMR 62–64',
+        papel: 'Aclama o Cristo vivo que vai falar no Evangelho. Inclua sempre o versículo próprio do dia; Sequências obrigatórias vêm ANTES do Aleluia.',
+        evitar: 'Na Quaresma, JAMAIS cante "Aleluia". Se a Aclamação não for cantada, a rubrica permite omiti-la (IGMR 63c).'
       },
       {
-        parte: '6. Ação de Graças / Silêncio Sagrado',
-        papel: 'O silêncio após a comunhão é parte essencial da liturgia (IGMR 45, 88). Não é obrigatório cantar.',
-        evitar: 'Se houver canto pós-comunhão, que seja breve, suave e orante — nunca um "show" longo que quebra o recolhimento.'
+        parte: '6. Preparação das Oferendas (Ofertório)',
+        ref: 'IGMR 73–74',
+        papel: 'Acompanha a procissão do pão, do vinho e das ofertas para os pobres e a Igreja, expressando trabalho humano, partilha e entrega.',
+        evitar: 'O pão e o vinho ainda não foram consagrados: evite cantos que falam da Eucaristia já consagrada. Termine assim que o altar estiver pronto.'
       },
       {
-        parte: '7. Canto Final (Envio)',
-        papel: 'Envia a assembleia em missão no mundo com alegria (ou homenageia Nossa Senhora / o padroeiro).',
-        evitar: 'Nunca comece a tocar antes da bênção final e da despedida ("Ide em paz..."). Não precisa cantar todas as 6 estrofes depois que o padre já saiu.'
+        parte: '7. Rito da Paz e Fração do Pão (Cordeiro)',
+        ref: 'IGMR 82–83',
+        papel: 'O gesto da paz é sóbrio e breve. O Cordeiro de Deus acompanha a fração do pão consagrado e a imixtão no cálice.',
+        evitar: 'Não substitua o Cordeiro por "canto da paz" e não prolongue abraços interrompendo o rito. Encerre o Cordeiro sempre com "dai-nos a paz".'
+      },
+      {
+        parte: '8. Canto de Comunhão',
+        ref: 'IGMR 86–87',
+        papel: 'Começa quando o sacerdote comunga e acompanha a procissão dos fiéis, expressando união em Cristo e ecoando o Evangelho do dia.',
+        evitar: 'Evite cantos agitados ou substituir o canto eucarístico por canto mariano (deixe cantos a Nossa Senhora para o Envio ou Ação de Graças).'
+      },
+      {
+        parte: '9. Silêncio Sagrado, Ação de Graças e Envio',
+        ref: 'IGMR 45, 88, 90',
+        papel: 'O silêncio após a comunhão é momento precioso de intimidade com Deus. O canto final envia a comunidade em missão com alegria.',
+        evitar: 'O canto pós-comunhão é opcional e deve ser breve/orante. Nunca toque o canto final antes da bênção e da despedida ("Ide em paz...").'
       }
-    ];
+    ],
+    tabelaTempos: [
+      { tempo: 'Tempo Comum (Domingos)', cor: 'Verde', hex: '#1E6046', gloria: 'Sim', aleluia: 'Sim', creio: 'Sim', obs: 'Canto comunitário equilibrado, em sintonia com o Evangelho do domingo.' },
+      { tempo: 'Tempo Comum (Semana / Memórias)', cor: 'Verde / próprio', hex: '#1E6046', gloria: 'Não', aleluia: 'Sim', creio: 'Não', obs: 'Celebração mais simples; priorizar aclamações, Salmo e Comunhão.' },
+      { tempo: 'Advento', cor: 'Roxo (Rosa 3º Dom)', hex: '#5B3E8C', gloria: 'Não*', aleluia: 'Sim', creio: 'Sim (Dom)', obs: 'Espera vigilante; moderação instrumental (IGMR 313). Não antecipar cantos de Natal. *Glória só em Solenidades/Festas.' },
+      { tempo: 'Tempo do Natal', cor: 'Branco / Ouro', hex: '#C99716', gloria: 'Sim', aleluia: 'Sim', creio: 'Sim (Dom/Sol)', obs: 'Repertório festivo e luminoso celebrando a Encarnação do Senhor.' },
+      { tempo: 'Quaresma', cor: 'Roxo (Rosa 4º Dom)', hex: '#5B3E8C', gloria: 'Não*', aleluia: 'Não (nunca)', creio: 'Sim (Dom)', obs: 'Conversão e sobriedade. IGMR 313: instrumentos só para sustentar o canto (exceto 4º Dom Laetare, Solenidades e Festas).' },
+      { tempo: 'Tríduo Pascal (Qui / Sex / Vigília)', cor: 'Branco / Vermelho', hex: '#A4242A', gloria: 'Qui e Vigília', aleluia: 'Só na Vigília', creio: '—', obs: 'Quinta-feira Santa: instrumentos silenciam após o Glória até o Glória da Vigília Pascal. Sexta-feira Santa: sem Missa e sem instrumentos.' },
+      { tempo: 'Tempo Pascal', cor: 'Branco / Ouro', hex: '#C99716', gloria: 'Sim', aleluia: 'Sim (forte)', creio: 'Sim (Dom)', obs: 'Júbilo da Ressurreição; pode usar Aspersão no Ato Penitencial. Sequência obrigatória no Domingo de Páscoa antes do Aleluia.' },
+      { tempo: 'Pentecostes / Mártires', cor: 'Vermelho', hex: '#A4242A', gloria: 'Sim', aleluia: 'Sim', creio: 'Sim (Sol)', obs: 'Em Pentecostes, incluir a Sequência obrigatória (Veni Sancte Spiritus) antes da Aclamação ao Evangelho.' },
+      { tempo: 'Solenidades e Festas', cor: 'Branco / Vermelho', hex: '#C99716', gloria: 'Sim (sempre)', aleluia: 'Sim*', creio: 'Sim (Sol)', obs: 'Têm Glória mesmo no Advento/Quaresma (ex.: São José, Anunciação, Imaculada). *Na Quaresma ainda omite o Aleluia.' },
+      { tempo: 'Finados e Exéquias', cor: 'Roxo (ou Preto)', hex: '#5B3E8C', gloria: 'Não', aleluia: 'Sim*', creio: 'Não', obs: 'Sobriedade e esperança cristã na Ressurreição; evitar músicas profanas ou meramente sentimentais. *Fora da Quaresma.' }
+    ],
+    boasPraticas: [
+      { ico: '👥', titulo: 'A assembleia é o coro principal', texto: 'O ministério existe para servir o canto da Igreja reunida, não para fazer apresentação. Escolha tons confortáveis para a assembleia inteira e mantenha andamento estável, sem paradinhas que confundem o povo.' },
+      { ico: '🤫', titulo: 'Respeite o silêncio e a voz do padre', texto: 'O silêncio sagrado (IGMR 45) faz parte da celebração. Não faça fundo musical dedilhado nas leituras, na homilia ou durante a Oração Eucarística, salvo pedido expresso do celebrante.' },
+      { ico: '🎚️', titulo: 'Voz sempre acima dos instrumentos', texto: 'Na liturgia, o texto cantado é oração. Na passagem de som, garanta vozes claras e compreensíveis acima de violão, teclado ou bateria — se o povo não entende a letra, o instrumento está alto demais.' },
+      { ico: '⏰', titulo: 'Chegue cedo e teste antes do povo entrar', texto: 'Afine instrumentos, passe o som, revise os tons e conecte o Telão Remoto / Tela 2 antes do início do recolhimento. Evite testar microfone ou afinar com som aberto com a igreja já em oração.' },
+      { ico: '📺', titulo: 'Projeção limpa, fiel e sem atraso', texto: 'Mantenha os slides em fundo preto com letra branca e avance 1 a 2 segundos antes da frase seguinte. Use Tela Preta (B) durante leituras, homilia e silêncios, e Tela de Espera (W) antes/depois da Missa.' },
+      { ico: '🙏', titulo: 'Participação ativa e reverente no altar', texto: 'Músico também é assembleia: escute as leituras e a homilia com atenção, evite conversas paralelas ou mexer no celular durante a Consagração e aproxime-se da Comunhão com recolhimento.' }
+    ]
+  };
 
-    const TABELA_TEMPOS = [
-      ['Tempo Comum', 'Verde', 'Sim (domingos)', 'Sim', 'Equilibrado, em sintonia com o Evangelho do domingo.'],
-      ['Advento', 'Roxo (Rosa 3º Dom)', 'Não', 'Sim', 'Espera e vigilância. Não antecipar cantos de Natal; instrumentos com sobriedade.'],
-      ['Tempo do Natal', 'Branco / Ouro', 'Sim', 'Sim', 'Alegre, festivo e luminoso celebrando a Encarnação.'],
-      ['Quaresma', 'Roxo (Rosa 4º Dom)', 'Não', 'Não', 'Conversão e penitência. IGMR 313: instrumentos só para sustentar o canto (sem solos/bateria pesada).'],
-      ['Tempo Pascal', 'Branco / Ouro', 'Sim', 'Sim (forte)', 'Ressurreição e vida nova. Pode usar Aspersão no Ato Penitencial e Sequência na Páscoa.'],
-      ['Pentecostes / Mártires', 'Vermelho', 'Sim', 'Sim', 'Festivo; em Pentecostes inclui a Sequência antes da Aclamação ao Evangelho.'],
-      ['Solenidades e Festas', 'Branco (ou Vermelho)', 'Sim (sempre!)', 'Sim*', 'Mesmo caindo no Advento/Quaresma, canta-se o Glória (na Quaresma ainda omite o Aleluia).']
-    ];
+  function criarGuiaLiturgiaPrintEl() {
+    const pq = paroquia();
+    const brasao = $('#brasao');
+    const D = DADOS_LITURGIA;
+    const secTit = function (num, titulo, sub) {
+      return h('div', { class: 'plit-sec-head' },
+        h('span', { class: 'plit-num' }, num),
+        h('div', null,
+          h('h3', null, titulo),
+          sub ? h('p', null, sub) : null));
+    };
 
-    const BOAS_PRATICAS = [
-      {
-        ico: '👥', titulo: 'A assembleia é o coro principal',
-        texto: 'O ministério de música existe para servir o canto do povo, não para se apresentar. Escolha tons confortáveis para a igreja inteira cantar (evite extremos muito agudos) e mantenha o andamento firme, sem paradinhas que confundem quem está nos bancos.'
-      },
-      {
-        ico: '🤫', titulo: 'Respeite o silêncio e a voz do padre',
-        texto: 'O silêncio sagrado (IGMR 45) também é música litúrgica. Não faça "fundo musical" dedilhado durante as leituras, a homilia ou a Oração Eucarística, a menos que o celebrante peça expressamente.'
-      },
-      {
-        ico: '🎚️', titulo: 'Voz sempre acima dos instrumentos',
-        texto: 'Na missa, o texto cantado é oração. Na passagem de som, garanta que as vozes estejam limpas e nítidas acima do violão, teclado ou bateria. Se o povo não entende a letra, o volume dos instrumentos está alto demais.'
-      },
-      {
-        ico: '⏰', titulo: 'Chegue cedo e teste antes do povo entrar',
-        texto: 'Afine instrumentos, passe o som, confira os tons e teste o Telão Remoto / Tela 2 com antecedência. Evite afinar violão com som aberto ou ficar testando microfone durante o recolhimento antes da missa.'
-      },
-      {
-        ico: '📺', titulo: 'Projeção limpa e sem atraso',
-        texto: 'Passe o slide 1 a 2 segundos antes de começar a frase seguinte para o povo ler a tempo. Use Tela Preta (B) nas leituras e na homilia para evitar distração visual, e Espera (W) antes da celebração.'
-      },
-      {
-        ico: '🙏', titulo: 'Participação ativa na Missa',
-        texto: 'Músico também é assembleia: escute as leituras e a homilia com atenção (sem ficar conversando, mexendo no celular ou trocando cifras durante a consagração) e participe da comunhão com reverência.'
-      }
-    ];
+    return h('div', { class: 'plit-doc' },
+      h('header', { class: 'plit-cab' },
+        brasao ? h('img', { class: 'plit-brasao', src: brasao.src, alt: '' }) : null,
+        h('div', { class: 'plit-cab-txt' },
+          h('small', null, (pq.nome || PAROQUIA_PADRAO.nome) + (pq.subtitulo ? (' · ' + pq.subtitulo) : '')),
+          h('h1', null, 'Guia Litúrgico para Músicos e Equipe de Projeção'),
+          h('p', null, 'Referência prática fiel à 3ª Edição Típica do Missal Romano (CNBB), à Instrução Geral do Missal Romano (IGMR), à Sacrosanctum Concilium, à Musicam Sacram e ao Doc. 79 da CNBB.'))),
 
+      h('section', { class: 'plit-sec' },
+        secTit('01', 'Ordinário da Missa e Textos Imutáveis (3ª Ed. do Missal)', 'A melodia pode variar conforme a tradição e a pastoral, mas o texto oficial da Igreja deve permanecer íntegro.'),
+        h('div', { class: 'plit-grid-2' },
+          D.textosImutaveis.map(function (it) {
+            return h('article', { class: 'plit-card plit-card-red' },
+              h('div', { class: 'plit-card-top' },
+                h('strong', null, it.titulo),
+                h('span', { class: 'plit-badge red' }, it.regra)),
+              h('div', { class: 'plit-ref' }, it.ref),
+              h('p', null, it.texto));
+          }))),
+
+      h('section', { class: 'plit-sec' },
+        secTit('02', 'Hierarquia dos Cantos e Critérios de Escolha', 'O que priorizar na celebração (Musicam Sacram 29–31) e os 3 critérios da CNBB (Doc. 79) para aprovar o repertório.'),
+        h('div', { class: 'plit-grid-3' },
+          D.hierarquia.map(function (g) {
+            return h('article', { class: 'plit-card plit-card-' + g.classe },
+              h('strong', null, g.grau),
+              h('div', { class: 'plit-ref' }, g.ref),
+              h('p', null, h('b', null, 'Cantos: '), g.itens),
+              h('p', { class: 'plit-nota' }, g.nota));
+          })),
+        h('div', { class: 'plit-grid-3', style: 'margin-top:6pt' },
+          D.criterios.map(function (c) {
+            return h('article', { class: 'plit-card plit-card-gold' },
+              h('strong', null, c.titulo),
+              h('div', { class: 'plit-ref' }, c.ref),
+              h('p', null, c.texto));
+          }))),
+
+      h('section', { class: 'plit-sec' },
+        secTit('03', 'Cada Momento da Missa: Função Litúrgica e Atenções', 'Orientações rituais do Canto de Entrada ao Envio para uma celebração coerente e orante.'),
+        h('div', { class: 'plit-grid-2' },
+          D.momentos.map(function (mm) {
+            return h('article', { class: 'plit-card plit-card-green' },
+              h('div', { class: 'plit-card-top' },
+                h('strong', null, mm.parte),
+                h('span', { class: 'plit-ref-inline' }, mm.ref)),
+              h('p', null, h('span', { class: 'plit-ok' }, 'Função: '), mm.papel),
+              h('p', null, h('span', { class: 'plit-warn' }, 'Atenção: '), mm.evitar));
+          }))),
+
+      h('section', { class: 'plit-sec' },
+        secTit('04', 'Ano Litúrgico, Cores, Glória, Aleluia, Creio e Instrumentos', 'Referência rápida para montar o roteiro e aplicar as regras de cada tempo (IGMR 313 e 346).'),
+        h('table', { class: 'plit-table' },
+          h('thead', null, h('tr', null,
+            h('th', null, 'Tempo / Celebração'),
+            h('th', null, 'Cor'),
+            h('th', null, 'Glória'),
+            h('th', null, 'Aleluia'),
+            h('th', null, 'Creio'),
+            h('th', null, 'Orientações musicais e instrumentais'))),
+          h('tbody', null, D.tabelaTempos.map(function (r) {
+            return h('tr', null,
+              h('td', null, h('strong', null, r.tempo)),
+              h('td', { style: 'white-space:nowrap' }, h('i', { class: 'plit-dot', style: 'background:' + r.hex }), r.cor),
+              h('td', { class: r.gloria.indexOf('Não') === 0 ? 'plit-nao' : 'plit-sim' }, r.gloria),
+              h('td', { class: r.aleluia.indexOf('Não') === 0 ? 'plit-nao' : 'plit-sim' }, r.aleluia),
+              h('td', { class: r.creio === 'Não' ? 'plit-nao' : (r.creio.indexOf('Sim') === 0 ? 'plit-sim' : '') }, r.creio),
+              h('td', null, r.obs));
+          })))),
+
+      h('section', { class: 'plit-sec' },
+        secTit('05', 'Postura, Som e Projeção no Altar', 'Boas práticas essenciais para o ministério de música e para quem opera os slides.'),
+        h('div', { class: 'plit-grid-2' },
+          D.boasPraticas.map(function (bp) {
+            return h('article', { class: 'plit-card' },
+              h('strong', null, bp.titulo),
+              h('p', null, bp.texto));
+          }))),
+
+      h('footer', { class: 'plit-foot' },
+        h('span', null, (pq.appNome || PAROQUIA_PADRAO.appNome) + ' (' + APP_VERSAO + ') · ' + (pq.nome || PAROQUIA_PADRAO.nome)),
+        h('span', null, 'Fontes: Missal Romano (3ª ed. CNBB), IGMR, SC, Musicam Sacram e Doc. 79 CNBB')));
+  }
+
+  function imprimirGuiaLiturgia() {
+    imprimirManualAtualizado('Guia Liturgico para Musicos - Slides da Missa', 'imp-lit', criarGuiaLiturgiaPrintEl());
+  }
+
+  function telaLiturgia() {
+    const D = DADOS_LITURGIA;
+    let secSel = 'tudo';
     const filtrosEl = h('div', { class: 'guia-filtros', role: 'tablist', 'aria-label': 'Seções do guia litúrgico' });
     const corpoEl = h('div', { class: 'lit-corpo' });
 
     const desenhar = function () {
       limpa(filtrosEl);
-      SECOES.forEach(function (s) {
+      D.secoes.forEach(function (s) {
         filtrosEl.appendChild(h('button', {
           type: 'button', role: 'tab',
           class: 'guia-filtro' + (secSel === s.k ? ' sel' : ''),
@@ -8904,10 +9040,10 @@
       if (secSel === 'tudo' || secSel === 'fixos') {
         corpoEl.appendChild(h('div', { class: 'lit-secao' },
           h('div', { class: 'lit-sec-cab' },
-            h('h3', null, '🚫 Textos que NÃO podem ser alterados (Ordinário da Missa)'),
-            h('p', { class: 'apagado' }, 'Estes textos são oficiais da Igreja (3ª edição do Missal Romano / IGMR). A melodia pode variar, mas a letra deve permanecer fiel.')),
+            h('h3', null, '01 · Ordinário da Missa e Textos Imutáveis (3ª Ed. do Missal Romano)'),
+            h('p', { class: 'apagado' }, 'A melodia pode variar, mas o texto oficial da Igreja (3ª edição CNBB) não deve ser alterado, cortado nem parafraseado.')),
           h('div', { class: 'lit-grid' },
-            TEXTOS_IMUTAVEIS.map(function (it) {
+            D.textosImutaveis.map(function (it) {
               return h('article', { class: 'lit-card alerta' },
                 h('div', { class: 'lit-card-topo' },
                   h('strong', null, it.titulo),
@@ -8917,15 +9053,40 @@
             }))));
       }
 
+      if (secSel === 'tudo' || secSel === 'hierarquia') {
+        corpoEl.appendChild(h('div', { class: 'lit-secao' },
+          h('div', { class: 'lit-sec-cab' },
+            h('h3', null, '02 · Hierarquia dos Cantos e Critérios de Escolha'),
+            h('p', { class: 'apagado' }, 'Prioridade ritual segundo a Musicam Sacram (n. 29–31) e os 3 critérios da CNBB (Doc. 79) para montar um repertório digno.')),
+          h('div', { class: 'lit-grid' },
+            D.hierarquia.map(function (g) {
+              return h('article', { class: 'lit-card lit-grau-' + g.classe },
+                h('div', { class: 'lit-card-topo' }, h('strong', null, g.grau)),
+                h('small', { class: 'lit-ref' }, g.ref),
+                h('p', null, h('strong', { style: 'color:var(--tinta)' }, 'Cantos: '), g.itens),
+                h('p', { style: 'font-style:italic' }, g.nota));
+            })),
+          h('div', { class: 'lit-grid' },
+            D.criterios.map(function (c) {
+              return h('article', { class: 'lit-card' },
+                h('div', { class: 'lit-card-topo' },
+                  h('strong', null, c.titulo),
+                  h('small', { class: 'lit-ref' }, c.ref)),
+                h('p', null, c.texto));
+            }))));
+      }
+
       if (secSel === 'tudo' || secSel === 'momentos') {
         corpoEl.appendChild(h('div', { class: 'lit-secao' },
           h('div', { class: 'lit-sec-cab' },
-            h('h3', null, '🎵 Cada momento da Missa: o que cantar e o que evitar'),
-            h('p', { class: 'apagado' }, 'Guia prático para escolher o repertório certo para cada parte do rito.')),
+            h('h3', null, '03 · Cada Momento da Missa: Função Litúrgica e o que Evitar'),
+            h('p', { class: 'apagado' }, 'Da procissão de entrada ao envio final — o sentido de cada canto dentro do rito romano.')),
           h('div', { class: 'lit-lista-momentos' },
-            MOMENTOS_MISSA.map(function (mm) {
+            D.momentos.map(function (mm) {
               return h('article', { class: 'lit-momento' },
-                h('strong', null, mm.parte),
+                h('div', { class: 'lit-card-topo' },
+                  h('strong', null, mm.parte),
+                  h('small', { class: 'lit-ref' }, mm.ref)),
                 h('p', null, h('span', { class: 'lit-lbl ok' }, 'Função: '), mm.papel),
                 h('p', null, h('span', { class: 'lit-lbl alerta' }, 'Atenção: '), mm.evitar));
             }))));
@@ -8934,8 +9095,8 @@
       if (secSel === 'tudo' || secSel === 'tempos') {
         corpoEl.appendChild(h('div', { class: 'lit-secao' },
           h('div', { class: 'lit-sec-cab' },
-            h('h3', null, '📅 Tempos Litúrgicos, Cores e Regras Rápidas'),
-            h('p', { class: 'apagado' }, 'Na aba Montar missa você pode selecionar o Tempo / Solenidade para aplicar a cor e o Glória automaticamente.')),
+            h('h3', null, '04 · Ano Litúrgico, Cores, Glória, Aleluia, Creio e Instrumentos'),
+            h('p', { class: 'apagado' }, 'Em Montar missa, selecionar o Tempo / Solenidade já aplica automaticamente a cor, o Glória e o refrão da Aclamação.')),
           h('div', { class: 'lit-tabela-wrap' },
             h('table', { class: 'lit-tabela' },
               h('thead', null, h('tr', null,
@@ -8943,24 +9104,26 @@
                 h('th', null, 'Cor'),
                 h('th', null, 'Glória'),
                 h('th', null, 'Aleluia'),
-                h('th', null, 'Orientações musicais'))),
-              h('tbody', null, TABELA_TEMPOS.map(function (row) {
+                h('th', null, 'Creio'),
+                h('th', null, 'Orientações musicais e instrumentais'))),
+              h('tbody', null, D.tabelaTempos.map(function (r) {
                 return h('tr', null,
-                  h('td', null, h('strong', null, row[0])),
-                  h('td', null, row[1]),
-                  h('td', { class: row[2].indexOf('Não') === 0 ? 'lit-nao' : 'lit-sim' }, row[2]),
-                  h('td', { class: row[3].indexOf('Não') === 0 ? 'lit-nao' : 'lit-sim' }, row[3]),
-                  h('td', null, row[4]));
+                  h('td', null, h('strong', null, r.tempo)),
+                  h('td', { style: 'white-space:nowrap' }, h('i', { class: 'tempo-dot', style: 'background:' + r.hex + ';display:inline-block;margin-right:6px;vertical-align:middle' }), r.cor),
+                  h('td', { class: r.gloria.indexOf('Não') === 0 ? 'lit-nao' : 'lit-sim' }, r.gloria),
+                  h('td', { class: r.aleluia.indexOf('Não') === 0 ? 'lit-nao' : 'lit-sim' }, r.aleluia),
+                  h('td', { class: r.creio === 'Não' ? 'lit-nao' : (r.creio.indexOf('Sim') === 0 ? 'lit-sim' : '') }, r.creio),
+                  h('td', null, r.obs));
               }))))));
       }
 
       if (secSel === 'tudo' || secSel === 'praticas') {
         corpoEl.appendChild(h('div', { class: 'lit-secao' },
           h('div', { class: 'lit-sec-cab' },
-            h('h3', null, '🎸 Boas práticas para o Ministério de Música'),
-            h('p', { class: 'apagado' }, 'Dicas de ouro de postura, som e projeção para uma celebração bonita e orante.')),
+            h('h3', null, '05 · Postura, Som e Projeção no Altar'),
+            h('p', { class: 'apagado' }, 'Boas práticas para uma celebração participada, limpa e orante.')),
           h('div', { class: 'lit-grid' },
-            BOAS_PRATICAS.map(function (bp) {
+            D.boasPraticas.map(function (bp) {
               return h('article', { class: 'lit-card' },
                 h('div', { class: 'lit-card-topo' },
                   h('strong', null, bp.ico + ' ' + bp.titulo)),
@@ -8975,13 +9138,10 @@
       h('header', { class: 'lit-head' },
         h('div', { class: 'lit-head-txt' },
           h('h2', null, 'Guia Litúrgico para Músicos'),
-          h('p', { class: 'apagado' }, 'Referência prática baseada no Missal Romano (3ª edição), na IGMR e nas orientações da CNBB.')),
+          h('p', { class: 'apagado' }, 'Referência completa baseada na 3ª Edição Típica do Missal Romano (CNBB), IGMR, Sacrosanctum Concilium, Musicam Sacram e Doc. 79.')),
         h('div', { class: 'lit-head-acoes' },
           h('button', { class: 'bt', type: 'button', onclick: function () { irPara('montar'); } }, '← Montar missa'),
-          h('button', { class: 'bt primario', type: 'button', onclick: function () {
-            if (secSel !== 'tudo') { secSel = 'tudo'; desenhar(); }
-            setTimeout(imprimirGuiaLiturgia, 60);
-          } }, '🖨️ Imprimir / Salvar PDF'))),
+          h('button', { class: 'bt primario', type: 'button', onclick: imprimirGuiaLiturgia }, '🖨️ Imprimir / Salvar PDF'))),
       filtrosEl,
       corpoEl);
   }

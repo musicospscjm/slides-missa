@@ -136,6 +136,9 @@ Sistema web completo (PWA) para **montagem de slides litúrgicos (`.pptx`)**, **
 
 ## 📝 Histórico de Versões
 
+- **v1.0 (Guia Litúrgico Completo + Impressão Editorial A4):**
+  - *Aba Liturgia e `GUIA_LIT` aprofundados e 100% fiéis à 3ª Edição Típica do Missal Romano (CNBB), IGMR, Sacrosanctum Concilium, Musicam Sacram e Doc. 79 CNBB:* detalhamento das 3 fórmulas do Ato Penitencial + Aspersão, fórmulas exatas da 3ª edição do Glória, Santo e das 3 Aclamações Memoriais, Doxologia/Grande Amém, Pai-Nosso, Rito da Paz e Fração do Pão (Cordeiro), Sequências obrigatórias/facultativas, 4 aclamações quaresmais do Lecionário, Aclamação à Palavra (refrão meditativo), **Hierarquia dos Cantos (1º, 2º e 3º Graus)**, **3 Critérios da CNBB** e tabela completa do **Ano Litúrgico** (com coluna de *Creio*, dias de semana/memórias, Tríduo Pascal e Finados/Exéquias).
+  - *Impressão / PDF Editorial A4:* `imprimirGuiaLiturgia()` agora gera um documento editorial dedicado em `#area-impressao` (com brasão, seções numeradas `01`–`05`, grade compacta, tabela com cabeçalho repetível, `print-color-adjust: exact` e tipografia `Alegreya` + `Inter` — eliminando a impressão crua de tela web e polindo também os PDFs dos Manuais).
 - **v1.0 (Ajuste Fino — Como usar, PDFs dos Manuais & Guia de Bolso):**
   - *Como usar:* corrigido o bug de altura gigante na busca de dúvidas (`flex-basis: 260px` em coluna) e movida a busca para uma **faixa estreita limpa** logo acima de *Dúvidas rápidas* e *Manuais e Materiais*.
   - *Impressão / PDF sem páginas em branco:* corrigido o motor `@media print` (removendo `display: flex` e `break-inside: avoid` em blocos grandes de `.man-bloco` que empurravam a Seção 1 para a página 2 e geravam folhas em branco no Manual Completo, Manual Visual, Passo a Passo e Liturgia).
