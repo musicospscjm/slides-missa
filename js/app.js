@@ -45,32 +45,62 @@
     setTimeout(function () { el.classList.add('some'); setTimeout(function () { el.remove(); }, 400); }, tipo === 'erro' ? 7000 : 3800);
   }
 
-  /* janela (modal) simples: o conteúdo é um elemento; fecha com Esc, clique fora ou o botão */
+  /* histórico de navegação interno (C6): evita que o botão Voltar feche o app */
+  let _histSeq = 0;
+  let _ignorarPopstate = 0;
+  let _tratadoNoPopstate = 0;
+  function empurrarHistorico(hashAlvo, tipo, extra) {
+    try {
+      const hStr = hashAlvo != null ? hashAlvo : (location.hash || ('#' + (S.aba || 'montar')));
+      const stObj = Object.assign({
+        app: 'slides-missa',
+        tipo: tipo || 'aba',
+        aba: (typeof S !== 'undefined' && S && S.aba) ? S.aba : 'montar',
+        missaId: (typeof S !== 'undefined' && S && S.missa && S.missa.id) ? S.missa.id : '',
+        seq: ++_histSeq
+      }, extra || {});
+      history.pushState(stObj, '', hStr);
+    } catch (e) { /* ok */ }
+  }
+  function voltarHistoricoSilencioso(tipoEsperado) {
+    try {
+      if (history.state && history.state.app === 'slides-missa' && (!tipoEsperado || history.state.tipo === tipoEsperado)) {
+        _ignorarPopstate++;
+        history.back();
+        setTimeout(function () { if (_ignorarPopstate > 0) _ignorarPopstate--; }, 350);
+      }
+    } catch (e) { /* ok */ }
+  }
+
+  /* janela (modal) simples: o conteúdo é um elemento; fecha com Esc, clique fora, Voltar ou o botão */
   let janelaAtual = null;
   function abrirJanela(titulo, conteudo, opcoes) {
-    fecharJanela();
+    const jaTinha = !!janelaAtual;
+    fecharJanela(true);
     opcoes = opcoes || {};
     const quemTinhaFoco = document.activeElement;
-    const fechar = function () { fecharJanela(); if (opcoes.aoFechar) opcoes.aoFechar(); };
+    const fechar = function (semPop) { fecharJanela(semPop); if (opcoes.aoFechar) opcoes.aoFechar(); };
     const caixa = h('div', { class: 'janela' + (opcoes.extra ? ' extra' : (opcoes.larga ? ' larga' : '')), role: 'dialog', 'aria-modal': 'true', 'aria-label': titulo },
-      h('div', { class: 'janela-cab' }, h('h2', null, titulo), h('button', { class: 'bt quieto fechar', type: 'button', 'aria-label': 'Fechar', onclick: fechar }, '×')),
+      h('div', { class: 'janela-cab' }, h('h2', null, titulo), h('button', { class: 'bt quieto fechar', type: 'button', 'aria-label': 'Fechar', onclick: function () { fechar(false); } }, '×')),
       h('div', { class: 'janela-corpo' }, conteudo));
-    const fundo = h('div', { class: 'janela-fundo', onmousedown: function (e) { if (e.target === fundo) fechar(); } }, caixa);
-    const tecla = function (e) { if (e.key === 'Escape') { e.stopPropagation(); fechar(); } };
+    const fundo = h('div', { class: 'janela-fundo', onmousedown: function (e) { if (e.target === fundo) fechar(false); } }, caixa);
+    const tecla = function (e) { if (e.key === 'Escape') { e.stopPropagation(); fechar(false); } };
     document.addEventListener('keydown', tecla, true);
     $('#janelas').appendChild(fundo);
-    janelaAtual = { fundo: fundo, tecla: tecla, foco: quemTinhaFoco, onCleanup: opcoes.onCleanup || null };
+    janelaAtual = { fundo: fundo, tecla: tecla, foco: quemTinhaFoco, onCleanup: opcoes.onCleanup || null, aoFechar: opcoes.aoFechar || null };
+    if (!jaTinha) empurrarHistorico(location.hash || ('#' + (S.aba || 'montar')), 'janela');
     const alvo = caixa.querySelector('[data-foco]') || caixa.querySelector('input,textarea,select,button.primario') || caixa.querySelector('button');
     if (alvo) setTimeout(function () { alvo.focus(); }, 30);
     return caixa;
   }
-  function fecharJanela() {
+  function fecharJanela(semPop) {
     if (!janelaAtual) return;
     const j = janelaAtual;
     janelaAtual = null;
     document.removeEventListener('keydown', j.tecla, true);
     j.fundo.remove();
     if (typeof j.onCleanup === 'function') { try { j.onCleanup(); } catch (e) {} }
+    if (!semPop) voltarHistoricoSilencioso('janela');
     const f = j.foco;
     if (f && f.focus && document.contains(f)) { try { f.focus({ preventScroll: true }); } catch (e) { f.focus(); } }
   }
@@ -90,7 +120,6 @@
 
   /* ───────────── dados: Firebase Firestore (compartilhado), nuvem (Claude) ou local ───────────── */
   const CHAVE = 'slidesmissa1:';
-  const PIN_COORD_PADRAO_HASH = '03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4'; // sha256('1234')
 
   /** SHA-256 puro em JS (funciona em HTTPS, HTTP e arquivo local file://) */
   function sha256Hex(str) {
@@ -146,7 +175,6 @@
     db: null, fb: null, auth: null, usuario: null, perfil: null,
     _unsubPerfil: null, _unsubUsuarios: null,
     downloads: null, _img: new Map(), _ouvintes: [],
-    _coordPinHash: PIN_COORD_PADRAO_HASH, _segExiste: false,
     ouvir: function (fn) { this._ouvintes.push(fn); },
     _avisa: function (tipo) { this._ouvintes.forEach(function (fn) { try { fn(tipo); } catch (e) { console.error(e); } }); }
   };
@@ -187,7 +215,7 @@
 
   function mensagemErro(e) {
     const c = e && (e.code || e.message);
-    if (c === 'PIN_COORD_NECESSARIO') return 'Ação restrita ao Coordenador. Clique em "Coordenador" no topo e digite o PIN.';
+    if (c === 'PIN_COORD_NECESSARIO') return 'Ação restrita a Coordenadores e Administradores. Entre com uma conta autorizada.';
     if (c === 'PIN_MISSA_NECESSARIO') return 'Esta missa está protegida por PIN. Destrave com o PIN ou clique em "Duplicar para mim".';
     if (c === 'CONFLITO_VERSAO') return 'Outro aparelho alterou esta missa há pouco.';
     if (c === 'PIN_CURTO') return 'O PIN precisa ter pelo menos 4 dígitos ou caracteres.';
@@ -218,17 +246,14 @@
       return false;
     }
     try {
-      const reqs = [
+      const r = await Promise.all([
         Dados.fb.collection('itens').get(),
         Dados.fb.collection('missas').get(),
         Dados.fb.doc('config/geral').get()
-      ];
-      if (Dados.usuario) reqs.push(Dados.fb.doc('config/seguranca').get().catch(function () { return null; }));
-      const r = await Promise.all(reqs);
+      ]);
       aplicarSnapItensFb(r[0]);
       aplicarSnapMissasFb(r[1]);
       if (r[2].exists) { Dados.config = JSON.parse(JSON.stringify(r[2].data())); gravarLocal('cache_config', Dados.config); Dados._avisa('config'); }
-      if (r[3] && r[3].exists && r[3].data().coordPinHash) { Dados._coordPinHash = r[3].data().coordPinHash; Dados._segExiste = true; }
       if (Dados.desatualizado) { Dados.desatualizado = false; Dados._avisa('estado'); }
       return true;
     } catch (e) {
@@ -260,38 +285,11 @@
     Dados._avisa('missas');
   }
 
-  Dados.verificarCoord = async function (pin) {
-    if (Dados.modo !== 'firebase') return true;
-    const p = String(pin || '').trim();
-    if (!p) return false;
-    try {
-      const s = await Dados.fb.doc('config/seguranca').get();
-      if (s.exists && s.data().coordPinHash) {
-        Dados._coordPinHash = s.data().coordPinHash;
-        Dados._segExiste = true;
-      }
-    } catch (e) { /* usa o hash atual em memória */ }
-    const ok = hashPin(p) === (Dados._coordPinHash || PIN_COORD_PADRAO_HASH);
-    if (ok && !Dados._segExiste) {
-      Dados.fb.doc('config/seguranca').set({ coordPinHash: Dados._coordPinHash, atualizado: Date.now() }).catch(function () {});
-    }
-    return ok;
-  };
-  Dados.trocarPinCoord = async function (pinAtual, pinNovo) {
-    if (Dados.modo !== 'firebase') return true;
-    if (!(await Dados.verificarCoord(pinAtual))) { const err = new Error('PIN_COORD_NECESSARIO'); err.code = 'PIN_COORD_NECESSARIO'; throw err; }
-    const novo = String(pinNovo || '').trim();
-    if (novo.length < 4) { const err = new Error('PIN_CURTO'); err.code = 'PIN_CURTO'; throw err; }
-    const hNovo = hashPin(novo);
-    await Dados.fb.doc('config/seguranca').set({ coordPinHash: hNovo, atualizado: Date.now() });
-    Dados._coordPinHash = hNovo; Dados._segExiste = true;
-    return true;
-  };
   Dados.verificarPinMissa = async function (id, pin) {
     if (Dados.modo !== 'firebase') return true;
+    if (ehCoordenador()) return true;
     const p = String(pin || '').trim();
     if (!p) return false;
-    if (await Dados.verificarCoord(p)) return true;
     let m = Dados.missas.get(id);
     if (!m || !m.pinHash) {
       const s = await Dados.fb.doc('missas/' + id).get();
@@ -542,9 +540,32 @@
       return { ok: false, dado: null, erro: (e && e.message) || 'rede' };
     }
   };
+  function fsServerTimestamp() {
+    return (window.firebase && window.firebase.firestore && window.firebase.firestore.FieldValue && typeof window.firebase.firestore.FieldValue.serverTimestamp === 'function')
+      ? window.firebase.firestore.FieldValue.serverTimestamp()
+      : Date.now();
+  }
+  function tsParaMs(v) {
+    if (!v) return 0;
+    if (typeof v === 'number') return isFinite(v) ? v : 0;
+    if (typeof v.toMillis === 'function') return v.toMillis();
+    if (typeof v.seconds === 'number') return v.seconds * 1000 + Math.round((v.nanoseconds || 0) / 1e6);
+    if (typeof v === 'string') { const p = Date.parse(v); return isFinite(p) ? p : 0; }
+    return 0;
+  }
+  function agoraMonotonico() {
+    return (typeof performance !== 'undefined' && typeof performance.now === 'function')
+      ? performance.now()
+      : Date.now();
+  }
+
   Dados.publicarPresencaTelaoRest = async function (sala, codigoLocal) {
-    const url = fsRestTelaoUrl(sala);
-    if (!url || typeof fetch !== 'function') return { ok: false, erro: 'no-rest' };
+    const cfg = obterCredenciaisFirebase();
+    if (!cfg || !cfg.projectId || !cfg.apiKey || typeof fetch !== 'function') return { ok: false, erro: 'no-rest' };
+    const s = String(sala || salaPadraoId()).replace(/[^A-Za-z0-9_-]/g, '') || salaPadraoId();
+    const commitUrl = 'https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(cfg.projectId) +
+      '/databases/(default)/documents:commit?key=' + encodeURIComponent(cfg.apiKey);
+    const docName = 'projects/' + cfg.projectId + '/databases/(default)/documents/telao/' + s;
     const headers = { 'Content-Type': 'application/json' };
     if (Dados.usuario && typeof Dados.usuario.getIdToken === 'function') {
       try {
@@ -553,14 +574,22 @@
       } catch (eTok) {}
     }
     const body = JSON.stringify({
-      fields: {
-        ativo: { booleanValue: false },
-        codigoPareamento: { stringValue: String(codigoLocal || '') },
-        telaOnlineEm: { integerValue: String(Date.now()) }
-      }
+      writes: [{
+        update: {
+          name: docName,
+          fields: {
+            ativo: { booleanValue: false },
+            codigoPareamento: { stringValue: String(codigoLocal || '') }
+          }
+        },
+        updateTransforms: [{
+          fieldPath: 'telaOnlineEm',
+          setToServerValue: 'REQUEST_TIME'
+        }]
+      }]
     });
     try {
-      const resp = await fetchComTimeout(url, { method: 'PATCH', headers: headers, body: body }, 6000);
+      const resp = await fetchComTimeout(commitUrl, { method: 'POST', headers: headers, body: body }, 6000);
       if (resp.ok) return { ok: true };
       let msg = 'HTTP ' + resp.status;
       let code = resp.status === 403 ? 'permission-denied' : ('http-' + resp.status);
@@ -574,7 +603,12 @@
   Dados.enviarTelao = async function (sala, estado, merge) {
     if (Dados.modo !== 'firebase' || !Dados.fb) return;
     const s = String(sala || salaPadraoId()).replace(/[^A-Za-z0-9_-]/g, '') || salaPadraoId();
-    const limpo = JSON.parse(JSON.stringify(Object.assign({}, estado || {}, { atualizado: Date.now() })));
+    const base = Object.assign({}, estado || {});
+    const usarHbSrv = base.heartbeat === '__SERVER_TS__' || base.ativo === true;
+    if (base.heartbeat === '__SERVER_TS__') delete base.heartbeat;
+    const limpo = JSON.parse(JSON.stringify(base));
+    limpo.atualizado = fsServerTimestamp();
+    if (usarHbSrv) limpo.heartbeat = fsServerTimestamp();
     if (merge) await Dados.fb.doc('telao/' + s).set(limpo, { merge: true });
     else await Dados.fb.doc('telao/' + s).set(limpo);
   };
@@ -685,7 +719,7 @@
           conectou = true;
           if (Dados.desatualizado) { Dados.desatualizado = false; Dados._avisa('estado'); }
         };
-        let unsubItens = null, unsubMissas = null, unsubGeral = null, unsubSeg = null;
+        let unsubItens = null, unsubMissas = null, unsubGeral = null;
         const anexarOuvintesPrincipais = function (silencioso) {
           if (unsubItens) { try { unsubItens(); } catch (e) {} }
           if (unsubMissas) { try { unsubMissas(); } catch (e) {} }
@@ -715,13 +749,9 @@
               Dados.usuario = userFb || null;
               if (Dados._unsubPerfil) { try { Dados._unsubPerfil(); } catch (e) {} Dados._unsubPerfil = null; }
               if (Dados._unsubUsuarios) { try { Dados._unsubUsuarios(); } catch (e) {} Dados._unsubUsuarios = null; }
-              if (unsubSeg) { try { unsubSeg(); } catch (e) {} unsubSeg = null; }
               Dados.perfil = null;
               Dados.usuarios = new Map();
               if (userFb) {
-                unsubSeg = Dados.fb.doc('config/seguranca').onSnapshot(function (s) {
-                  if (s.exists && s.data().coordPinHash) { Dados._coordPinHash = s.data().coordPinHash; Dados._segExiste = true; }
-                }, function () {});
                 const refP = Dados.fb.doc('usuarios/' + userFb.uid);
                 Dados._unsubPerfil = refP.onSnapshot(function (snap) {
                   if (snap.exists) {
@@ -781,9 +811,7 @@
           Dados.desatualizado = true;
           snapOk.then(function () { marcarOnline(); });
         }
-        if (S.coordPin && hashPin(S.coordPin) !== Dados._coordPinHash) {
-          S.coordPin = ''; gravarSessao('coordPin', null);
-        }
+
         // Reconexão automática ao voltar para o app no iPhone/celular ou quando a internet volta
         let ultimoAcordar = Date.now();
         const reconectarSePreciso = function () {
@@ -951,7 +979,6 @@
   const S = {
     aba: 'montar', ajustesAba: 'slides', mobileMontarVista: 'roteiro',
     missa: null, missaSuja: false, mudancas: 0, slideSel: 0, montada: [],
-    coordPin: lerSessao('coordPin', '') || '',
     pinsMissa: lerSessao('pinsMissa', {}) || {},
     ocultarFixas: !!lerLocal('ocultarFixas', false),
     banco: { categoria: 'musicas', busca: '', parte: '', tempo: '', cifraFiltro: '', sel: '', rascunho: null, sujo: false, modo: 'slides', tomTeste: '' },
@@ -1019,13 +1046,11 @@
   function nomeUsuarioAtual() {
     if (Dados.perfil && Dados.perfil.nome) return Dados.perfil.nome;
     if (Dados.usuario) return Dados.usuario.displayName || Dados.usuario.email || 'Músico';
-    if (S.coordPin) return 'Coordenador';
     return '';
   }
   function papelUsuarioAtual() {
     if (Dados.perfil && Dados.perfil.ativo) return Dados.perfil.papel || 'musico';
     if (Dados.usuario) return 'pendente';
-    if (S.coordPin) return 'coordenador';
     return 'visitante';
   }
   function ehAdmin() {
@@ -1034,13 +1059,11 @@
   }
   function ehCoordenador() {
     if (Dados.modo !== 'firebase') return true;
-    if (Dados.perfil && Dados.perfil.ativo && (Dados.perfil.papel === 'coordenador' || Dados.perfil.papel === 'admin')) return true;
-    return !!S.coordPin;
+    return !!(Dados.perfil && Dados.perfil.ativo && (Dados.perfil.papel === 'coordenador' || Dados.perfil.papel === 'admin'));
   }
   function ehUsuarioAprovado() {
     if (Dados.modo !== 'firebase') return true;
-    if (Dados.perfil && Dados.perfil.ativo && Dados.perfil.papel && Dados.perfil.papel !== 'pendente') return true;
-    return !!S.coordPin;
+    return !!(Dados.perfil && Dados.perfil.ativo && Dados.perfil.papel && Dados.perfil.papel !== 'pendente');
   }
   function missaEhMinha(m) {
     if (!m || !Dados.usuario) return false;
@@ -1108,8 +1131,6 @@
       const p = Dados.perfil || { nome: u.displayName || u.email, email: u.email, papel: 'pendente', ativo: false };
       const papel = p.ativo ? (p.papel || 'musico') : 'pendente';
       const nomesPapel = { admin: 'Administrador', coordenador: 'Coordenador', musico: 'Músico aprovado', pendente: 'Aguardando aprovação' };
-      const podePromover = papel !== 'admin' && !!S.coordPin;
-      const mostrarBotaoPin = papel !== 'admin' && !S.coordPin;
       const wrap = h('div', { class: 'auth-box' },
         h('div', { class: 'auth-card' },
           h('div', { class: 'linha-botoes' },
@@ -1117,57 +1138,27 @@
             h('span', { class: 'badge-papel ' + papel }, nomesPapel[papel] || papel)),
           h('span', { class: 'apagado' }, u.email || p.email || ''),
           papel === 'pendente'
-            ? h('p', { class: 'nota' }, 'Sua conta foi criada! Peça a um Administrador para aprovar em Ajustes → Usuários (ou destrave com o PIN do Coordenador abaixo para se promover a Administrador).')
+            ? h('p', { class: 'nota' }, 'Sua conta foi criada! Peça a um Administrador para aprovar o seu acesso em Ajustes → Usuários.')
             : null),
-        podePromover ? h('button', { class: 'bt primario', type: 'button', onclick: async function () {
-          try {
-            const pinHashAtual = hashPin(S.coordPin);
-            await Dados.atualizarUsuario(u.uid, {
-              nome: p.nome || u.displayName || (u.email ? u.email.split('@')[0] : 'Admin'),
-              email: u.email || '',
-              papel: 'admin',
-              ativo: true,
-              coordPinHash: pinHashAtual
-            });
-            // Limpa o hash temporário do documento de perfil após a promoção (agora a conta já é Admin)
-            try {
-              if (window.firebase && window.firebase.firestore && window.firebase.firestore.FieldValue) {
-                await Dados.fb.doc('usuarios/' + u.uid).update({ coordPinHash: window.firebase.firestore.FieldValue.delete() });
-              }
-            } catch (eLimpa) { /* ok */ }
-            fecharJanela();
-            aviso('Conta promovida a Administrador com sucesso!');
-            mostrarAba();
-          } catch (e) {
-            if (e && e.code === 'permission-denied') {
-              aviso('Sem permissão no Firestore. Publique o arquivo firestore.rules atualizado no Firebase Console e tente novamente.', 'erro');
-            } else {
-              aviso(mensagemErro(e), 'erro');
-            }
-          }
-        } }, '★ Promover minha conta a Administrador') : null,
         h('div', { class: 'linha-botoes fim' },
-          mostrarBotaoPin ? h('button', { class: 'bt', type: 'button', style: 'margin-right:auto', onclick: function () { fecharJanela(); abrirModalCoordenador(function () { abrirModalConta(); }); } }, 'Destravar com PIN Coord.') : null,
           ehAdmin() ? h('button', { class: 'bt', type: 'button', onclick: function () { fecharJanela(); irParaAjustes('usuarios'); } }, 'Gerenciar usuários') : null,
-          ehCoordenador() ? h('button', { class: 'bt', type: 'button', onclick: function () { fecharJanela(); abrirTrocarPinCoord(); } }, 'PIN Coord.') : null,
           h('button', { class: 'bt perigo', type: 'button', onclick: async function () {
             try { if (auth) await auth.signOut(); } catch (e) {}
-            S.coordPin = ''; gravarSessao('coordPin', null);
             fecharJanela(); aviso('Você saiu da conta.'); mostrarAba();
           } }, 'Sair')));
       abrirJanela('Minha conta', wrap);
       return;
     }
 
-    // Não logado: oferece Login com Google, E-mail/Senha, Criar Conta ou PIN legado
+    // Não logado: oferece Login com Google, E-mail/Senha ou Criar Conta
     let modoCadastro = false;
     const cont = h('div', { class: 'auth-box' });
     const desenharAuth = function () {
       limpa(cont);
       if (!auth) {
-        cont.appendChild(h('p', null, 'O módulo de login por e-mail/Google ainda não carregou. Você pode usar o PIN do Coordenador normalmente.'));
+        cont.appendChild(h('p', null, 'O módulo de login ainda não carregou. Confira sua conexão com a internet e recarregue a página.'));
         cont.appendChild(h('div', { class: 'linha-botoes fim' },
-          h('button', { class: 'bt primario', type: 'button', onclick: function () { fecharJanela(); abrirModalCoordenador(); } }, 'Usar PIN do Coordenador')));
+          h('button', { class: 'bt primario', type: 'button', onclick: function () { location.reload(); } }, 'Recarregar página')));
         return;
       }
       const inpNome = h('input', { type: 'text', placeholder: 'Ex.: Pedro Zancanaro', autocomplete: 'name' });
@@ -1209,7 +1200,7 @@
               await Dados.fb.doc('usuarios/' + cred.user.uid).set({ nome: nm, email: em, papel: 'pendente', ativo: false, criado: Date.now() }).catch(function () {});
             }
             fecharJanela();
-            aviso('Conta criada! Aguarde aprovação do Administrador ou promova sua conta com o PIN do Coordenador.');
+            aviso('Conta criada! Aguarde a aprovação de um Administrador em Ajustes → Usuários.');
           } else {
             await auth.signInWithEmailAndPassword(em, se);
             fecharJanela();
@@ -1241,10 +1232,7 @@
           catch (e) { erroEl.textContent = (e && e.message) || 'Erro ao enviar e-mail.'; }
         } }, 'Esqueci a senha') : null,
         h('button', { class: 'bt primario', type: 'button', onclick: enviarEmail }, modoCadastro ? 'Criar conta' : 'Entrar')));
-      cont.appendChild(h('div', { class: 'auth-sep' }, 'acesso legado'));
-      cont.appendChild(h('div', { class: 'linha-botoes fim' },
-        h('button', { class: 'bt mini', type: 'button', onclick: function () { fecharJanela(); abrirModalCoordenador(); } },
-          S.coordPin ? '🔓 Modo Coordenador (PIN ativo)' : '🔒 Entrar só com PIN do Coordenador')));
+
     };
     desenharAuth();
     abrirJanela('Entrar · Controle de Usuários', cont);
@@ -1274,79 +1262,12 @@
     aviso('Cópia criada e vinculada à sua conta!');
   }
 
-  function abrirModalCoordenador(aoDestravar) {
-    if (Dados.modo !== 'firebase') {
-      aviso('O PIN do Coordenador funciona quando o banco online (Firebase) está conectado em Ajustes.');
-      return;
-    }
-    if (S.coordPin) {
-      abrirJanela('Modo Coordenador ativo', h('div', { class: 'pin-form' },
-        h('p', null, 'Você está com acesso de Coordenador neste navegador: pode editar músicas oficiais, ajustar o roteiro da paróquia, restaurar da Lixeira e destravar qualquer missa.'),
-        h('div', { class: 'linha-botoes fim' },
-          h('button', { class: 'bt', type: 'button', onclick: function () { fecharJanela(); abrirTrocarPinCoord(); } }, 'Trocar PIN'),
-          h('button', { class: 'bt perigo', type: 'button', onclick: function () {
-            S.coordPin = ''; gravarSessao('coordPin', null);
-            fecharJanela(); aviso('Modo Coordenador encerrado.'); mostrarAba();
-          } }, 'Sair do modo Coordenador'))));
-      return;
-    }
-    const inp = h('input', { type: 'password', inputmode: 'numeric', class: 'pin-input', placeholder: '••••', autocomplete: 'off', 'data-foco': true });
-    const erroEl = h('p', { class: 'erro' });
-    const entrar = async function () {
-      const pin = inp.value.trim();
-      if (!pin) { erroEl.textContent = 'Digite o PIN.'; inp.focus(); return; }
-      erroEl.textContent = '';
-      try {
-        const ok = await Dados.verificarCoord(pin);
-        if (!ok) { erroEl.textContent = 'PIN incorreto. Tente novamente.'; inp.select(); return; }
-        S.coordPin = pin; gravarSessao('coordPin', pin);
-        fecharJanela(); aviso('Modo Coordenador liberado.');
-        mostrarAba();
-        if (aoDestravar) aoDestravar();
-      } catch (e) { erroEl.textContent = mensagemErro(e); }
-    };
-    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); entrar(); } });
-    abrirJanela('Entrar como Coordenador', h('div', { class: 'pin-form' },
-      h('p', null, 'Digite o PIN dos coordenadores para editar músicas oficiais, alterar ajustes da paróquia ou destravar missas protegidas.'),
-      h('label', { class: 'campo' }, h('span', null, 'PIN do Coordenador'), inp),
-      erroEl,
-      h('div', { class: 'linha-botoes fim' },
-        h('button', { class: 'bt', type: 'button', onclick: fecharJanela }, 'Cancelar'),
-        h('button', { class: 'bt primario', type: 'button', onclick: entrar }, 'Destravar'))));
-  }
-
-  function abrirTrocarPinCoord() {
-    const inpAtual = h('input', { type: 'password', inputmode: 'numeric', class: 'pin-input', value: S.coordPin || '', placeholder: '••••', autocomplete: 'off' });
-    const inpNovo = h('input', { type: 'password', inputmode: 'numeric', class: 'pin-input', placeholder: 'Novo PIN (4+)', autocomplete: 'off', 'data-foco': true });
-    const inpConf = h('input', { type: 'password', inputmode: 'numeric', class: 'pin-input', placeholder: 'Repita o novo PIN', autocomplete: 'off' });
-    const erroEl = h('p', { class: 'erro' });
-    const salvar = async function () {
-      const a = inpAtual.value.trim(), n = inpNovo.value.trim(), c = inpConf.value.trim();
-      if (n.length < 4) { erroEl.textContent = 'O novo PIN precisa ter pelo menos 4 caracteres.'; inpNovo.focus(); return; }
-      if (n !== c) { erroEl.textContent = 'Os dois novos PINs não conferem.'; inpConf.focus(); return; }
-      erroEl.textContent = '';
-      try {
-        await Dados.trocarPinCoord(a, n);
-        S.coordPin = n; gravarSessao('coordPin', n);
-        fecharJanela(); aviso('PIN do Coordenador atualizado.');
-      } catch (e) { erroEl.textContent = mensagemErro(e); }
-    };
-    abrirJanela('Trocar PIN do Coordenador', h('div', { class: 'pin-form' },
-      h('label', { class: 'campo' }, h('span', null, 'PIN atual'), inpAtual),
-      h('label', { class: 'campo' }, h('span', null, 'Novo PIN'), inpNovo),
-      h('label', { class: 'campo' }, h('span', null, 'Confirmar novo PIN'), inpConf),
-      erroEl,
-      h('div', { class: 'linha-botoes fim' },
-        h('button', { class: 'bt', type: 'button', onclick: fecharJanela }, 'Cancelar'),
-        h('button', { class: 'bt primario', type: 'button', onclick: salvar }, 'Salvar novo PIN'))));
-  }
-
   function abrirDestravarMissa(m, aoDestravar) {
     const inp = h('input', { type: 'password', inputmode: 'numeric', class: 'pin-input', placeholder: '••••', autocomplete: 'off', 'data-foco': true });
     const erroEl = h('p', { class: 'erro' });
     const tentar = async function () {
       const pin = inp.value.trim();
-      if (!pin) { erroEl.textContent = 'Digite o PIN da missa (ou do Coordenador).'; inp.focus(); return; }
+      if (!pin) { erroEl.textContent = 'Digite o PIN da missa.'; inp.focus(); return; }
       erroEl.textContent = '';
       try {
         const ok = await Dados.verificarPinMissa(m.id, pin);
@@ -1358,7 +1279,7 @@
     };
     inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); tentar(); } });
     abrirJanela('Destravar missa', h('div', { class: 'pin-form' },
-      h('p', null, 'Digite o PIN escolhido por quem montou "' + (m.titulo || 'esta missa') + '" (o PIN do Coordenador também destrava).'),
+      h('p', null, 'Digite o PIN escolhido por quem montou "' + (m.titulo || 'esta missa') + '".'),
       h('label', { class: 'campo' }, h('span', null, 'PIN da missa'), inp),
       erroEl,
       h('div', { class: 'linha-botoes fim' },
@@ -1818,20 +1739,54 @@
 
   const estadoSalvo = { texto: '' };
   function marcaSalvo(t) { estadoSalvo.texto = t; const el = $('#m-salvo'); if (el) el.textContent = t; }
+  function guardarRascunhoLocalMissa(m) {
+    if (!m || !m.id) return;
+    try {
+      gravarLocal('rascunho_missa', {
+        id: m.id,
+        missa: JSON.parse(JSON.stringify(m)),
+        salvoLocalEm: Date.now()
+      });
+    } catch (e) { /* ok */ }
+  }
+  function lerRascunhoLocalMissa() {
+    const r = lerLocal('rascunho_missa', null);
+    return (r && r.id && r.missa) ? r : null;
+  }
+  function limparRascunhoLocalMissa(idEsperado) {
+    try {
+      if (idEsperado) {
+        const atual = lerRascunhoLocalMissa();
+        if (atual && atual.id !== idEsperado) return;
+      }
+      localStorage.removeItem(CHAVE + 'rascunho_missa');
+    } catch (e) { /* ok */ }
+  }
   const salvarMissaDepois = adia(async function () {
     if (!S.missa || !S.missaSuja || !podeEditarMissa(S.missa)) return;
-    if (missaVazia(S.missa) && !Dados.missas.has(S.missa.id)) { S.missaSuja = false; return; }
+    if (missaVazia(S.missa) && !Dados.missas.has(S.missa.id)) {
+      S.missaSuja = false;
+      limparRascunhoLocalMissa(S.missa.id);
+      return;
+    }
     const copia = JSON.parse(JSON.stringify(S.missa));
     const versao = S.mudancas;
+    guardarRascunhoLocalMissa(copia);
     try {
       const salva = await Dados.salvarMissa(copia);
-      if (S.mudancas === versao) S.missaSuja = false; else salvarMissaDepois();
       if (S.missa && S.missa.id === copia.id) S.missa.atualizado = (salva && salva.atualizado) || Date.now();
+      if (S.mudancas === versao) {
+        S.missaSuja = false;
+        limparRascunhoLocalMissa(copia.id);
+      } else {
+        guardarRascunhoLocalMissa(S.missa);
+        salvarMissaDepois();
+      }
       try { localStorage.setItem(CHAVE + 'aberta', S.missa.id); } catch (e) { /* sem lembrança neste navegador */ }
       marcaSalvo('Salva às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
     } catch (e) {
-      marcaSalvo('Não salvou');
       if (e && e.code === 'CONFLITO_VERSAO') {
+        marcaSalvo('Conflito de versão');
         await Dados.sincronizar(true);
         const rem = Dados.missas.get(copia.id);
         abrirJanela('Esta missa foi alterada em outro aparelho', h('div', { class: 'confirma' },
@@ -1839,6 +1794,8 @@
           h('div', { class: 'linha-botoes fim' },
             h('button', { class: 'bt', type: 'button', onclick: function () {
               fecharJanela();
+              limparRascunhoLocalMissa(copia.id);
+              S.missaSuja = false;
               if (rem) abrirMissa(rem);
             } }, 'Carregar versão mais nova'),
             h('button', { class: 'bt primario', type: 'button', onclick: async function () {
@@ -1846,19 +1803,27 @@
               try {
                 const s2 = await Dados.salvarMissa(copia, { forcar: true });
                 if (S.missa && S.missa.id === copia.id) S.missa.atualizado = (s2 && s2.atualizado) || Date.now();
-                S.missaSuja = false;
+                if (S.mudancas === versao) {
+                  S.missaSuja = false;
+                  limparRascunhoLocalMissa(copia.id);
+                } else {
+                  guardarRascunhoLocalMissa(S.missa);
+                  salvarMissaDepois();
+                }
                 marcaSalvo('Salva às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
                 aviso('Sua versão foi salva.');
               } catch (e2) { aviso(mensagemErro(e2), 'erro'); }
             } }, 'Manter a minha versão'))));
         return;
       }
-      aviso(mensagemErro(e), 'erro');
+      marcaSalvo((typeof navigator !== 'undefined' && navigator.onLine === false) ? 'Salva neste aparelho (sem internet)' : 'Rascunho local · tentando novamente');
+      aviso(mensagemErro(e) + ' Suas alterações continuam guardadas neste aparelho e serão enviadas quando a conexão voltar.', 'erro');
     }
   }, 1400);
   function missaMudou() {
     if (!podeEditarMissa(S.missa)) { marcaSalvo('Visualização (não altera a original)'); return; }
     S.missaSuja = true; S.mudancas++;
+    guardarRascunhoLocalMissa(S.missa);
     marcaSalvo('Salvando…'); salvarMissaDepois();
   }
 
@@ -2369,10 +2334,10 @@
     const itAtual = Dados.itens.get(item.id) || item;
     if (!podeEditarItem(itAtual)) {
       abrirJanela('Cifra · ' + (itAtual.titulo || 'Sem nome'), h('div', { class: 'confirma' },
-        h('p', null, '★ Este item é oficial da paróquia. Entre como Coordenador para adicionar ou alterar a cifra dele.'),
+        h('p', null, '★ Este item é oficial da paróquia. Somente Coordenadores e Administradores podem adicionar ou alterar a cifra dele.'),
         h('div', { class: 'linha-botoes fim' },
           h('button', { class: 'bt', type: 'button', onclick: fecharJanela }, 'Fechar'),
-          h('button', { class: 'bt primario', type: 'button', onclick: function () { fecharJanela(); abrirModalCoordenador(function () { abrirCifraDoItem(itAtual, aoSalvar); }); } }, 'Entrar como Coordenador'))));
+          !Dados.usuario ? h('button', { class: 'bt primario', type: 'button', onclick: function () { fecharJanela(); abrirModalConta(); } }, 'Entrar na minha conta') : null)));
       return;
     }
     const st = {
@@ -2588,8 +2553,8 @@
   let cadernoAtivo = null;
   function abrirCadernoCifras() {
     const m = S.missa; if (!m) return;
-    if (cadernoAtivo) cadernoAtivo.fechar();
-    fecharJanela();
+    if (cadernoAtivo) cadernoAtivo.fechar(true);
+    fecharJanela(true);
     const op = S.cifrasOp;
     if (!op.vista || (op.vista !== 'a4' && op.vista !== 'split')) op.vista = 'a4';
     if (typeof op.indice !== 'boolean') op.indice = true;
@@ -2679,13 +2644,14 @@
       return base;
     };
 
-    const fechar = function () {
+    const fechar = function (semPop) {
       window.removeEventListener('resize', aoResizeCaderno);
       document.removeEventListener('keydown', aoTeclaCaderno, true);
       raiz.remove();
       document.documentElement.classList.remove('palco-aberto');
       document.body.classList.remove('palco-aberto');
       cadernoAtivo = null;
+      if (!semPop) voltarHistoricoSilencioso('caderno');
       if (quemTinhaFoco && quemTinhaFoco.focus && document.contains(quemTinhaFoco)) {
         try { quemTinhaFoco.focus({ preventScroll: true }); } catch (e) { quemTinhaFoco.focus(); }
       }
@@ -2964,11 +2930,12 @@
     document.body.classList.add('palco-aberto');
     document.body.appendChild(raiz);
     cadernoAtivo = { fechar: fechar };
+    empurrarHistorico(location.hash || ('#' + (S.aba || 'montar')), 'caderno');
   }
 
   function editarItemNoBanco(id, modo) {
     S.aba = 'banco';
-    try { if (location.hash !== '#banco') history.replaceState(null, '', '#banco'); } catch (e) { location.hash = 'banco'; }
+    if (location.hash !== '#banco') empurrarHistorico('#banco', 'aba', { aba: 'banco' });
     const it = Dados.itens.get(id);
     if (it) {
       S.banco.categoria = categoriaDaParte(it.parte || 'outro');
@@ -3036,19 +3003,64 @@
     return String(1000 + Math.floor(Math.random() * 9000));
   }
 
-  function salaEstaAoVivo(d) {
-    if (!d || !d.ativo) return false;
-    const ref = Number(d.heartbeat || d.atualizado || 0);
-    if (!ref) return true;
-    const diff = Date.now() - ref;
-    return diff > -600000 && diff < 90000;
+  const _telaoVivoTrack = new Map();
+  const _telaoOciosoTrack = new Map();
+  function atualizarRastroVivo(salaId, d) {
+    const k = String(salaId || (d && d.sala) || '__padrao__');
+    const agora = agoraMonotonico();
+    if (!d || !d.ativo) {
+      _telaoVivoTrack.delete(k);
+      return null;
+    }
+    const hb = tsParaMs(d.heartbeat || d.atualizado);
+    const em = String(d.emissorId || '');
+    const sq = typeof d.seq === 'number' ? d.seq : -1;
+    const prev = _telaoVivoTrack.get(k);
+    if (!prev) {
+      const reg = { hb: hb, em: em, sq: sq, mudouEm: agora };
+      _telaoVivoTrack.set(k, reg);
+      return reg;
+    }
+    if (hb !== prev.hb || em !== prev.em || sq !== prev.sq) {
+      prev.hb = hb;
+      prev.em = em;
+      prev.sq = sq;
+      prev.mudouEm = agora;
+    }
+    return prev;
   }
-  function telaoEstaOnline(d) {
-    if (!d || salaEstaAoVivo(d)) return false;
-    const ts = Number(d.telaOnlineEm || 0);
-    if (!ts || !d.codigoPareamento) return false;
+  function salaEstaAoVivo(d, salaId) {
+    if (!d || !d.ativo) {
+      if (salaId) _telaoVivoTrack.delete(String(salaId));
+      return false;
+    }
+    const reg = atualizarRastroVivo(salaId, d);
+    if (!reg) return false;
+    return (agoraMonotonico() - reg.mudouEm) < 90000;
+  }
+  function codigoOciosoRecente(d, salaId, limiteMs) {
+    if (!d || d.ativo || !d.codigoPareamento) return false;
+    const lim = limiteMs || 60000;
+    const ts = tsParaMs(d.telaOnlineEm);
+    if (!ts) return false;
+    const k = String(salaId || '__padrao__');
+    const agora = agoraMonotonico();
+    const prev = _telaoOciosoTrack.get(k);
+    if (!prev) {
+      _telaoOciosoTrack.set(k, { ts: ts, cod: String(d.codigoPareamento), vistoEm: agora, mudouEm: 0 });
+    } else if (prev.ts !== ts || prev.cod !== String(d.codigoPareamento)) {
+      prev.ts = ts;
+      prev.cod = String(d.codigoPareamento);
+      prev.mudouEm = agora;
+    }
+    const cur = _telaoOciosoTrack.get(k);
+    if (cur && cur.mudouEm > 0 && (agora - cur.mudouEm) < lim) return true;
     const diff = Date.now() - ts;
-    return diff > -600000 && diff < 210000;
+    return diff > -600000 && diff < lim;
+  }
+  function telaoEstaOnline(d, salaId) {
+    if (!d || salaEstaAoVivo(d, salaId)) return false;
+    return codigoOciosoRecente(d, salaId, 210000);
   }
 
   function elTelaEspera(titulo, subtitulo, salaNome, codigoPin) {
@@ -3100,9 +3112,9 @@
   }
 
   function abrirTelaoRemoto(sala) {
-    if (cadernoAtivo) cadernoAtivo.fechar();
-    if (palcoAtivo) palcoAtivo.fechar();
-    if (remotoAtivo) remotoAtivo.fechar();
+    if (cadernoAtivo) cadernoAtivo.fechar(true);
+    if (palcoAtivo) palcoAtivo.fechar(true);
+    if (remotoAtivo) remotoAtivo.fechar(true);
     if (Dados.modo !== 'firebase' || !Dados.fb) {
       limparUrlTelao();
       aviso('O Telão Remoto precisa do banco online (Firebase) conectado.', 'erro');
@@ -3121,7 +3133,7 @@
     }
     const salaNorm = salaAchada.id;
     const salaNome = salaAchada.nome;
-    const codigoLocal = gerarCodigoPareamento();
+    let codigoLocal = gerarCodigoPareamento();
     try {
       const alvoHash = '#telao/' + salaNorm;
       const temQueryTelao = /[?&]telao(?:=|&|$)/i.test(location.search || '');
@@ -3129,10 +3141,12 @@
         const url = new URL(location.href);
         url.searchParams.delete('telao');
         url.hash = alvoHash;
-        history.replaceState(null, '', url.pathname + url.search + url.hash);
+        empurrarHistorico(url.pathname + url.search + url.hash, 'telao', { sala: salaNorm });
+      } else if (!(history.state && history.state.tipo === 'telao')) {
+        empurrarHistorico(alvoHash, 'telao', { sala: salaNorm });
       }
     } catch (e) {
-      try { history.replaceState(null, '', '#telao/' + salaNorm); } catch (e2) {}
+      empurrarHistorico('#telao/' + salaNorm, 'telao', { sala: salaNorm });
     }
 
     let overscan = Number(lerLocal('telaoOverscan', 100));
@@ -3215,10 +3229,12 @@
     let ultimoDado = null;
     let recebeuPrimeiroSnap = false;
     let publicandoPresenca = false;
-    let pubIniTs = 0;
-    let ultimaPubOkTs = 0;
+    let pubIniPerf = -999999;
+    let ultimaPubOkPerf = -999999;
     let presencaOk = false;
-    let ultimoPushSdk = 0;
+    let sdkConectado = false;
+    let ultimoPushSdkPerf = -999999;
+    let ultimaConsultaRestPerf = -999999;
     let consultandoRest = false;
     let ultimoEmissor = '', ultimoSeq = -1;
     let ultimaChaveRender = '';
@@ -3237,18 +3253,19 @@
 
     const publicarPresencaOciosa = async function (forcar) {
       if (fechou || !recebeuPrimeiroSnap) return;
-      if (ultimoDado && salaEstaAoVivo(ultimoDado)) return;
-      const agora = Date.now();
-      if (publicandoPresenca && !forcar && (agora - pubIniTs < 8000)) return;
+      if (ultimoDado && salaEstaAoVivo(ultimoDado, salaNorm)) return;
+      const agora = agoraMonotonico();
+      if (publicandoPresenca && !forcar && (agora - pubIniPerf < 8000)) return;
+      if (!forcar && (agora - ultimaPubOkPerf < 20000)) return;
       publicandoPresenca = true;
-      pubIniTs = agora;
+      pubIniPerf = agora;
       try {
-        // 1) Publica direto via HTTPS REST (imune a WebChannel/LongPolling travado no Safari/celular)
+        // 1) Publica direto via HTTPS REST :commit com REQUEST_TIME (imune a WebChannel travado e relógio errado)
         const rRest = await Dados.publicarPresencaTelaoRest(salaNorm, codigoLocal);
-        if (fechou || (ultimoDado && salaEstaAoVivo(ultimoDado))) return;
+        if (fechou || (ultimoDado && salaEstaAoVivo(ultimoDado, salaNorm))) return;
         if (rRest && rRest.ok) {
           presencaOk = true;
-          ultimaPubOkTs = Date.now();
+          ultimaPubOkPerf = agoraMonotonico();
           atualizarStatusOcioso('');
           return;
         }
@@ -3259,13 +3276,13 @@
               Dados.fb.doc('telao/' + salaNorm).set({
                 ativo: false,
                 codigoPareamento: codigoLocal,
-                telaOnlineEm: Date.now()
+                telaOnlineEm: fsServerTimestamp()
               }),
               espera(5000).then(function () { throw new Error('timeout-sdk'); })
             ]);
-            if (fechou || (ultimoDado && salaEstaAoVivo(ultimoDado))) return;
+            if (fechou || (ultimoDado && salaEstaAoVivo(ultimoDado, salaNorm))) return;
             presencaOk = true;
-            ultimaPubOkTs = Date.now();
+            ultimaPubOkPerf = agoraMonotonico();
             atualizarStatusOcioso('');
             return;
           } catch (eSdk) {
@@ -3289,10 +3306,11 @@
 
     const desenharEstado = function (d, doServidor, viaSdk) {
       if (fechou) return;
+      const agora = agoraMonotonico();
       if (doServidor) recebeuPrimeiroSnap = true;
-      if (viaSdk) ultimoPushSdk = Date.now();
+      if (viaSdk) { sdkConectado = true; ultimoPushSdkPerf = agora; }
       ultimoDado = d;
-      const vivo = salaEstaAoVivo(d);
+      const vivo = salaEstaAoVivo(d, salaNorm);
       if (vivo && d.emissorId && typeof d.seq === 'number') {
         if (d.emissorId === ultimoEmissor && d.seq < ultimoSeq) return;
         ultimoEmissor = d.emissorId;
@@ -3303,6 +3321,17 @@
       }
       const usarFade = d && typeof d.transicaoSuave === 'boolean' ? d.transicaoSuave : (estilo().transicaoSuave !== false);
       if (!vivo) {
+        // C3: se já existe outro telão ativo nesta sala (< 60s), adota o mesmo código em vez de sobrescrever
+        const codRecente = codigoOciosoRecente(d, salaNorm, 60000);
+        if (doServidor && d && !d.ativo && d.codigoPareamento && codRecente) {
+          const codRem = String(d.codigoPareamento);
+          if (codRem !== codigoLocal) {
+            codigoLocal = codRem;
+          }
+          presencaOk = true;
+          ultimaPubOkPerf = agora;
+          atualizarStatusOcioso('');
+        }
         const pinExibir = estilo().exigirPareamento !== false ? codigoLocal : '';
         const chOciosa = 'ocioso|' + (estilo().msgEspera || '') + '|' + pinExibir;
         if (chOciosa !== ultimaChaveRender) {
@@ -3310,9 +3339,9 @@
           montarComFade(elTelaEspera(estilo().msgEspera || paroquia().nome || PAROQUIA_PADRAO.nome, salaNome + ' · Telão pronto', salaNome, pinExibir), usarFade);
         }
         if (recebeuPrimeiroSnap) {
-          const precisaPublicar = !d || d.ativo || d.codigoPareamento !== codigoLocal || !d.telaOnlineEm || (Date.now() - Number(d.telaOnlineEm) > 22000) || (Date.now() - ultimaPubOkTs > 22000);
+          const precisaPublicar = (!d || d.ativo || d.codigoPareamento !== codigoLocal || !codRecente) && (agora - ultimaPubOkPerf >= 20000);
           if (precisaPublicar) publicarPresencaOciosa(false);
-          else { presencaOk = true; atualizarStatusOcioso(''); }
+          else if (d && !d.ativo && d.codigoPareamento === codigoLocal) { presencaOk = true; atualizarStatusOcioso(''); }
         } else {
           atualizarStatusOcioso('conectando…');
         }
@@ -3354,12 +3383,13 @@
     const consultarServidorRest = async function (forcarPub) {
       if (fechou || consultandoRest) return;
       consultandoRest = true;
+      ultimaConsultaRestPerf = agoraMonotonico();
       try {
         const res = await Dados.lerTelaoRest(salaNorm);
         if (fechou) return;
         if (res && res.ok) {
           desenharEstado(res.dado, true, false);
-          if (forcarPub && !(res.dado && salaEstaAoVivo(res.dado))) {
+          if (forcarPub && !(res.dado && salaEstaAoVivo(res.dado, salaNorm))) {
             publicarPresencaOciosa(true);
           }
         } else if (!recebeuPrimeiroSnap) {
@@ -3407,25 +3437,32 @@
       console.warn('ouvirTelao sdk', e);
     });
 
-    // Watchdog inteligente (a cada 2,5s):
-    // - Enquanto ocioso: verifica via REST se alguém começou a transmitir + renova presença a cada 20s
-    // - Enquanto ao vivo: se o stream SDK estiver mudo >12s (comum no Safari/iPhone), mantém sincronizado via REST!
-    let tickSync = 0;
+    // Watchdog inteligente (C3/C4):
+    // - Enquanto ocioso: com SDK tempo real ativo, consulta REST a cada 15s (economia de leituras) e renova presença no máx. a cada 20s
+    // - Enquanto ao vivo: mede os 90s pelo relógio local (performance.now()) e usa REST só se o stream SDK ficar mudo >15s
     const intPresenca = setInterval(function () {
       if (fechou) return;
-      tickSync++;
-      const vivo = !!(ultimoDado && salaEstaAoVivo(ultimoDado));
+      const agora = agoraMonotonico();
+      const estavaAtivoDoc = !!(ultimoDado && ultimoDado.ativo);
+      const vivo = !!(ultimoDado && salaEstaAoVivo(ultimoDado, salaNorm));
       if (!recebeuPrimeiroSnap) {
         consultarServidorRest(false);
         return;
       }
+      if (estavaAtivoDoc && !vivo) {
+        desenharEstado(ultimoDado, true, false);
+        return;
+      }
       if (!vivo) {
-        consultarServidorRest(false);
-        if (tickSync % 8 === 0 || !presencaOk || (Date.now() - ultimaPubOkTs > 22000)) {
+        const intervaloRest = sdkConectado ? 15000 : 5000;
+        if (agora - ultimaConsultaRestPerf >= intervaloRest) {
+          consultarServidorRest(false);
+        }
+        if (!presencaOk || (agora - ultimaPubOkPerf >= 20000)) {
           publicarPresencaOciosa(false);
         }
       } else {
-        if (Date.now() - ultimoPushSdk > 12000) {
+        if ((agora - ultimoPushSdkPerf > 15000) && (agora - ultimaConsultaRestPerf >= 5000)) {
           consultarServidorRest(false);
         }
       }
@@ -3438,7 +3475,7 @@
     };
     document.addEventListener('keydown', aoTecla, true);
 
-    const fechar = function () {
+    const fechar = function (semPop) {
       fechou = true;
       clearTimeout(tIdle);
       clearTimeout(tInitServer);
@@ -3457,7 +3494,8 @@
       try { if (wakeLock) wakeLock.release(); } catch (e) { /* ok */ }
       raiz.remove();
       remotoAtivo = null;
-      if (location.hash.indexOf('#telao') === 0 || /[?&]telao(?:=|&|$)/i.test(location.search || '')) limparUrlTelao();
+      if (!semPop) voltarHistoricoSilencioso('telao');
+      else if (location.hash.indexOf('#telao') === 0 || /[?&]telao(?:=|&|$)/i.test(location.search || '')) limparUrlTelao();
     };
 
     document.body.appendChild(raiz);
@@ -3467,9 +3505,9 @@
   let palcoAtivo = null;
   function abrirModoPalco(opcoesPalco) {
     opcoesPalco = (opcoesPalco && typeof opcoesPalco === 'object' && !('target' in opcoesPalco)) ? opcoesPalco : {};
-    if (remotoAtivo) { remotoAtivo.fechar(); }
-    if (cadernoAtivo) { cadernoAtivo.fechar(); }
-    if (palcoAtivo) { palcoAtivo.fechar(); }
+    if (remotoAtivo) { remotoAtivo.fechar(true); }
+    if (cadernoAtivo) { cadernoAtivo.fechar(true); }
+    if (palcoAtivo) { palcoAtivo.fechar(true); }
     let m = S.missa; if (!m) return;
     if (S.missaSuja && !opcoesPalco.demoTour) salvarMissaDepois.agora();
     let montada = C.montarMissa(m.titulo, partesDaMissa(m), estiloDaMissa());
@@ -3712,7 +3750,7 @@
         titulo: m.titulo || 'Missa',
         operadorUid: Dados.usuario ? Dados.usuario.uid : '',
         operadorNome: nomeOperadorAtual(),
-        heartbeat: Date.now(),
+        heartbeat: '__SERVER_TS__',
         idx: st.idx,
         total: montada.length,
         parte: cur ? cur.parte : '',
@@ -3849,14 +3887,24 @@
       if (st.transmitindo) {
         falhasRemoto = 0;
         clearTimeout(tRetryRemoto);
-        st.inicioTx = Date.now();
-        st.unsubTx = Dados.ouvirTelao(st.salaAtual, function (d) {
-          if (!st.transmitindo || !d) return;
-          if (d.emissorId === st.emissorId) {
+        st.inicioTxPerf = agoraMonotonico();
+        st.txConfirmouProprio = false;
+        st.unsubTx = Dados.ouvirTelao(st.salaAtual, function (d, meta) {
+          if (!st.transmitindo || !d || (meta && meta.fromCache)) return;
+          if (d.ativo && d.emissorId === st.emissorId) {
+            st.txConfirmouProprio = true;
             st.txConfirmadoIdx = Number(d.idx);
             st.txConfirmadoBlk = !!d.blackout;
             atualizarContadorAr();
-          } else if (d.ativo && d.emissorId && (d.atualizado || 0) > st.inicioTx + 600) {
+          } else if (!d.ativo && (st.txConfirmouProprio || (agoraMonotonico() - st.inicioTxPerf > 3500))) {
+            st.transmitindo = false;
+            st.pendenteRemoto = false;
+            encerrarOuvinteTx();
+            atualizarBotoesRemoto();
+            elAvisoVivo.className = 'palco-aviso-vivo erro';
+            elAvisoVivo.textContent = '⚠️ A transmissão para ' + nomeDaSala(st.salaAtual) + ' foi desativada no servidor. Clique em "Transmitir Telão" para retomar.';
+            aviso('Atenção: a transmissão para ' + nomeDaSala(st.salaAtual) + ' foi interrompida no servidor!', 'erro');
+          } else if (d.ativo && d.emissorId && d.emissorId !== st.emissorId && (st.txConfirmouProprio || (agoraMonotonico() - st.inicioTxPerf > 1500))) {
             st.transmitindo = false;
             st.pendenteRemoto = false;
             encerrarOuvinteTx();
@@ -3866,7 +3914,7 @@
         });
         st.heartbeatInt = setInterval(function () {
           if (!st.transmitindo) return;
-          Dados.enviarTelao(st.salaAtual, { heartbeat: Date.now() }, true).catch(function () {});
+          Dados.enviarTelao(st.salaAtual, { heartbeat: '__SERVER_TS__' }, true).catch(function () {});
         }, 15000);
         agendarEnvioRemoto();
         aviso('Transmitindo ao vivo para ' + nomeDaSala(st.salaAtual) + '!');
@@ -3902,7 +3950,7 @@
 
       // Se for "seguir" e houver apenas 1 sala ao vivo, conecta direto sem clique extra
       if (intencao === 'seguir') {
-        const vivas = estados.filter(function (x) { return salaEstaAoVivo(x.dado); });
+        const vivas = estados.filter(function (x) { return salaEstaAoVivo(x.dado, x.sala.id); });
         if (vivas.length === 1) {
           fecharJanela();
           alternarSeguir(true, vivas[0].sala.id);
@@ -3919,10 +3967,10 @@
         }
         const d = item.dado;
         const sl = item.sala;
-        const ocupada = salaEstaAoVivo(d) && d.emissorId !== st.emissorId;
+        const ocupada = salaEstaAoVivo(d, sl.id) && d.emissorId !== st.emissorId;
         const mesmoOperador = !!(ocupada && d && d.operadorUid && Dados.usuario && d.operadorUid === Dados.usuario.uid);
         const podeAssumir = ehAdmin() || mesmoOperador;
-        const pinTela = (!ocupada && telaoEstaOnline(d)) ? String(d.codigoPareamento) : '';
+        const pinTela = (!ocupada && telaoEstaOnline(d, sl.id)) ? String(d.codigoPareamento) : '';
         const precisaPin = estilo().exigirPareamento !== false && !!pinTela && st.codigosPareados[sl.id] !== pinTela;
 
         if (!ocupada && !precisaPin) {
@@ -3978,8 +4026,8 @@
         limpa(lista);
         estados.forEach(function (item) {
           const sl = item.sala, d = item.dado;
-          const ocupada = salaEstaAoVivo(d) && d.emissorId !== st.emissorId;
-          const telaPronta = !ocupada && telaoEstaOnline(d);
+          const ocupada = salaEstaAoVivo(d, sl.id) && d.emissorId !== st.emissorId;
+          const telaPronta = !ocupada && telaoEstaOnline(d, sl.id);
           const cls = ocupada ? ' ocupada' : (telaPronta ? ' online' : '');
           const badge = ocupada
             ? h('span', { class: 'sala-badge ocupada' }, h('i', { class: 'sala-dot' }), 'Ao vivo · ' + (d.operadorNome || 'Em uso'))
@@ -4102,7 +4150,7 @@
       let segEmissor = '', segSeq = -1, ultimoPushSeg = 0, buscandoRestSeg = false;
 
       const aplicarDadoSeguir = function (d, viaSdk) {
-        if (!st.seguindo || !d || !salaEstaAoVivo(d) || d.emissorId === st.emissorId) return;
+        if (!st.seguindo || !d || !salaEstaAoVivo(d, st.salaAtual) || d.emissorId === st.emissorId) return;
         if (viaSdk) ultimoPushSeg = Date.now();
         if (d.emissorId && typeof d.seq === 'number') {
           if (d.emissorId === segEmissor && d.seq <= segSeq) return;
@@ -4736,7 +4784,7 @@
       }
     };
 
-    const fechar = function () {
+    const fechar = function (semPop) {
       pararRolagem();
       clearInterval(st.relogioInt);
       clearTimeout(tRetryRemoto);
@@ -4756,6 +4804,7 @@
       document.documentElement.classList.remove('palco-aberto');
       document.body.classList.remove('palco-aberto');
       palcoAtivo = null;
+      if (!semPop) voltarHistoricoSilencioso('palco');
       if (S.aba === 'montar') { desenharRoteiro(); selecionarSlide(S.slideSel); }
     };
 
@@ -4766,7 +4815,8 @@
     document.body.classList.add('palco-aberto');
     document.body.appendChild(el);
     document.body.appendChild(capaPe);
-    palcoAtivo = { fechar: fechar, irSlide: irSlide, abrirTelao: abrirTelao };
+    palcoAtivo = { fechar: fechar, irSlide: irSlide, abrirTelao: abrirTelao, estaTransmitindo: function () { return !!st.transmitindo; } };
+    empurrarHistorico(location.hash || ('#' + (S.aba || 'montar')), 'palco');
     atualizarTelaPalco();
     atualizarBotoesRemoto();
     if (opcoesPalco.abrirSeletorSeguir && podeRemoto) abrirModalSalaPalco('seguir');
@@ -4781,7 +4831,7 @@
     const raiz = h('section', { class: 'montar mob-v-' + vistaMob });
     const vazioBanco = Dados.itens.size === 0;
     const travada = !podeEditarMissa(m);
-    const visitante = Dados.modo === 'firebase' && !Dados.usuario && !S.coordPin;
+    const visitante = Dados.modo === 'firebase' && !Dados.usuario;
     const pendente = Dados.modo === 'firebase' && Dados.usuario && (!Dados.perfil || !Dados.perfil.ativo);
     const deOutroUsuario = !visitante && !pendente && travada && !!m.criadoPor && (!Dados.usuario || m.criadoPor !== Dados.usuario.uid);
 
@@ -5485,15 +5535,19 @@
     aplicarCor(); mostrarAba();
     const t = $('#m-titulo'); if (t) t.focus();
   }
-  function abrirMissa(m) {
+  function abrirMissa(m, semPush) {
     if (S.missaSuja) salvarMissaDepois.agora();
     S.missa = JSON.parse(JSON.stringify(m)); S.missa.escolhas = S.missa.escolhas || {}; S.missa.ativos = S.missa.ativos || {}; S.missa.tons = S.missa.tons || {}; S.missa.extras = Array.isArray(S.missa.extras) ? S.missa.extras : [];
     S.slideSel = 0; S.missaSuja = false; marcaSalvo('');
     try { localStorage.setItem(CHAVE + 'aberta', m.id); } catch (e) { /* ok */ }
-    if (Dados.modo === 'firebase' && Dados.missas.has(m.id)) {
-      try { if (location.hash.indexOf('#missa/') === 0) history.replaceState(null, '', '#missa/' + encodeURIComponent(m.id)); } catch (e) {}
+    aplicarCor(); S.aba = 'montar';
+    if (!semPush) {
+      const hM = (Dados.modo === 'firebase' && Dados.missas.has(m.id) && location.hash.indexOf('#missa/') === 0)
+        ? ('#missa/' + encodeURIComponent(m.id))
+        : '#montar';
+      empurrarHistorico(hM, 'missa', { aba: 'montar', missaId: m.id });
     }
-    aplicarCor(); S.aba = 'montar'; mostrarAba();
+    mostrarAba();
   }
   function abrirMissasAnteriores(filtroInicial) {
     const todas = Array.from(Dados.missas.values()).sort(function (a, b) { return (b.data || '').localeCompare(a.data || '') || (b.atualizado || 0) - (a.atualizado || 0); });
@@ -5628,8 +5682,8 @@
           previa.appendChild(elCifraPre(it.cifra));
         } else if (!podeEditarItem(it)) {
           previa.appendChild(h('div', { class: 'faixa-trava' },
-            h('div', null, '★ Item oficial da paróquia. Entre como Coordenador para adicionar ou editar a cifra.'),
-            h('button', { class: 'bt primario mini', type: 'button', onclick: function () { abrirModalCoordenador(function () { abrirEscolha(p); }); } }, 'Coordenador')));
+            h('div', null, '★ Item oficial da paróquia. Somente Coordenadores e Administradores podem adicionar ou editar a cifra.'),
+            !Dados.usuario ? h('button', { class: 'bt primario mini', type: 'button', onclick: function () { fecharJanela(); abrirModalConta(); } }, 'Entrar') : null));
         } else {
           const rasc = { cifra: it.cifra || '', tom: it.tom || '' };
           const selTom = selectTodosTons(rasc.tom, null, 'Tom original da cifra', function (v) { rasc.tom = v; });
@@ -6317,9 +6371,9 @@
 
     if (travItem && r.oficial) {
       caixa.appendChild(h('div', { class: 'faixa-trava', role: 'note' },
-        h('div', null, h('strong', null, '★ Item oficial da paróquia.'), ' Somente coordenadores podem alterar ou apagar. Você pode usar nas missas ou clicar em ', h('strong', null, 'Duplicar'), '.'),
-        h('div', { class: 'linha-botoes' },
-          h('button', { class: 'bt primario mini', type: 'button', onclick: function () { abrirModalCoordenador(function () { desenharEditor(); }); } }, 'Entrar como Coordenador'))));
+        h('div', null, h('strong', null, '★ Item oficial da paróquia.'), ' Somente Coordenadores e Administradores podem alterar ou apagar. Você pode usar nas missas ou clicar em ', h('strong', null, 'Duplicar'), '.'),
+        !Dados.usuario ? h('div', { class: 'linha-botoes' },
+          h('button', { class: 'bt primario mini', type: 'button', onclick: abrirModalConta }, 'Entrar')) : null));
     }
 
     // 1) LINHA ÚNICA NO TOPO: Título + Parte + Ações (Salvar, Oficial, Duplicar, Apagar)
@@ -6529,7 +6583,7 @@
     const antigo = r.id ? Dados.itens.get(r.id) : null;
     const cifraLimpa = String(r.cifra || '').replace(/\s+$/, '');
     const tomFinal = C.canonizarTom(r.tom) || (cifraLimpa ? C.detectarTom(cifraLimpa) : '');
-    if (!podeEditarItem(r)) { abrirModalCoordenador(); return; }
+    if (!podeEditarItem(r)) { aviso('Somente Coordenadores e Administradores podem editar itens oficiais.', 'erro'); if (!Dados.usuario) abrirModalConta(); return; }
     const item = { id: r.id || novoId('i'), titulo: titulo, parte: r.parte, texto: r.texto.replace(/\s+$/, ''), cifra: cifraLimpa, tom: tomFinal, obs: r.obs.trim(), link: normalizarLinkMidia(r.link) || String(r.link || '').trim(), tempos: normalizarTempos(r.tempos), oficial: !!r.oficial, criado: antigo ? antigo.criado : Date.now() };
     try {
       await Dados.salvarItem(item);
@@ -6702,13 +6756,11 @@
   async function salvarAjustes(cfg) {
     try { await Dados.salvarConfig(cfg); } catch (e) { aviso(mensagemErro(e), 'erro'); }
   }
-  function irParaAjustes(subAba) {
+  function irParaAjustes(subAba, semPush) {
     S.ajustesAba = subAba || 'slides';
     S.aba = 'ajustes';
-    try {
-      const hAlvo = '#ajustes/' + S.ajustesAba;
-      if (location.hash !== hAlvo) history.replaceState(null, '', hAlvo);
-    } catch (e) { /* ok */ }
+    const hAlvo = '#ajustes/' + S.ajustesAba;
+    if (!semPush && location.hash !== hAlvo) empurrarHistorico(hAlvo, 'aba', { aba: 'ajustes', ajustesAba: S.ajustesAba });
     mostrarAba();
   }
   function telaAjustes() {
@@ -6960,7 +7012,6 @@
             h('button', { class: 'bt primario', type: 'button', onclick: baixarCopia }, 'Baixar cópia do banco (.json)'),
             h('label', { class: 'bt', for: 'aj-arq', tabindex: '0', role: 'button', onkeydown: function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); entrada.click(); } } }, 'Restaurar cópia'), entrada,
             Dados.modo === 'firebase' ? h('button', { class: 'bt', type: 'button', onclick: abrirLixeira }, 'Lixeira' + (nLixo ? ' (' + nLixo + ')' : '')) : null,
-            Dados.modo === 'firebase' ? h('button', { class: 'bt', type: 'button', onclick: abrirTrocarPinCoord }, 'Trocar PIN do Coordenador') : null,
             (Dados.modo === 'firebase' && nLocais > 0) ? h('button', { class: 'bt', type: 'button', onclick: enviarLocalParaNuvem }, 'Enviar banco local p/ nuvem (' + nLocais + ')') : null,
             Array.from(Dados.itens.values()).some(function (it) { return it.cifra && it.cifra.trim(); })
               ? h('button', { class: 'bt', type: 'button', title: 'Reanalisa o campo harmônico de todas as cifras guardadas no banco', onclick: recalcularTonsBanco }, 'Recalcular tons das cifras')
@@ -7310,7 +7361,22 @@
   async function baixarCopia() {
     const imagens = {};
     const ids = {};
-    Dados.itens.forEach(function (it) { C.parseTexto(it.texto).forEach(function (s) { s.imagens.forEach(function (im) { ids[im.id] = true; }); }); });
+    const coletarImgs = function (txt) {
+      if (!txt || typeof txt !== 'string') return;
+      C.parseTexto(txt).forEach(function (s) {
+        s.imagens.forEach(function (im) { if (im && im.id) ids[im.id] = true; });
+      });
+    };
+    Dados.itens.forEach(function (it) { coletarImgs(it.texto); });
+    Dados.missas.forEach(function (m) {
+      const esc = (m && m.escolhas) || {};
+      Object.keys(esc).forEach(function (k) {
+        if (esc[k] && typeof esc[k].t === 'string') coletarImgs(esc[k].t);
+      });
+    });
+    if (Dados.config && Dados.config.avisosSemana && Dados.config.avisosSemana.texto) {
+      coletarImgs(Dados.config.avisosSemana.texto);
+    }
     for (const id of Object.keys(ids)) { const im = await Dados.imagem(id); if (im && im.b64) imagens[id] = { ext: im.ext, b64: im.b64 }; }
     const copia = { app: 'slides-da-missa', versao: 1, feitaEm: new Date().toISOString(), itens: Array.from(Dados.itens.values()), missas: Array.from(Dados.missas.values()), config: Dados.config, imagens: imagens };
     if (await entregarArquivo('banco-slides-da-missa-' + hojeISO() + '.json', JSON.stringify(copia))) aviso('Cópia baixada.');
@@ -7855,11 +7921,11 @@
   function iniciarTourGuiado(modoTour) {
     marcarBoasVindasVisto();
     const soPalco = modoTour === 'palco';
-    if (cadernoAtivo) cadernoAtivo.fechar();
+    if (cadernoAtivo) cadernoAtivo.fechar(true);
     if (tourAtivo) tourAtivo.fechar();
-    if (palcoAtivo) palcoAtivo.fechar();
-    if (remotoAtivo) remotoAtivo.fechar();
-    fecharJanela();
+    if (palcoAtivo) palcoAtivo.fechar(true);
+    if (remotoAtivo) remotoAtivo.fechar(true);
+    fecharJanela(true);
 
     const ehMob = document.body.classList.contains('modo-mobile');
     const selNav = ehMob ? '#nav-mobile' : '#abas';
@@ -8461,11 +8527,11 @@
           ['📋 Roteiro', 'Ordem padrão das partes da missa, quais entram por padrão e escolha dos textos/orações fixas.'],
           ['📺 Telão e Salas', 'Criação/edição de salas (Matriz, Capela, Salão…), botão Copiar link de cada projetor, texto da Tela de Espera e ativação do código de 4 dígitos.'],
           ['👥 Usuários (só Admin)', 'Aprovação em 1 clique de contas pendentes, troca de papel (Músico / Coordenador / Admin), desativação de contas e vínculo em lote de missas antigas.'],
-          ['💾 Backup e Sistema', 'Download/restauração de cópia .json, Lixeira, troca do PIN do Coordenador, Recalcular tons e o Detector de Duplicadas ("Verificar duplicadas").']
+          ['💾 Backup e Sistema', 'Download/restauração de cópia .json, Lixeira, Recalcular tons e o Detector de Duplicadas ("Verificar duplicadas").']
         ], true),
         h('div', { class: 'man-destaque info' },
-          h('strong', { class: 'tit' }, 'Promover uma conta a Administrador via PIN do Coordenador'),
-          'Faça login normalmente, clique no seu nome no topo → ', h('strong', null, 'Destravar com PIN Coord.'), ', digitar o PIN do Coordenador e clicar em ', h('strong', null, '★ Promover minha conta a Administrador'), '.')),
+          h('strong', { class: 'tit' }, 'Como promover outra conta a Coordenador ou Administrador'),
+          'Por segurança, somente um Administrador já ativo pode aprovar contas ou alterar papéis em ', h('strong', null, 'Ajustes → 👥 Usuários'), '.')),
 
       h('section', { class: 'man-bloco' },
         h('h4', null, '10. Solução Rápida de Problemas (antes de chamar o suporte)'),
@@ -9358,7 +9424,7 @@
           [bol(2), h('span', null, 'PARÓQUIA, SALAS E DUPLICADAS: em ', tecla('⛪ Paróquia'), ' troque nome, brasão e tema padrão; em ', tecla('📺 Telão e Salas'), ' crie links de projetor; em ', tecla('💾 Backup e Sistema'), ' acesse a ', tecla('Lixeira'), ' ou ', tecla('Verificar duplicadas'), ' (com comparação lado a lado).')],
           [bol(3), h('span', null, 'IMPORTAR .PPTX: na aba ', tecla('Importar'), ', solte arquivos do PowerPoint (ou baixados do Google Slides como .pptx) — o sistema separa cada música e ignora o que já existe no banco.')]
         ],
-        dica: 'Precisa virar Administrador usando o PIN do Coordenador? Faça login, clique no seu nome → Destravar com PIN Coord. → ★ Promover minha conta a Administrador.',
+        dica: 'Por segurança, somente um Administrador já ativo pode aprovar novos músicos ou promover contas em Ajustes → 👥 Usuários.',
         acao: { txt: 'Ir para Importar', fn: function () { irPara('importar'); } }
       }
     ];
@@ -9668,16 +9734,16 @@
         const primNome = Dados.usuario ? String((Dados.perfil && Dados.perfil.nome) || Dados.usuario.displayName || Dados.usuario.email || 'Conta').split(' ')[0] : '';
         const rotConta = Dados.usuario
           ? ((ehAdmin() ? '★ ' : (ehCoordenador() ? '🔓 ' : '👤 ')) + (ehMob ? primNome.slice(0, 9) : primNome))
-          : (S.coordPin ? '🔓 Coord.' : (ehMob ? '👤 Entrar' : '👤 Entrar'));
-        dir.appendChild(h('button', { type: 'button', class: 'bt bt-coord' + ((ehCoordenador() || Dados.usuario) ? ' ativo' : ''), title: 'Conta do usuário, login e modo Coordenador', onclick: abrirModalConta },
+          : '👤 Entrar';
+        dir.appendChild(h('button', { type: 'button', class: 'bt bt-coord' + (Dados.usuario ? ' ativo' : ''), title: 'Conta do usuário e login', onclick: abrirModalConta },
           rotConta,
           pendCount ? h('span', { class: 'conta', title: pendCount + ' aguardando aprovação' }, String(pendCount)) : null));
       }
     }
     medirTopo();
   }
-  async function irPara(k) {
-    if (cadernoAtivo) cadernoAtivo.fechar();
+  async function irPara(k, semPush) {
+    if (cadernoAtivo) cadernoAtivo.fechar(true);
     if (k === 'ajustes' && Dados.modo === 'firebase' && !ehCoordenador()) {
       aviso('Ajustes é restrito a Coordenadores e Administradores.', 'erro');
       k = 'montar';
@@ -9688,7 +9754,9 @@
     }
     S.aba = k;
     const hNovo = k === 'ajustes' ? ('#ajustes/' + (S.ajustesAba || 'slides')) : ('#' + k);
-    try { if (location.hash !== hNovo) history.replaceState(null, '', hNovo); } catch (e) { location.hash = k; }
+    if (!semPush && location.hash !== hNovo) {
+      empurrarHistorico(hNovo, 'aba', { aba: k, ajustesAba: S.ajustesAba });
+    }
     mostrarAba();
   }
   function mostrarAba() {
@@ -9740,6 +9808,7 @@
         aplicarCor(); mostrarAba(); return;
       }
       if (t.config) { aplicarIdentidade(); aplicarCor(); }
+      if (t.auth && S.missaSuja && S.missa && podeEditarMissa(S.missa)) { salvarMissaDepois(); }
       if (t.auth && !digitando) { mostrarAba(); return; }
       if (!(t.itens || t.config)) return;
       if ((Dados.itens.size === 0) !== !!$('.chamada')) { if (!digitando) mostrarAba(); return; }
@@ -9801,7 +9870,19 @@
       S.missa = JSON.parse(JSON.stringify(inicial));
       S.missa.escolhas = S.missa.escolhas || {}; S.missa.ativos = S.missa.ativos || {}; S.missa.tons = S.missa.tons || {}; S.missa.extras = Array.isArray(S.missa.extras) ? S.missa.extras : [];
     }
+    // C5: recupera rascunho local pendente (preservando atualizado para manter a verificação CONFLITO_VERSAO)
+    const rascPendente = lerRascunhoLocalMissa();
+    if (rascPendente && rascPendente.missa && (!linkMissaIni || !linkMissaIni.id || linkMissaIni.id === rascPendente.id)) {
+      S.missa = JSON.parse(JSON.stringify(rascPendente.missa));
+      S.missa.escolhas = S.missa.escolhas || {}; S.missa.ativos = S.missa.ativos || {}; S.missa.tons = S.missa.tons || {}; S.missa.extras = Array.isArray(S.missa.extras) ? S.missa.extras : [];
+      S.missaSuja = true; S.mudancas++;
+      marcaSalvo('Rascunho local pendente · salvando…');
+    }
     if (quente.aba && ABAS.some(function (a) { return a.k === quente.aba; })) S.aba = quente.aba;
+    try {
+      const hIni = location.hash || ('#' + (S.aba || 'montar'));
+      history.replaceState({ app: 'slides-missa', tipo: 'aba', aba: S.aba || 'montar', missaId: S.missa ? S.missa.id : '', seq: 0 }, '', location.pathname + location.search + hIni);
+    } catch (e) { /* ok */ }
     aplicarIdentidade();
     aplicarCor();
     Dados.ouvir(aoMudar);
@@ -9815,6 +9896,9 @@
       aberta = '';
     });
     mostrarAba();
+    if (S.missaSuja && S.missa && podeEditarMissa(S.missa)) {
+      salvarMissaDepois();
+    }
     const abrirHashTelao = function () {
       let rawHash = location.hash || '';
       try { rawHash = decodeURIComponent(rawHash); } catch (e) {}
@@ -9859,14 +9943,70 @@
         }
       }, 380);
     }
-    window.addEventListener('hashchange', async function () {
+    let confirmandoSaidaPalco = false;
+    window.addEventListener('popstate', async function (e) {
+      if (_ignorarPopstate > 0) { _ignorarPopstate--; return; }
+      _tratadoNoPopstate = Date.now();
+      // 1) Fecha primeiro o que estiver aberto por cima
+      if (tourAtivo) { tourAtivo.fechar(); return; }
+      if (janelaAtual) {
+        const aoF = janelaAtual.aoFechar;
+        fecharJanela(true);
+        if (typeof aoF === 'function') { try { aoF(); } catch (errF) {} }
+        return;
+      }
+      if (remotoAtivo) { remotoAtivo.fechar(true); return; }
+      if (cadernoAtivo) { cadernoAtivo.fechar(true); return; }
+      if (palcoAtivo) {
+        if (typeof palcoAtivo.estaTransmitindo === 'function' && palcoAtivo.estaTransmitindo()) {
+          empurrarHistorico(location.hash || ('#' + (S.aba || 'montar')), 'palco');
+          if (confirmandoSaidaPalco) return;
+          confirmandoSaidaPalco = true;
+          try {
+            const sair = await confirmar(
+              'Encerrar transmissão ao vivo?',
+              'Você está transmitindo para o Telão agora. Voltar vai fechar o Modo Palco e encerrar a projeção na igreja.',
+              'Sair e encerrar',
+              true
+            );
+            if (sair && palcoAtivo) palcoAtivo.fechar(false);
+          } finally {
+            confirmandoSaidaPalco = false;
+          }
+          return;
+        }
+        palcoAtivo.fechar(true);
+        return;
+      }
+      // 2) Navegação normal entre abas e missas
       if (abrirHashTelao()) return;
-      if (remotoAtivo) remotoAtivo.fechar();
+      const stH = e && e.state && e.state.app === 'slides-missa' ? e.state : null;
       const lm = lerParametroMissaUrl();
       if (lm && lm.id) {
         const alvoM = Dados.missas.get(lm.id) || await Dados.lerMissa(lm.id);
         if (alvoM) {
-          abrirMissa(alvoM);
+          abrirMissa(alvoM, true);
+          if (lm.seguir) setTimeout(function () { abrirModoPalco({ abrirSeletorSeguir: true }); }, 80);
+        }
+        return;
+      }
+      if (stH && stH.tipo === 'missa' && stH.missaId && (!S.missa || S.missa.id !== stH.missaId)) {
+        const alvoM2 = Dados.missas.get(stH.missaId);
+        if (alvoM2) { abrirMissa(alvoM2, true); return; }
+      }
+      const k = (stH && stH.aba) || aplicarHashRota(location.hash) || 'montar';
+      if (stH && stH.ajustesAba) S.ajustesAba = stH.ajustesAba;
+      if (k !== S.aba || k === 'ajustes') irPara(k, true);
+    });
+    window.addEventListener('hashchange', async function () {
+      if (_ignorarPopstate > 0 || (Date.now() - _tratadoNoPopstate < 150)) return;
+      if (abrirHashTelao()) return;
+      if (remotoAtivo) remotoAtivo.fechar(true);
+      const lm = lerParametroMissaUrl();
+      if (lm && lm.id) {
+        const alvoM = Dados.missas.get(lm.id) || await Dados.lerMissa(lm.id);
+        if (alvoM) {
+          abrirMissa(alvoM, true);
           if (lm.seguir) setTimeout(function () { abrirModoPalco({ abrirSeletorSeguir: true }); }, 80);
         } else {
           aviso('Essa missa compartilhada não foi encontrada.', 'erro');
@@ -9874,7 +10014,13 @@
         return;
       }
       const k = aplicarHashRota(location.hash);
-      if (k && (k !== S.aba || k === 'ajustes')) irPara(k);
+      if (k && (k !== S.aba || k === 'ajustes')) irPara(k, true);
+    });
+    window.addEventListener('online', function () {
+      if (S.missaSuja && S.missa && podeEditarMissa(S.missa)) {
+        marcaSalvo('Reconectou · salvando…');
+        salvarMissaDepois.agora();
+      }
     });
     document.addEventListener('keydown', function (e) {
       if ((e.ctrlKey || e.metaKey) && String(e.key || '').toLowerCase() === 'k') {
@@ -9882,7 +10028,14 @@
         abrirBuscaRapida();
       }
     });
-    window.addEventListener('beforeunload', function () { if (S.missaSuja) salvarMissaDepois.agora(); });
+    window.addEventListener('beforeunload', function (e) {
+      if (S.missaSuja) {
+        guardarRascunhoLocalMissa(S.missa);
+        salvarMissaDepois.agora();
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
     window.addEventListener('resize', adia(function () { atualizarModoMobile(); medirTopo(); document.querySelectorAll('#roteiro textarea').forEach(autoAltura); }, 150));
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { medirTopo(); document.querySelectorAll('#roteiro textarea').forEach(autoAltura); });
     try { if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(function () { return { aba: S.aba, aberta: S.missa ? S.missa.id : '' }; }); } catch (e) { /* ok */ }

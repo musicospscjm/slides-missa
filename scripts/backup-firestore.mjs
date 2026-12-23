@@ -12,7 +12,7 @@ const cred = JSON.parse(raw);
 admin.initializeApp({ credential: admin.credential.cert(cred) });
 const db = admin.firestore();
 
-// Exporta apenas coleções de conteúdo litúrgico/slides (não expõe e-mails de usuarios nem config/seguranca no repositório público)
+// Exporta coleções de conteúdo (nunca expõe e-mails de usuarios, config/seguranca nem pinHash das missas)
 const colecoes = ['itens', 'missas', 'imagens'];
 const saida = {
   app: 'slides-da-missa',
@@ -22,7 +22,11 @@ const saida = {
 
 for (const col of colecoes) {
   const snap = await db.collection(col).get();
-  saida.dados[col] = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  saida.dados[col] = snap.docs.map((d) => {
+    const obj = { id: d.id, ...d.data() };
+    if (col === 'missas' && 'pinHash' in obj) delete obj.pinHash;
+    return obj;
+  });
 }
 
 const cfgGeral = await db.doc('config/geral').get();

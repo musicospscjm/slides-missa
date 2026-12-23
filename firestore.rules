@@ -8,30 +8,16 @@ service cloud.firestore {
     function ehCoord() { return aprovado() && perfil().papel in ['coordenador', 'admin']; }
     function ehAdmin() { return aprovado() && perfil().papel == 'admin'; }
 
-    // Valida promoção a Administrador via PIN do Coordenador (hash SHA-256)
-    function pinCoordValido() {
-      return request.resource.data.get('coordPinHash', '') != ''
-             && (
-               (exists(/databases/$(database)/documents/config/seguranca)
-                && request.resource.data.coordPinHash == get(/databases/$(database)/documents/config/seguranca).data.coordPinHash)
-               || (!exists(/databases/$(database)/documents/config/seguranca)
-                   && request.resource.data.coordPinHash == '03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4')
-             );
-    }
-
     // Perfis de usuários:
     // - Novo cadastro nasce pendente;
-    // - Promoção a Admin funciona com PIN do Coordenador válido (sem precisar editar no Console);
+    // - Ninguém promove a própria conta: só um Admin muda papel e ativo;
     // - Gestão dos demais usuários somente por Admin.
     match /usuarios/{uid} {
       allow read: if logado() && (request.auth.uid == uid || ehAdmin());
       allow create: if logado() && request.auth.uid == uid
-                    && (
-                      (request.resource.data.papel == 'pendente' && request.resource.data.ativo == false)
-                      || pinCoordValido()
-                    );
+                    && request.resource.data.papel == 'pendente'
+                    && request.resource.data.ativo == false;
       allow update: if ehAdmin()
-                    || (logado() && request.auth.uid == uid && pinCoordValido())
                     || (logado() && request.auth.uid == uid
                         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['prefs', 'atualizado']));
       allow delete: if ehAdmin();
@@ -64,22 +50,30 @@ service cloud.firestore {
     }
 
     // Configurações gerais (leitura pública p/ roteiro e salas; escrita só Coord/Admin)
-    // Segurança (PIN legado): leitura só logado; escrita Coord/Admin
+    // Segurança (PIN legado): leitura e escrita só Coord/Admin
     match /config/geral {
       allow read: if true;
       allow write: if ehCoord();
     }
     match /config/seguranca {
-      allow read: if logado();
+      allow read: if ehCoord();
       allow write: if ehCoord();
     }
 
     // Telão remoto por sala:
     // - Leitura pública (projetor/TV Box sem login)
     // - Se ninguém estiver transmitindo (ou heartbeat expirou > 60s), qualquer aprovado pode iniciar
+    // - Aceita heartbeat como timestamp do servidor (novo) e como número em ms (legado)
     // - Se outra pessoa estiver ao vivo, SOMENTE Admin pode assumir/sobrescrever
     // - Projetor ocioso pode publicar apenas o código de pareamento quando ativo == false
     match /telao/{sala} {
+      function heartbeatExpirado() {
+        return !('heartbeat' in resource.data)
+               || resource.data.heartbeat == null
+               || (resource.data.heartbeat is timestamp && (request.time.toMillis() - resource.data.heartbeat.toMillis()) > 60000)
+               || ((resource.data.heartbeat is int || resource.data.heartbeat is float) && (request.time.toMillis() - resource.data.heartbeat) > 60000);
+      }
+
       allow read: if true;
       allow create: if aprovado()
                     || (request.resource.data.keys().hasOnly(['codigoPareamento', 'telaOnlineEm', 'ativo'])
@@ -88,10 +82,9 @@ service cloud.firestore {
                     || (aprovado() && (
                           resource.data.get('ativo', false) == false
                           || resource.data.get('operadorUid', '') == request.auth.uid
-                          || (request.time.toMillis() - resource.data.get('heartbeat', 0)) > 60000
+                          || heartbeatExpirado()
                        ))
-                    || ((resource.data.get('ativo', false) == false
-                         || (request.time.toMillis() - resource.data.get('heartbeat', 0)) > 60000)
+                    || ((resource.data.get('ativo', false) == false || heartbeatExpirado())
                         && request.resource.data.keys().hasOnly(['codigoPareamento', 'telaOnlineEm', 'ativo'])
                         && request.resource.data.ativo == false);
       allow delete: if ehCoord();
