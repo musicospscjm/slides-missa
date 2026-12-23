@@ -614,6 +614,21 @@
     const dados = Object.assign({}, patch, { atualizado: Date.now() });
     await Dados.fb.doc('usuarios/' + uid).set(dados, { merge: true });
   };
+  Dados.lerMissa = async function (id) {
+    const mid = String(id || '').replace(/[^A-Za-z0-9_-]/g, '');
+    if (!mid) return null;
+    if (Dados.missas.has(mid)) return Dados.missas.get(mid);
+    if (Dados.modo !== 'firebase' || !Dados.fb) return null;
+    try {
+      const snap = await Dados.fb.doc('missas/' + mid).get();
+      if (!snap.exists) return null;
+      const obj = Object.assign({ id: snap.id }, snap.data());
+      obj.temPin = !!(obj.temPin && obj.pinHash);
+      if (obj.apagado) return null;
+      Dados.missas.set(obj.id, obj);
+      return obj;
+    } catch (e) { return null; }
+  };
 
   async function iniciarDados() {
     let db = null, downloads = null, user = null;
@@ -1416,7 +1431,7 @@
     return base;
   }
   function estilo() { return Object.assign({ max: 48, maiusc: true, evitarQuebra: 0, pretoEntre: true, pretoNoFim: false, corNosSlides: true, exigirPareamento: true, transicaoSuave: true, msgEspera: paroquia().nome || 'Paróquia Sagrados Corações de Jesus e Maria' }, Dados.config && Dados.config.estilo); }
-  const APP_VERSAO = 'v9.5.3';
+  const APP_VERSAO = 'v9.6';
   const PAROQUIA_PADRAO = {
     appNome: 'Slides da Missa',
     nome: 'Paróquia Sagrados Corações de Jesus e Maria',
@@ -1440,6 +1455,11 @@
   }
   function linkTelaoPrincipal() {
     return siteOficialUrl() + '#telao/' + salaPadraoId();
+  }
+  function linkDaMissa(id, seguir) {
+    const mid = String(id || '').replace(/[^A-Za-z0-9_-]/g, '');
+    const base = (location.origin && location.origin !== 'null' ? location.origin + location.pathname : location.href.split('#')[0]).split('?')[0];
+    return base + '#missa/' + encodeURIComponent(mid) + (seguir ? '/seguir' : '');
   }
   function brasaoAtualSrc() {
     const pq = paroquia();
@@ -1527,7 +1547,56 @@
   const COR_SLIDE = { verde: '7CF5A8', roxo: 'DFB8FF', branco: 'FFE066', vermelho: 'FF948A', rosa: 'FFB6D9' };
   function estiloDaMissa() { return Object.assign({}, estilo(), { tituloDestaque: !!corDestaque() }); }   // o título da missa também vai na cor litúrgica
   function corDestaque() { return estilo().corNosSlides ? (COR_SLIDE[(S.missa && S.missa.cor) || 'verde'] || '') : ''; }
-  function parteDoRoteiro(k) { return roteiro().filter(function (p) { return p.k === k; })[0] || null; }
+  function roteiroDaMissa(m) {
+    const base = roteiro().map(function (p) { return p; });
+    const extras = (m && Array.isArray(m.extras)) ? m.extras : [];
+    if (!extras.length) return base;
+    const out = base.slice();
+    const ultimoApos = {};
+    extras.forEach(function (ex) {
+      if (!ex || !ex.k) return;
+      const tipo = ex.tipoExtra === 'fixa' ? 'fixa' : 'musica';
+      const item = {
+        k: String(ex.k),
+        nome: String(ex.nome || (tipo === 'fixa' ? 'Parte fixa adicional' : 'Música adicional')),
+        curto: String(ex.curto || ex.nome || (tipo === 'fixa' ? 'Fixa' : 'Extra')).slice(0, 22),
+        secao: String(ex.secao || ''),
+        modo: ex.modo === 'texto' ? 'texto' : 'item',
+        fixo: tipo === 'fixa',
+        negrito: false,
+        ativo: true,
+        padrao: '',
+        extra: true,
+        tipoExtra: tipo,
+        apos: String(ex.apos || '')
+      };
+      const anc = item.apos;
+      if (anc === '__inicio__') {
+        const refUlt = ultimoApos['__inicio__'];
+        const idxUlt = refUlt ? out.findIndex(function (x) { return x.k === refUlt; }) : -1;
+        const pos = idxUlt >= 0 ? (idxUlt + 1) : 0;
+        if (!item.secao && out[pos]) item.secao = out[pos].secao;
+        out.splice(pos, 0, item);
+        ultimoApos['__inicio__'] = item.k;
+        return;
+      }
+      const refK = ultimoApos[anc] || anc;
+      const idx = refK ? out.findIndex(function (x) { return x.k === refK; }) : -1;
+      if (idx >= 0) {
+        if (!item.secao) item.secao = out[idx].secao || '';
+        out.splice(idx + 1, 0, item);
+        if (anc) ultimoApos[anc] = item.k;
+      } else {
+        if (!item.secao && out.length) item.secao = out[out.length - 1].secao || 'finais';
+        out.push(item);
+      }
+    });
+    return out;
+  }
+  function parteDoRoteiro(k, m) {
+    const lista = m ? roteiroDaMissa(m) : (S.missa ? roteiroDaMissa(S.missa) : roteiro());
+    return lista.filter(function (p) { return p.k === k; })[0] || roteiro().filter(function (p) { return p.k === k; })[0] || null;
+  }
   function nomeDaParte(k) { const p = parteDoRoteiro(k); return p ? p.nome : (k === 'outro' ? 'Outros' : k); }
   function itensDaParte(k) {
     const r = []; Dados.itens.forEach(function (it) { if (it.parte === k) r.push(it); });
@@ -1546,10 +1615,12 @@
     return '';
   }
   function ehParteMelodia(k) { return k === 'salmo' || k === 'aclamacao'; }
-  function ehParteFixaSemCifra(k) {
+  function ehParteFixaSemCifra(k, m) {
     if (PARTES_FIXAS_SEM_CIFRA[k]) return true;
-    const p = parteDoRoteiro(k);
-    if (!p || !p.fixo || k === 'palavra' || ehParteMelodia(k)) return false;
+    const p = parteDoRoteiro(k, m);
+    if (!p) return false;
+    if (p.extra) return p.tipoExtra === 'fixa';
+    if (!p.fixo || k === 'palavra' || ehParteMelodia(k)) return false;
     return !itensDaParte(k).some(function (it) { return it.cifra && it.cifra.trim(); });
   }
   function categoriaDaParte(k) {
@@ -1603,7 +1674,7 @@
   function novaMissa() {
     return {
       id: novoId('m'), titulo: '', ministerio: '', data: hojeISO(), cor: 'verde', tempo: '',
-      ativos: {}, escolhas: {}, tons: {}, temPin: false, criado: Date.now(),
+      ativos: {}, escolhas: {}, tons: {}, extras: [], temPin: false, criado: Date.now(),
       criadoPor: Dados.usuario ? Dados.usuario.uid : '',
       criadoPorNome: nomeUsuarioAtual() || ''
     };
@@ -1644,7 +1715,7 @@
   }
   function partesDaMissa(m) {
     const uso = usoDosItens(), out = [];
-    roteiro().forEach(function (p) {
+    roteiroDaMissa(m).forEach(function (p) {
       const r = resolver(p, m, uso);
       if (!r.ativo || !String(r.texto).trim()) return;
       const marcado = /(^|\n)\s*\*/.test(r.texto);          // em textos do dia, sem nenhum * tudo sai em negrito
@@ -1652,7 +1723,7 @@
     });
     return out;
   }
-  function missaVazia(m) { return !String(m.titulo || '').trim() && !Object.keys(m.escolhas || {}).length && !Object.keys(m.ativos || {}).length; }
+  function missaVazia(m) { return !String(m.titulo || '').trim() && !Object.keys(m.escolhas || {}).length && !Object.keys(m.ativos || {}).length && !(m.extras && m.extras.length); }
 
   const estadoSalvo = { texto: '' };
   function marcaSalvo(t) { estadoSalvo.texto = t; const el = $('#m-salvo'); if (el) el.textContent = t; }
@@ -2286,7 +2357,8 @@
   function musicasParaCifras(m, incluirSemCifra, caposMapa) {
     const uso = usoDosItens(), comCifra = [], semCifra = [];
     const capos = caposMapa || {};
-    roteiro().forEach(function (p) {
+    const rotM = roteiroDaMissa(m);
+    rotM.forEach(function (p) {
       const r = resolver(p, m, uso);
       if (!r.ativo) return;
       const cf = cifraDaParte(p, m, r);
@@ -2327,7 +2399,7 @@
     const mapa = new Map();
     comCifra.forEach(function (x) { mapa.set(x.parte.k, x); });
     semCifra.forEach(function (x) { mapa.set(x.parte.k, x); });
-    roteiro().forEach(function (p) { if (mapa.has(p.k)) todas.push(mapa.get(p.k)); });
+    rotM.forEach(function (p) { if (mapa.has(p.k)) todas.push(mapa.get(p.k)); });
     return { musicas: todas, faltando: semCifra };
   }
 
@@ -2464,9 +2536,30 @@
       return ctrl;
     };
 
+    const medirMaxColsCaderno = function () {
+      const vw = window.innerWidth || 1024;
+      const fsPx = op.tam === 'pequena' ? 11.5 : (op.tam === 'grande' ? 15.5 : 13.5);
+      const wJanela = Math.min(vw - 24, 1140);
+      let wDisp = wJanela - 64;
+      if (op.vista === 'completo') {
+        const duasCol = op.colunas === 2 && vw > 820;
+        wDisp = duasCol ? ((wJanela - 76) / 2) : (wJanela - 58);
+      } else if (vw > 820) {
+        wDisp = Math.max(260, wJanela - 370);
+      } else {
+        wDisp = Math.max(200, vw - 52);
+      }
+      const charW = fsPx * 0.61;
+      return Math.max(22, Math.floor(Math.max(160, wDisp) / charW));
+    };
+
     const textoExibicaoMusica = function (x) {
       if (op.soLetra && !x.semCifra) return C.cifraParaSoLetra(x.textoFinal || '');
-      return x.textoFinal || '';
+      const base = x.textoFinal || '';
+      if (window.innerWidth <= 900 && !x.semCifra) {
+        return C.quebrarCifraPorLargura(base, medirMaxColsCaderno());
+      }
+      return base;
     };
 
     const desenhar = function () {
@@ -2633,12 +2726,17 @@
         desenhar();
       }
     };
+    const aoResizeCaderno = adia(function () { if (janelaAtual) desenhar(); }, 150);
+    window.addEventListener('resize', aoResizeCaderno);
     document.addEventListener('keydown', aoTeclaCaderno);
 
     desenhar();
     abrirJanela('Caderno de Cifras', cont, {
       extra: true,
-      onCleanup: function () { document.removeEventListener('keydown', aoTeclaCaderno); }
+      onCleanup: function () {
+        window.removeEventListener('resize', aoResizeCaderno);
+        document.removeEventListener('keydown', aoTeclaCaderno);
+      }
     });
   }
 
@@ -3200,7 +3298,7 @@
     let listaRoteiro = [];
     let vistos = {};
     let extraSeq = 0;
-    roteiro().forEach(function (p) {
+    roteiroDaMissa(m).forEach(function (p) {
       mapaPartes[p.k] = { parte: p, r: resolver(p, m, uso) };
     });
     const reconstruirListaRoteiro = function () {
@@ -3740,6 +3838,11 @@
       return Math.max(0, Math.min(montada.length - 1, Number(d.idx) || 0));
     };
 
+    const encerrarSeguir = function () {
+      if (st.unsubSeguir) { try { st.unsubSeguir(); } catch (e) { /* ok */ } st.unsubSeguir = null; }
+      if (st.pollSeguirInt) { clearInterval(st.pollSeguirInt); st.pollSeguirInt = 0; }
+    };
+
     const alternarSeguir = function (forcar, salaEscolhida) {
       if (!podeRemoto) return;
       const novo = typeof forcar === 'boolean' ? forcar : !st.seguindo;
@@ -3749,19 +3852,21 @@
         op.ultimaSala = st.salaAtual;
         salvarOp();
       }
-      if (st.unsubSeguir) { try { st.unsubSeguir(); } catch (e) { /* ok */ } st.unsubSeguir = null; }
+      encerrarSeguir();
       st.remotoDesenho = null;
       elAvisoVivo.classList.add('oculto');
       limpa(elAvisoVivo);
       st.seguindo = novo;
       atualizarBotoesRemoto();
       if (!st.seguindo) { atualizarTelaPalco(); aviso('Modo seguir ao vivo desativado.'); return; }
-      aviso('Seguindo ' + nomeDaSala(st.salaAtual) + ': sua cifra vai acompanhar o telão.');
-      let segEmissor = '', segSeq = -1;
-      st.unsubSeguir = Dados.ouvirTelao(st.salaAtual, function (d) {
-        if (!st.seguindo || !d || !d.ativo || d.emissorId === st.emissorId) return;
+      aviso('Seguindo ' + nomeDaSala(st.salaAtual) + ': sua cifra vai acompanhar o telão (não precisa cadastro).');
+      let segEmissor = '', segSeq = -1, ultimoPushSeg = 0, buscandoRestSeg = false;
+
+      const aplicarDadoSeguir = function (d, viaSdk) {
+        if (!st.seguindo || !d || !salaEstaAoVivo(d) || d.emissorId === st.emissorId) return;
+        if (viaSdk) ultimoPushSeg = Date.now();
         if (d.emissorId && typeof d.seq === 'number') {
-          if (d.emissorId === segEmissor && d.seq < segSeq) return;
+          if (d.emissorId === segEmissor && d.seq <= segSeq) return;
           segEmissor = d.emissorId;
           segSeq = d.seq;
         }
@@ -3769,13 +3874,13 @@
           const outra = Dados.missas.get(d.missaId);
           limpa(elAvisoVivo);
           elAvisoVivo.appendChild(h('span', null, 'Ao vivo em ' + nomeDaSala(st.salaAtual) + ': ', h('strong', null, d.titulo || 'outra missa')));
-          if (outra) {
-            elAvisoVivo.appendChild(h('button', { class: 'bt mini primario', type: 'button', onclick: function () {
-              fechar();
-              abrirMissa(outra);
-              setTimeout(function () { abrirModoPalco({ seguir: true, sala: st.salaAtual }); }, 60);
-            } }, 'Abrir e acompanhar'));
-          }
+          elAvisoVivo.appendChild(h('button', { class: 'bt mini primario', type: 'button', onclick: async function () {
+            const alvo = outra || await Dados.lerMissa(d.missaId);
+            if (!alvo) { aviso('Não foi possível carregar essa missa agora.', 'erro'); return; }
+            fechar();
+            abrirMissa(alvo);
+            setTimeout(function () { abrirModoPalco({ seguir: true, sala: st.salaAtual }); }, 60);
+          } }, 'Abrir e acompanhar'));
           elAvisoVivo.classList.remove('oculto');
           return;
         }
@@ -3788,13 +3893,32 @@
           st.blackout = novoBlk;
           atualizarTelaPalco();
         }
+      };
+
+      const consultarSeguirRest = function () {
+        if (!st.seguindo || buscandoRestSeg) return;
+        buscandoRestSeg = true;
+        Dados.lerTelaoRest(st.salaAtual).then(function (r) {
+          if (r && r.ok && r.dado) aplicarDadoSeguir(r.dado, false);
+        }).catch(function () {}).finally(function () { buscandoRestSeg = false; });
+      };
+
+      consultarSeguirRest();
+      st.unsubSeguir = Dados.ouvirTelao(st.salaAtual, function (d, meta) {
+        if (meta && meta.fromCache) return;
+        aplicarDadoSeguir(d, true);
       }, function (e) {
         if (e && e.code === 'permission-denied') {
           st.seguindo = false;
+          encerrarSeguir();
           atualizarBotoesRemoto();
           aviso('Falta liberar a coleção "telao" nas Regras do Firestore.', 'erro');
         }
       });
+      st.pollSeguirInt = setInterval(function () {
+        if (!st.seguindo) return;
+        if (Date.now() - ultimoPushSeg > 10000) consultarSeguirRest();
+      }, 2500);
     };
 
     const empurrarTelao = function () {
@@ -4366,7 +4490,7 @@
       st.pendenteRemoto = false;
       encerrarOuvinteTx();
       if (st.transmitindo) { st.transmitindo = false; Dados.enviarTelao(st.salaAtual, montarPayloadRemoto(false)).catch(function () {}); }
-      if (st.unsubSeguir) { try { st.unsubSeguir(); } catch (e) { /* ok */ } st.unsubSeguir = null; }
+      encerrarSeguir();
       window.removeEventListener('resize', aoResizePalco);
       document.removeEventListener('keydown', aoTecla, true);
       document.removeEventListener('visibilitychange', aoVis);
@@ -4386,7 +4510,8 @@
     palcoAtivo = { fechar: fechar, irSlide: irSlide, abrirTelao: abrirTelao };
     atualizarTelaPalco();
     atualizarBotoesRemoto();
-    if (opcoesPalco.seguir && podeRemoto) alternarSeguir(true, opcoesPalco.sala || st.salaAtual);
+    if (opcoesPalco.abrirSeletorSeguir && podeRemoto) abrirModalSalaPalco('seguir');
+    else if (opcoesPalco.seguir && podeRemoto) alternarSeguir(true, opcoesPalco.sala || st.salaAtual);
   }
 
 
@@ -4403,7 +4528,7 @@
 
     const avisoAcesso = visitante
       ? h('div', { class: 'faixa-trava', role: 'note' },
-          h('div', null, h('strong', null, '👁 Modo visualização.'), ' Você pode consultar as missas, baixar slides/cifras e abrir o Modo Palco. Entre na sua conta para criar ou editar.'),
+          h('div', null, h('strong', null, '👁 Modo visualização.'), ' Mesmo sem cadastro você pode consultar missas, baixar slides/cifras e usar ', h('strong', null, 'Modo Palco → Seguir ao vivo'), ' com sua banda. Entre na conta para criar ou editar.'),
           h('button', { class: 'bt primario mini', type: 'button', onclick: abrirModalConta }, 'Entrar'))
       : (pendente
           ? h('div', { class: 'faixa-trava', role: 'note' },
@@ -4468,6 +4593,8 @@
         h('button', { class: 'bt', type: 'button', onclick: acaoNovaMissa }, 'Nova missa'),
         h('button', { class: 'bt', type: 'button', onclick: abrirMissasAnteriores }, 'Missas anteriores'),
         h('button', { class: 'bt', type: 'button', title: 'Cria uma cópia desta missa para usar em outro horário', onclick: function () { duplicarMissaParaMim(m); } }, 'Duplicar missa'),
+        (!travada) ? h('button', { class: 'bt', type: 'button', title: 'Adiciona uma música (prevista ou adicional) ou uma parte fixa em qualquer posição desta missa', onclick: function () { abrirModalAdicionarNaMissa(''); } }, '+ Adicionar parte') : null,
+        Dados.modo === 'firebase' ? h('button', { class: 'bt', type: 'button', title: 'Gera um link único desta missa para compartilhar com músicos e equipe (inclusive quem não tem cadastro)', onclick: function () { abrirModalCompartilharMissa(m); } }, '🔗 Compartilhar') : null,
         h('button', { class: 'bt' + (S.ocultarFixas ? ' tem-cifra' : ''), id: 'bt-ocultar-fixas', type: 'button', title: 'Esconde as partes fixas já preenchidas (salvo na sua conta)', onclick: function () {
           S.ocultarFixas = !S.ocultarFixas;
           salvarPrefUsuario('ocultarFixas', S.ocultarFixas);
@@ -4564,8 +4691,9 @@
     if (ativo && caixa.contains(ativo) && ativo.dataset && ativo.dataset.k) foco = { k: ativo.dataset.k, a: ativo.selectionStart, b: ativo.selectionEnd };
     const frag = document.createDocumentFragment();
     let bloco = null, secAtual = null, ocultadas = 0;
-    roteiro().forEach(function (p) {
-      if (S.ocultarFixas && ehParteFixaSemCifra(p.k)) {
+    const rotAtual = roteiroDaMissa(m);
+    rotAtual.forEach(function (p, idxRot) {
+      if (S.ocultarFixas && !p.extra && ehParteFixaSemCifra(p.k, m)) {
         const rFix = resolver(p, m, uso);
         if (!rFix.ativo || rFix.tipo === 'item') { ocultadas++; return; }
       }
@@ -4575,7 +4703,7 @@
         secAtual = sec ? sec.k : '';
         frag.appendChild(bloco);
       }
-      bloco.appendChild(linhaParte(p, m, uso));
+      bloco.appendChild(linhaParte(p, m, uso, idxRot, rotAtual.length));
     });
     const btFx = $('#bt-ocultar-fixas');
     if (btFx) { btFx.textContent = S.ocultarFixas ? ('Mostrar fixas (' + ocultadas + ')') : 'Ocultar fixas'; btFx.classList.toggle('tem-cifra', !!S.ocultarFixas); }
@@ -4593,15 +4721,244 @@
   }
 
   function autoAltura(ta) { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, 300) + 'px'; }
-  function linhaParte(p, m, uso) {
+  function moverParteExtra(m, kExtra, dir) {
+    if (!m || !Array.isArray(m.extras)) return;
+    const lista = roteiroDaMissa(m);
+    const idx = lista.findIndex(function (x) { return x.k === kExtra; });
+    if (idx < 0) return;
+    const alvoIdx = idx + dir;
+    if (alvoIdx < 0 || alvoIdx >= lista.length) return;
+    const novaLista = lista.slice();
+    const mov = novaLista.splice(idx, 1)[0];
+    novaLista.splice(alvoIdx, 0, mov);
+    const novosExtras = [];
+    for (let i = 0; i < novaLista.length; i++) {
+      const it = novaLista[i];
+      if (!it.extra) continue;
+      const orig = m.extras.find(function (e) { return e && e.k === it.k; });
+      if (!orig) continue;
+      const ant = i > 0 ? novaLista[i - 1] : null;
+      const prox = i + 1 < novaLista.length ? novaLista[i + 1] : null;
+      const copia = Object.assign({}, orig);
+      copia.apos = ant ? ant.k : '__inicio__';
+      copia.secao = (ant && ant.secao) ? ant.secao : ((prox && prox.secao) ? prox.secao : (copia.secao || 'comunhao'));
+      novosExtras.push(copia);
+    }
+    m.extras = novosExtras;
+    missaMudou();
+    desenharRoteiro();
+    desenharTelao();
+  }
+
+  function removerParteExtra(m, kExtra) {
+    if (!m || !Array.isArray(m.extras)) return;
+    const lista = roteiroDaMissa(m);
+    const idx = lista.findIndex(function (x) { return x.k === kExtra; });
+    const novoAnc = idx > 0 ? lista[idx - 1].k : '__inicio__';
+    m.extras = m.extras.filter(function (e) { return e && e.k !== kExtra; }).map(function (e) {
+      if (e.apos === kExtra) return Object.assign({}, e, { apos: novoAnc });
+      return e;
+    });
+    if (m.escolhas) delete m.escolhas[kExtra];
+    if (m.ativos) delete m.ativos[kExtra];
+    if (m.tons) delete m.tons[kExtra];
+    missaMudou();
+    desenharRoteiro();
+    desenharTelao();
+  }
+
+  function renomearParteExtra(m, kExtra) {
+    if (!m || !Array.isArray(m.extras)) return;
+    const ex = m.extras.find(function (e) { return e && e.k === kExtra; });
+    if (!ex) return;
+    const inp = h('input', { type: 'text', value: ex.nome || '', placeholder: 'Ex.: 2º Canto de Comunhão, Ladainha…', 'data-foco': true });
+    const salvarNome = function () {
+      const nv = inp.value.trim();
+      if (!nv) { aviso('Digite um nome para esta parte.', 'erro'); return; }
+      ex.nome = nv;
+      ex.curto = nv.slice(0, 22);
+      fecharJanela();
+      missaMudou();
+      desenharRoteiro();
+      desenharTelao();
+    };
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); salvarNome(); } });
+    abrirJanela('Renomear parte adicional', h('div', { class: 'pin-form' },
+      h('label', { class: 'campo' }, h('span', null, 'Nome exibido na missa'), inp),
+      h('div', { class: 'linha-botoes fim' },
+        h('button', { class: 'bt', type: 'button', onclick: fecharJanela }, 'Cancelar'),
+        h('button', { class: 'bt primario', type: 'button', onclick: salvarNome }, 'Salvar nome'))));
+  }
+
+  function abrirModalAdicionarNaMissa(aposInicial) {
+    const m = S.missa; if (!m || !podeEditarMissa(m)) return;
+    const rotAtual = roteiroDaMissa(m);
+    let tipoSel = 'musica';
+    let aposSel = aposInicial || (rotAtual.some(function (x) { return x.k === 'comunhao'; }) ? 'comunhao' : (rotAtual.length ? rotAtual[rotAtual.length - 1].k : '__inicio__'));
+    const sugsMusica = ['Canto adicional', '2º Canto de Comunhão', 'Adoração / Bênção', 'Canto Mariano', 'Meditação', 'Ação de Graças'];
+    const sugsFixa = ['Parte fixa adicional', 'Oração / Consagração', 'Ladainha', 'Oração de São Miguel', 'Bênção do Santíssimo', 'Rito Especial'];
+
+    const inpNome = h('input', { type: 'text', value: 'Canto adicional', placeholder: 'Ex.: 2º Canto de Comunhão, Oração de São Miguel…', 'data-foco': true });
+    let nomeEditadoManual = false;
+    inpNome.addEventListener('input', function () { nomeEditadoManual = true; });
+
+    const selPos = h('select', { onchange: function (e) { aposSel = e.target.value; } },
+      h('option', { value: '__inicio__', selected: aposSel === '__inicio__' }, 'No início (antes de tudo)'),
+      rotAtual.map(function (p) {
+        return h('option', { value: p.k, selected: aposSel === p.k }, 'Logo após: ' + p.nome);
+      }));
+
+    const boxSugs = h('div', { class: 'add-sugs' });
+    const btTipoMus = h('button', { type: 'button', class: 'add-tipo-card sel', onclick: function () { mudarTipo('musica'); } },
+      h('strong', null, '🎵 Música / Canto'),
+      h('span', null, 'Canto já previsto no banco ou adicional (com cifra e transposição)'));
+    const btTipoFix = h('button', { type: 'button', class: 'add-tipo-card', onclick: function () { mudarTipo('fixa'); } },
+      h('strong', null, '📜 Parte fixa / Oração'),
+      h('span', null, 'Oração, ladainha, consagração ou texto fixo (do banco ou digitado)'));
+
+    const desenharSugs = function () {
+      limpa(boxSugs);
+      const ls = tipoSel === 'fixa' ? sugsFixa : sugsMusica;
+      ls.forEach(function (sg) {
+        boxSugs.appendChild(h('button', { type: 'button', class: 'tempo-chip', onclick: function () { inpNome.value = sg; nomeEditadoManual = true; } }, sg));
+      });
+    };
+    const mudarTipo = function (novo) {
+      tipoSel = novo;
+      btTipoMus.classList.toggle('sel', tipoSel === 'musica');
+      btTipoFix.classList.toggle('sel', tipoSel === 'fixa');
+      if (!nomeEditadoManual) inpNome.value = tipoSel === 'fixa' ? 'Parte fixa adicional' : 'Canto adicional';
+      desenharSugs();
+    };
+    desenharSugs();
+
+    const confirmarAdd = function (modoCria) {
+      const nome = inpNome.value.trim() || (tipoSel === 'fixa' ? 'Parte fixa adicional' : 'Canto adicional');
+      const anc = selPos.value || '__inicio__';
+      const refObj = anc === '__inicio__' ? rotAtual[0] : rotAtual.find(function (x) { return x.k === anc; });
+      const secao = (refObj && refObj.secao) ? refObj.secao : 'comunhao';
+      const kNova = novoId('ext');
+      m.extras = Array.isArray(m.extras) ? m.extras : [];
+      m.extras.push({
+        k: kNova,
+        nome: nome,
+        curto: nome.slice(0, 22),
+        secao: secao,
+        tipoExtra: tipoSel,
+        modo: modoCria === 'texto' ? 'texto' : 'item',
+        fixo: tipoSel === 'fixa',
+        apos: anc
+      });
+      m.ativos = m.ativos || {};
+      m.ativos[kNova] = true;
+      if (modoCria === 'texto') {
+        m.escolhas = m.escolhas || {};
+        m.escolhas[kNova] = { m: 'texto', t: '' };
+      }
+      missaMudou();
+      fecharJanela();
+      desenharRoteiro();
+      desenharTelao();
+      const parteCriada = parteDoRoteiro(kNova, m);
+      if (modoCria === 'texto') {
+        const ta = $('#txt-' + kNova);
+        if (ta) { try { ta.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {} ta.focus(); }
+      } else if (parteCriada) {
+        abrirEscolha(parteCriada);
+      }
+    };
+
+    abrirJanela('Adicionar música ou parte fixa na missa', h('div', { class: 'pin-form' },
+      h('p', { class: 'apagado' }, 'Escolha o tipo de item e em qual ponto do roteiro ele deve entrar (vale só para esta missa; depois você pode subir/descer com ↑ ↓).'),
+      h('div', { class: 'add-tipo-grid' }, btTipoMus, btTipoFix),
+      h('label', { class: 'campo' }, h('span', null, 'Onde colocar na missa'), selPos),
+      h('label', { class: 'campo' }, h('span', null, 'Nome do momento'), inpNome),
+      boxSugs,
+      h('div', { class: 'linha-botoes fim' },
+        h('button', { class: 'bt', type: 'button', onclick: fecharJanela }, 'Cancelar'),
+        h('button', { class: 'bt', type: 'button', onclick: function () { confirmarAdd('texto'); } }, 'Digitar texto agora'),
+        h('button', { class: 'bt primario', type: 'button', onclick: function () { confirmarAdd('banco'); } }, 'Escolher do banco →'))));
+  }
+
+  async function abrirModalCompartilharMissa(m) {
+    if (!m) return;
+    if (Dados.modo !== 'firebase') {
+      aviso('O link único da missa precisa do banco online (Firebase) conectado.', 'erro');
+      return;
+    }
+    const jaSalva = Dados.missas.has(m.id);
+    if (!jaSalva || S.missaSuja) {
+      if (podeEditarMissa(m) && !missaVazia(m)) {
+        try {
+          if (S.missaSuja) await salvarMissaDepois.agora();
+          else await Dados.salvarMissa(JSON.parse(JSON.stringify(m)));
+        } catch (e) {
+          aviso('Salve a missa antes de compartilhar o link.', 'erro');
+          return;
+        }
+      } else if (!jaSalva) {
+        aviso('Preencha e salve a missa primeiro para gerar o link de compartilhamento.', 'erro');
+        return;
+      }
+    }
+    const urlMissa = linkDaMissa(m.id, false);
+    const urlBanda = linkDaMissa(m.id, true);
+    const titMissa = (m.titulo || 'Missa') + (m.data ? (' · ' + dataBR(m.data)) : '');
+    const msgWpp = [
+      '🎼 *' + titMissa + '*' + (m.ministerio ? (' — ' + m.ministerio.trim()) : ''),
+      '',
+      '🔗 Abrir roteiro, cifras e slides:',
+      urlMissa,
+      '',
+      '🎸 Link direto p/ banda (entrar em Seguir ao vivo — não precisa cadastro):',
+      urlBanda
+    ].join('\n');
+
+    const inpUrl = h('input', { type: 'text', value: urlMissa, readonly: true, onclick: function (e) { e.target.select(); } });
+    const inpBanda = h('input', { type: 'text', value: urlBanda, readonly: true, onclick: function (e) { e.target.select(); } });
+
+    abrirJanela('Compartilhar link desta missa', h('div', { class: 'pin-form' },
+      h('p', { class: 'apagado' }, 'Qualquer pessoa com o link abre exatamente esta celebração — ', h('strong', null, 'mesmo sem ter conta cadastrada'), ' (pode ver cifras, baixar e seguir ao vivo no Modo Palco).'),
+      h('label', { class: 'campo' },
+        h('span', null, '🔗 Link único da missa (roteiro, cifras e prévia)'),
+        h('div', { class: 'ed-link-row' }, inpUrl,
+          h('button', { class: 'bt mini primario', type: 'button', onclick: async function () {
+            try { await navigator.clipboard.writeText(urlMissa); aviso('Link da missa copiado!'); }
+            catch (e) { inpUrl.select(); aviso('Selecione e copie o link acima.'); }
+          } }, 'Copiar'))),
+      h('label', { class: 'campo' },
+        h('span', null, '🎸 Link direto p/ Banda (já abre em Seguir ao vivo)'),
+        h('div', { class: 'ed-link-row' }, inpBanda,
+          h('button', { class: 'bt mini', type: 'button', onclick: async function () {
+            try { await navigator.clipboard.writeText(urlBanda); aviso('Link p/ Banda copiado!'); }
+            catch (e) { inpBanda.select(); aviso('Selecione e copie o link acima.'); }
+          } }, 'Copiar'))),
+      h('div', { class: 'linha-botoes fim' },
+        h('button', { class: 'bt', type: 'button', onclick: fecharJanela }, 'Fechar'),
+        h('a', { class: 'bt primario', href: 'https://wa.me/?text=' + encodeURIComponent(msgWpp), target: '_blank', rel: 'noopener noreferrer' }, '💬 Enviar no WhatsApp'))));
+  }
+
+  function linhaParte(p, m, uso, idxRot, totalRot) {
     const r = resolver(p, m, uso);
     const trav = !podeEditarMissa(m);
     const n = (r.ativo && r.texto.trim()) ? C.apararBrancos(C.parseTexto(r.texto)).length : 0;
     const falta = r.ativo && !n && Dados.itens.size > 0;
-    const linha = h('div', { class: 'parte' + (r.ativo ? '' : ' desligada') + (falta ? ' falta' : ''), 'data-k': p.k });
+    const linha = h('div', { class: 'parte' + (r.ativo ? '' : ' desligada') + (falta ? ' falta' : '') + (p.extra ? ' parte-extra' : ''), 'data-k': p.k });
     linha.appendChild(h('input', { type: 'checkbox', id: 'liga-' + p.k, class: 'liga', checked: r.ativo, disabled: trav, title: 'Usar nesta missa', 'aria-label': 'Usar ' + p.nome + ' nesta missa',
       onchange: function (e) { m.ativos = m.ativos || {}; m.ativos[p.k] = e.target.checked; missaMudou(); desenharRoteiro(); desenharTelao(); } }));
-    linha.appendChild(h('div', { class: 'parte-nome' }, h('span', null, p.nome)));
+    const colNome = h('div', { class: 'parte-nome' }, h('span', null, p.nome));
+    if (p.extra) {
+      const tagRow = h('div', { class: 'parte-extra-ctrl' },
+        h('span', { class: 'etiqueta' }, p.tipoExtra === 'fixa' ? '📜 fixa' : '🎵 extra'));
+      if (!trav) {
+        tagRow.appendChild(h('button', { class: 'bt quieto mini bt-ext-ico', type: 'button', disabled: idxRot <= 0, title: 'Subir na ordem da missa', onclick: function () { moverParteExtra(m, p.k, -1); } }, '↑'));
+        tagRow.appendChild(h('button', { class: 'bt quieto mini bt-ext-ico', type: 'button', disabled: typeof totalRot === 'number' && idxRot >= totalRot - 1, title: 'Descer na ordem da missa', onclick: function () { moverParteExtra(m, p.k, 1); } }, '↓'));
+        tagRow.appendChild(h('button', { class: 'bt quieto mini bt-ext-ico', type: 'button', title: 'Renomear esta parte', onclick: function () { renomearParteExtra(m, p.k); } }, '✎'));
+        tagRow.appendChild(h('button', { class: 'bt quieto mini bt-ext-ico perigo', type: 'button', title: 'Remover desta missa', onclick: function () { removerParteExtra(m, p.k); } }, '×'));
+      }
+      colNome.appendChild(tagRow);
+    }
+    linha.appendChild(colNome);
     const ehMel = ehParteMelodia(p.k);
     const escolha = h('div', { class: 'parte-escolha ' + (r.tipo === 'texto' ? (ehMel ? 'tipo-texto-melodia' : 'tipo-texto') : 'tipo-item') });
     if (r.tipo === 'texto') {
@@ -4721,7 +5078,7 @@
       }
     } else {
       const rotulo = r.tipo === 'item' ? (r.item.titulo || 'Sem nome') : (r.sumiu ? 'O item escolhido foi apagado' : 'Escolher…');
-      const fixaSemCifra = ehParteFixaSemCifra(p.k);
+      const fixaSemCifra = ehParteFixaSemCifra(p.k, m);
       escolha.appendChild(h('button', { class: 'escolher' + (r.tipo === 'item' ? '' : ' vazio'), type: 'button', disabled: !r.ativo || trav, title: rotulo, 'aria-label': p.nome + ': ' + rotulo + '. Trocar', onclick: function () { abrirEscolha(p); } },
         h('span', { class: 'esc-titulo' }, rotulo), (r.auto && r.ativo) ? h('span', { class: 'etiqueta', title: 'Preenchido sozinho com o item de sempre desta parte. Clique para trocar só nesta missa.' }, 'auto') : null));
       if (r.tipo === 'item' && r.item) {
@@ -4740,13 +5097,16 @@
       }
     }
     linha.appendChild(escolha);
-    linha.appendChild(h('div', { class: 'parte-n', title: n ? plural(n, 'slide', 'slides') : (falta ? 'Sem conteúdo' : '') }, n ? String(n) : (falta ? 'falta' : '')));
+    const colFim = h('div', { class: 'parte-fim' },
+      h('span', { class: 'parte-n', title: n ? plural(n, 'slide', 'slides') : (falta ? 'Sem conteúdo' : '') }, n ? String(n) : (falta ? 'falta' : '')),
+      !trav ? h('button', { class: 'bt quieto mini bt-add-apos', type: 'button', title: 'Adicionar música ou parte fixa logo abaixo de ' + p.nome, 'aria-label': 'Adicionar após ' + p.nome, onclick: function () { abrirModalAdicionarNaMissa(p.k); } }, '+') : null);
+    linha.appendChild(colFim);
     return linha;
   }
   const contagemDepois = adia(function () {
     // atualiza só as contagens (sem recriar as caixas de texto de quem está digitando)
     const m = S.missa, uso = usoDosItens();
-    roteiro().forEach(function (p) {
+    roteiroDaMissa(m).forEach(function (p) {
       const linha = $('#roteiro .parte[data-k="' + p.k + '"]'); if (!linha) return;
       const r = resolver(p, m, uso);
       const n = (r.ativo && r.texto.trim()) ? C.apararBrancos(C.parseTexto(r.texto)).length : 0;
@@ -4778,7 +5138,7 @@
     const faltas = $('#telao-faltas');
     if (faltas) {
       const uso = usoDosItens(), nomes = [];
-      if (Dados.itens.size) roteiro().forEach(function (p) { const r = resolver(p, m, uso); if (r.ativo && !String(r.texto).trim()) nomes.push(p.nome); });
+      if (Dados.itens.size) roteiroDaMissa(m).forEach(function (p) { const r = resolver(p, m, uso); if (r.ativo && !String(r.texto).trim()) nomes.push(p.nome); });
       faltas.textContent = nomes.length ? (nomes.length === 1 ? 'Falta 1 parte: ' : 'Faltam ' + nomes.length + ' partes: ') + nomes.join(', ') + '. Preencha ou desligue a caixinha.' : '';
     }
     mostrarSlideSel();
@@ -4820,9 +5180,12 @@
   }
   function abrirMissa(m) {
     if (S.missaSuja) salvarMissaDepois.agora();
-    S.missa = JSON.parse(JSON.stringify(m)); S.missa.escolhas = S.missa.escolhas || {}; S.missa.ativos = S.missa.ativos || {}; S.missa.tons = S.missa.tons || {};
+    S.missa = JSON.parse(JSON.stringify(m)); S.missa.escolhas = S.missa.escolhas || {}; S.missa.ativos = S.missa.ativos || {}; S.missa.tons = S.missa.tons || {}; S.missa.extras = Array.isArray(S.missa.extras) ? S.missa.extras : [];
     S.slideSel = 0; S.missaSuja = false; marcaSalvo('');
     try { localStorage.setItem(CHAVE + 'aberta', m.id); } catch (e) { /* ok */ }
+    if (Dados.modo === 'firebase' && Dados.missas.has(m.id)) {
+      try { if (location.hash.indexOf('#missa/') === 0) history.replaceState(null, '', '#missa/' + encodeURIComponent(m.id)); } catch (e) {}
+    }
     aplicarCor(); S.aba = 'montar'; mostrarAba();
   }
   function abrirMissasAnteriores(filtroInicial) {
@@ -4869,6 +5232,7 @@
             h('span', null, (m.ministerio ? m.ministerio + ' · ' : '') + dataBR(m.data) + ' · ' + plural(n, 'item do banco', 'itens do banco') + (m.editadoPorNome && m.editadoPorNome !== m.criadoPorNome ? (' · editado por ' + m.editadoPorNome) : ''))),
           h('div', { class: 'linha-botoes' },
             h('button', { class: 'bt', type: 'button', onclick: function () { fecharJanela(); abrirMissa(m); } }, 'Abrir'),
+            Dados.modo === 'firebase' ? h('button', { class: 'bt quieto mini', type: 'button', title: 'Compartilhar link único desta missa', onclick: function () { abrirModalCompartilharMissa(m); } }, '🔗') : null,
             ehUsuarioAprovado() ? h('button', { class: 'bt', type: 'button', title: 'Cria uma missa nova sua com as mesmas escolhas', onclick: function () {
               const c = JSON.parse(JSON.stringify(m));
               c.id = novoId('m'); c.data = hojeISO(); c.titulo = ''; c.ministerio = '';
@@ -4902,7 +5266,7 @@
   /* ───────────── escolher um item para uma parte ───────────── */
   function abrirEscolha(p) {
     const m = S.missa, uso = usoDosItens();
-    const tempoSug = (m.tempo && !ehParteFixaSemCifra(p.k) && Array.from(Dados.itens.values()).some(function (it) {
+    const tempoSug = (!p.extra && m.tempo && !ehParteFixaSemCifra(p.k, m) && Array.from(Dados.itens.values()).some(function (it) {
       return it.parte === p.k && normalizarTempos(it.tempos).indexOf(m.tempo) >= 0;
     })) ? m.tempo : '';
     const est = { busca: '', tempo: tempoSug, cifraFiltro: '', todos: false, sel: '', aba: 'slides', editandoCifra: false };
@@ -5009,7 +5373,15 @@
       const frag = document.createDocumentFragment();
       const termo = C.normalizar(est.busca);
       let itens = [];
-      Dados.itens.forEach(function (it) { if (est.todos || termo || it.parte === p.k) itens.push(it); });
+      Dados.itens.forEach(function (it) {
+        if (est.todos || termo) { itens.push(it); return; }
+        if (p.extra) {
+          const ehFixIt = categoriaDaParte(it.parte) === 'fixas';
+          if (p.tipoExtra === 'fixa' ? ehFixIt : !ehFixIt) itens.push(it);
+          return;
+        }
+        if (it.parte === p.k) itens.push(it);
+      });
       if (est.tempo === '__sem__') itens = itens.filter(function (it) { return !normalizarTempos(it.tempos).length; });
       else if (est.tempo) itens = itens.filter(function (it) { return normalizarTempos(it.tempos).indexOf(est.tempo) >= 0; });
       if (est.cifraFiltro === 'com') itens = itens.filter(function (it) { return !!(it.cifra && it.cifra.trim()); });
@@ -5054,7 +5426,7 @@
       });
       barraTempos.appendChild(h('button', { type: 'button', class: 'tempo-chip' + (est.tempo === '__sem__' ? ' sel' : ''), 'aria-pressed': est.tempo === '__sem__' ? 'true' : 'false',
         onclick: function () { est.tempo = est.tempo === '__sem__' ? '' : '__sem__'; desenharTemposEsc(); desenha(); } }, 'Sem tempo'));
-      if (!ehParteFixaSemCifra(p.k)) {
+      if (!ehParteFixaSemCifra(p.k, m)) {
         barraTempos.appendChild(h('span', { class: 'chip-sep', 'aria-hidden': 'true' }));
         barraTempos.appendChild(h('button', { type: 'button', class: 'tempo-chip' + (est.cifraFiltro === 'com' ? ' sel' : ''), 'aria-pressed': est.cifraFiltro === 'com' ? 'true' : 'false',
           onclick: function () { est.cifraFiltro = est.cifraFiltro === 'com' ? '' : 'com'; desenharTemposEsc(); desenha(); } }, '♪ Com cifra'));
@@ -5070,7 +5442,7 @@
       barraTempos,
       h('div', { class: 'esc-colunas' }, lista, previa),
       h('div', { class: 'linha-botoes' },
-        h('button', { class: 'bt', type: 'button', onclick: function () { fecharJanela(); S.banco.sel = ''; S.banco.rascunho = { id: '', titulo: '', parte: p.k, texto: '', cifra: '', tom: '', obs: '', tempos: (est.tempo && est.tempo !== '__sem__') ? [est.tempo] : [] }; S.banco.sujo = false; S.banco.modo = 'slides'; S.banco.tomTeste = ''; irPara('banco'); } }, 'Criar item novo'),
+        h('button', { class: 'bt', type: 'button', onclick: function () { fecharJanela(); S.banco.sel = ''; S.banco.rascunho = { id: '', titulo: '', parte: p.extra ? (p.tipoExtra === 'fixa' ? 'oracao_eucaristica' : 'outro') : p.k, texto: '', cifra: '', tom: '', obs: '', tempos: (est.tempo && est.tempo !== '__sem__') ? [est.tempo] : [] }; S.banco.sujo = false; S.banco.modo = 'slides'; S.banco.tomTeste = ''; irPara('banco'); } }, 'Criar item novo'),
         h('button', { class: 'bt', type: 'button', onclick: function () {
           const r = resolver(p, m, uso);
           m.escolhas[p.k] = { m: 'texto', t: r.tipo === 'texto' ? r.texto : '' }; m.ativos = m.ativos || {}; m.ativos[p.k] = true; if (m.tons) delete m.tons[p.k]; missaMudou(); fecharJanela(); desenharRoteiro(); desenharTelao();
@@ -5264,12 +5636,12 @@
       linhas.push('');
     }
     let semCifra = 0;
-    roteiro().forEach(function (p) {
+    roteiroDaMissa(m).forEach(function (p) {
       const r = resolver(p, m, uso);
       if (!r.ativo || !r.texto.trim()) return;
       if (p.k === 'avisos') return;
       if (r.tipo === 'item') {
-        if (!ehParteFixaSemCifra(p.k)) {
+        if (!ehParteFixaSemCifra(p.k, m)) {
           const temC = !!(r.item.cifra && r.item.cifra.trim());
           if (!temC) semCifra++;
           const tm = temC ? tomDaParte(p, m, r.item) : '';
@@ -5303,6 +5675,11 @@
     if (modoEnsaio && semCifra > 0) {
       linhas.push('');
       linhas.push('⚠️ _' + semCifra + (semCifra === 1 ? ' canto ainda sem cifra no banco.' : ' cantos ainda sem cifra no banco.') + '_');
+    }
+    if (modoEnsaio && Dados.modo === 'firebase' && Dados.missas.has(m.id)) {
+      linhas.push('');
+      linhas.push('🔗 Missa no app: ' + linkDaMissa(m.id, false));
+      linhas.push('🎸 Seguir ao vivo (banda): ' + linkDaMissa(m.id, true));
     }
     return linhas.join('\n');
   }
@@ -7184,7 +7561,68 @@
 
   /* ── Tour guiado interativo (destaca os botões reais na tela passo a passo) ── */
   let tourAtivo = null;
+  function marcarBoasVindasVisto() {
+    gravarLocal('boasVindasVisto', 1);
+  }
+
+  function abrirBoasVindasPrimeiroAcesso(forcar) {
+    if (!forcar && lerLocal('boasVindasVisto', 0)) return false;
+    if (remotoAtivo || palcoAtivo || tourAtivo || janelaAtual) return false;
+    const pq = paroquia();
+    const appNm = pq.appNome || PAROQUIA_PADRAO.appNome;
+    const parNm = pq.nome || PAROQUIA_PADRAO.nome;
+    const parSub = pq.subtitulo || '';
+    const brasaoSrc = brasaoAtualSrc();
+    const ehMob = document.body.classList.contains('modo-mobile');
+
+    const fecharESalvar = function () {
+      marcarBoasVindasVisto();
+      fecharJanela();
+    };
+
+    const box = h('div', { class: 'bv-box' },
+      h('div', { class: 'bv-topo' },
+        brasaoSrc ? h('img', { class: 'bv-brasao', src: brasaoSrc, alt: 'Brasão — ' + parNm }) : null,
+        h('div', { class: 'bv-tit' },
+          h('span', { class: 'bv-pill' }, 'Primeiro acesso · ' + APP_VERSAO),
+          h('h3', null, 'Bem-vindo(a) ao ' + appNm + '!'),
+          h('p', { class: 'bv-par' }, parNm + (parSub ? (' · ' + parSub) : '')))),
+      h('p', { class: 'bv-intro' }, 'Aqui os ministérios de música montam as celebrações, acessam o banco de cifras transpostas e projetam os slides ao vivo — direto do computador, tablet ou celular.'),
+      h('div', { class: 'bv-destaques' },
+        h('div', { class: 'bv-item' },
+          h('strong', null, '🎼 Montar Missa & Liturgia'),
+          h('span', null, 'Guia de Glória, Aleluia e cor litúrgica em 1 clique + Banco compartilhado.')),
+        h('div', { class: 'bv-item' },
+          h('strong', null, '🎸 Cifras & Capotraste'),
+          h('span', null, 'Transposição instantânea, Capo individual, PDF, Word e versão Só letra.')),
+        h('div', { class: 'bv-item' },
+          h('strong', null, '📺 Modo Palco & Telão'),
+          h('span', null, 'Projeção sem fio (multi-salas), cabo HDMI sem internet e + Canto extra no ar.'))),
+      h('div', { class: 'bv-acoes' },
+        h('button', { class: 'bt primario bv-bt-main', type: 'button', 'data-foco': true, onclick: function () {
+          marcarBoasVindasVisto();
+          fecharJanela();
+          setTimeout(function () { iniciarTourGuiado('completo'); }, 60);
+        } }, '▶ Fazer Tour Guiado agora (2 min)'),
+        h('div', { class: 'bv-acoes-sec' },
+          h('button', { class: 'bt', type: 'button', onclick: function () {
+            marcarBoasVindasVisto();
+            fecharJanela();
+            setTimeout(function () { iniciarTourGuiado('palco'); }, 60);
+          } }, '🎬 Só Modo Palco & Telão'),
+          h('button', { class: 'bt quieto', type: 'button', onclick: fecharESalvar }, 'Já sei usar · Ir ao app'))),
+      h('p', { class: 'bv-rodape' }, ehMob
+        ? '💡 Dica: você pode repetir o tour ou buscar qualquer dúvida depois na aba ❓ Ajuda no rodapé.'
+        : '💡 Dica: você pode repetir o tour ou buscar qualquer dúvida depois na aba Como usar.'));
+
+    abrirJanela('Bem-vindo(a)!', box, {
+      aoFechar: marcarBoasVindasVisto
+    });
+    return true;
+  }
+
   function iniciarTourGuiado(modoTour) {
+    marcarBoasVindasVisto();
     const soPalco = modoTour === 'palco';
     if (tourAtivo) tourAtivo.fechar();
     if (palcoAtivo) palcoAtivo.fechar();
@@ -8598,6 +9036,16 @@
         r: 'Sem precisar sair do ar: no painel do Roteiro dentro do Modo Palco (ou no botão 📋 Roteiro no celular), clique em "+ Canto extra", digite o nome da música do Banco e clique em Projetar. Os slides e a cifra entram na hora com slide preto antes e depois, sem perder a sequência da missa.'
       },
       {
+        tags: 'link unico compartilhar missa whatsapp sem cadastro visitante seguir ao vivo',
+        p: 'Como compartilhar o link único de uma missa? Quem não tem cadastro consegue seguir ao vivo?',
+        r: '• Em Montar missa, clique em "🔗 Compartilhar" (ou no ícone 🔗 em Missas anteriores): o app gera o link único daquela celebração (#missa/...) e também o link direto para a banda (#missa/.../seguir).\n• Quem não tem cadastro CONSEGUE abrir a missa, ver e baixar cifras/.pptx e usar "Modo Palco → Seguir ao vivo" normalmente (com seu próprio Capotraste!). Só precisa de conta aprovada quem vai editar missas ou transmitir para o projetor.'
+      },
+      {
+        tags: 'adicionar musica extra parte fixa posicao qualquer lugar ordem subir descer',
+        p: 'Como colocar uma música adicional ou parte fixa em qualquer lugar da missa?',
+        r: 'Em Montar missa, clique no botão "+ Adicionar parte" no topo ou no botão "+" à direita de qualquer parte do roteiro. Escolha se deseja adicionar uma 🎵 Música/Canto ou uma 📜 Parte fixa/Oração, selecione a posição e clique em "Escolher do banco" ou "Digitar texto agora". Depois você pode mover para cima/baixo (↑ ↓), renomear (✎) ou remover (×) só naquela missa.'
+      },
+      {
         tags: 'banda seguir ao vivo so cifra capo capotraste tom individual',
         p: 'Como o resto da banda vê só a cifra com Capotraste sem mudar o tom da missa?',
         r: 'Cada músico abre a missa no próprio celular/tablet → Modo Palco → "Seguir ao vivo" → clica em "Só cifra" (atalho C) para tela cheia e escolhe seu "Capo 1–7" no topo da cifra. O Capo só muda os acordes no aparelho daquele músico e não altera o tom de mais ninguém.'
@@ -8874,8 +9322,22 @@
   }, 120);
   function aoMudar(tipo) { pendentes[tipo] = true; aplicarMudancas(); }
 
+  function lerParametroMissaUrl() {
+    let rawHash = location.hash || '';
+    try { rawHash = decodeURIComponent(rawHash); } catch (e) {}
+    const mH = /^#missa\/([A-Za-z0-9_-]+)(?:\/(seguir))?\/?$/i.exec(rawHash.trim());
+    if (mH) return { id: mH[1], seguir: !!mH[2] };
+    try {
+      const qp = new URLSearchParams(location.search || '');
+      const mid = String(qp.get('missa') || '').replace(/[^A-Za-z0-9_-]/g, '');
+      if (mid) return { id: mid, seguir: qp.get('seguir') === '1' || qp.get('seguir') === 'true' };
+    } catch (e) {}
+    return null;
+  }
+
   function aplicarHashRota(hStr) {
     const raw = String(hStr || '').replace(/^#/, '');
+    if (/^missa\/[A-Za-z0-9_-]+/i.test(raw)) return 'montar';
     const mAj = /^ajustes(?:\/([a-z]+))?$/i.exec(raw);
     if (mAj) {
       if (mAj[1]) S.ajustesAba = mAj[1].toLowerCase();
@@ -8893,12 +9355,18 @@
     desenharAbas();
     $('#tela').appendChild(h('div', { class: 'carregando' }, 'Abrindo o seu banco…'));
     await iniciarDados();
+    const linkMissaIni = lerParametroMissaUrl();
     let aberta = ''; try { aberta = localStorage.getItem(CHAVE + 'aberta') || ''; } catch (e) { /* ok */ }
     if (quente.aberta) aberta = quente.aberta;
-    const inicial = escolherMissaInicial(aberta);
+    let inicial = null;
+    if (linkMissaIni && linkMissaIni.id) {
+      inicial = Dados.missas.get(linkMissaIni.id) || await Dados.lerMissa(linkMissaIni.id);
+      if (!inicial) aviso('Essa missa compartilhada não foi encontrada (pode ter sido apagada).', 'erro');
+    }
+    if (!inicial) inicial = escolherMissaInicial(aberta);
     if (inicial) {
       S.missa = JSON.parse(JSON.stringify(inicial));
-      S.missa.escolhas = S.missa.escolhas || {}; S.missa.ativos = S.missa.ativos || {}; S.missa.tons = S.missa.tons || {};
+      S.missa.escolhas = S.missa.escolhas || {}; S.missa.ativos = S.missa.ativos || {}; S.missa.tons = S.missa.tons || {}; S.missa.extras = Array.isArray(S.missa.extras) ? S.missa.extras : [];
     }
     if (quente.aba && ABAS.some(function (a) { return a.k === quente.aba; })) S.aba = quente.aba;
     aplicarIdentidade();
@@ -8946,10 +9414,32 @@
     if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
       navigator.serviceWorker.register('./sw.js').catch(function () {});
     }
-    abrirHashTelao();
-    window.addEventListener('hashchange', function () {
+    const abriuTelaoInicial = abrirHashTelao();
+    const abriuSeguirLink = !abriuTelaoInicial && !!(linkMissaIni && linkMissaIni.seguir && inicial);
+    if (abriuSeguirLink) {
+      setTimeout(function () { abrirModoPalco({ abrirSeletorSeguir: true }); }, 160);
+    }
+    if (!abriuTelaoInicial && !abriuSeguirLink && !lerLocal('boasVindasVisto', 0)) {
+      setTimeout(function () {
+        if (!remotoAtivo && !palcoAtivo && !tourAtivo && !janelaAtual) {
+          abrirBoasVindasPrimeiroAcesso(false);
+        }
+      }, 380);
+    }
+    window.addEventListener('hashchange', async function () {
       if (abrirHashTelao()) return;
       if (remotoAtivo) remotoAtivo.fechar();
+      const lm = lerParametroMissaUrl();
+      if (lm && lm.id) {
+        const alvoM = Dados.missas.get(lm.id) || await Dados.lerMissa(lm.id);
+        if (alvoM) {
+          abrirMissa(alvoM);
+          if (lm.seguir) setTimeout(function () { abrirModoPalco({ abrirSeletorSeguir: true }); }, 80);
+        } else {
+          aviso('Essa missa compartilhada não foi encontrada.', 'erro');
+        }
+        return;
+      }
       const k = aplicarHashRota(location.hash);
       if (k && (k !== S.aba || k === 'ajustes')) irPara(k);
     });

@@ -3278,3 +3278,214 @@ body.modo-mobile .app-ver {
     padding: 5px 6px;
   }
 }
+
+
+/* ============================================================================
+   ATUALIZAÇÃO V9.5.4: Boas-vindas no primeiro acesso + Caderno mobile sem corte
+   ============================================================================ */
+.bv-box {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 560px;
+}
+.bv-topo {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid var(--cor-borda);
+}
+.bv-brasao {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #fdfce0;
+  border: 2px solid var(--cor);
+  flex: none;
+}
+.bv-tit {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.bv-pill {
+  align-self: flex-start;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--cor-suave);
+  border: 1px solid var(--cor-borda);
+  color: var(--cor);
+  font-size: .72rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.bv-tit h3 {
+  margin: 0;
+  font: 700 1.35rem/1.18 var(--f-titulo);
+  color: var(--tinta);
+}
+.bv-par {
+  margin: 0;
+  font-size: .84rem;
+  color: var(--apagado);
+}
+.bv-intro {
+  margin: 0;
+  font-size: .96rem;
+  line-height: 1.48;
+  color: var(--tinta);
+}
+.bv-destaques {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.bv-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--linha);
+  background: var(--papel);
+}
+.bv-item strong {
+  font-size: .86rem;
+  color: var(--cor);
+  line-height: 1.25;
+}
+.bv-item span {
+  font-size: .8rem;
+  color: var(--apagado);
+  line-height: 1.35;
+}
+.bv-acoes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 2px;
+}
+.bv-bt-main {
+  width: 100%;
+  min-height: 44px;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.bv-acoes-sec {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.bv-rodape {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--cor-suave);
+  color: var(--apagado);
+  font-size: .82rem;
+  line-height: 1.38;
+  text-align: center;
+}
+@media (max-width: 600px) {
+  .bv-topo { gap: 10px; }
+  .bv-brasao { width: 50px; height: 50px; }
+  .bv-tit h3 { font-size: 1.15rem; }
+  .bv-destaques { grid-template-columns: 1fr; gap: 6px; }
+  .bv-item { padding: 8px 10px; }
+  .bv-acoes-sec { grid-template-columns: 1fr; }
+  .caderno-musica-corpo { padding: 8px 8px; }
+}
+
+
+/* ============================================================================
+   ATUALIZAÇÃO V9.6: Partes adicionais em qualquer posição & Link único da missa
+   ============================================================================ */
+.parte-fim {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+}
+.bt-add-apos {
+  min-height: 24px !important;
+  min-width: 24px;
+  padding: 0 6px !important;
+  font-size: .88rem !important;
+  font-weight: 700;
+  opacity: .55;
+  border-radius: 999px !important;
+}
+.parte:hover .bt-add-apos,
+.bt-add-apos:focus-visible {
+  opacity: 1;
+  background: var(--cor-suave);
+  color: var(--cor);
+}
+.parte-extra {
+  background: var(--cor-suave);
+  border-radius: 8px;
+  padding-left: 6px;
+  padding-right: 6px;
+}
+.parte-extra-ctrl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+  margin-top: 3px;
+}
+.bt-ext-ico {
+  min-height: 22px !important;
+  min-width: 22px;
+  padding: 0 5px !important;
+  font-size: .78rem !important;
+  line-height: 1;
+}
+.add-tipo-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.add-tipo-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 12px 13px;
+  border-radius: 10px;
+  border: 1.5px solid var(--linha-forte);
+  background: var(--papel);
+  color: var(--tinta);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .15s, background .15s;
+}
+.add-tipo-card strong {
+  font-size: .96rem;
+  color: var(--tinta);
+}
+.add-tipo-card span {
+  font-size: .82rem;
+  color: var(--apagado);
+  line-height: 1.32;
+}
+.add-tipo-card.sel {
+  border-color: var(--cor);
+  background: var(--cor-suave);
+}
+.add-tipo-card.sel strong {
+  color: var(--cor);
+}
+.add-sugs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+@media (max-width: 600px) {
+  .add-tipo-grid { grid-template-columns: 1fr; }
+  .bt-add-apos { opacity: .88; }
+}

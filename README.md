@@ -136,6 +136,13 @@ Sistema web completo (PWA) para **montagem de slides litúrgicos (`.pptx`)**, **
 
 ## 📝 Histórico de Versões
 
+- **v9.6:** **Partes e músicas adicionais em qualquer posição da missa + Link único compartilhável + Seguir ao vivo blindado para visitantes**:
+  - *Montar missa flexível:* botões `+ Adicionar parte` e `+` em cada linha permitem inserir **🎵 Música/Canto** (já prevista no banco ou adicional) ou **📜 Parte fixa/Oração** em qualquer ponto da celebração (com sugestões rápidas, escolha no banco ou texto livre, e controles `↑`/`↓`/`✎`/`×` por missa — integrados ao `.pptx`, Caderno de Cifras, Modo Palco e Roteiro/WhatsApp).
+  - *Link único por missa:* botão `🔗 Compartilhar` gera `#missa/<id>` (roteiro/cifras/slides) e `#missa/<id>/seguir` (link direto para a banda já abrir seguindo ao vivo), além de envio pronto no WhatsApp e inclusão no *Resumo p/ ensaio*.
+  - *Seguir ao vivo sem cadastro (mobile blindado):* músicos sem conta/login podem abrir o link e acompanhar a missa ao vivo no Modo Palco, agora com o mesmo motor híbrido REST + SDK (watchdog 2,5s) para nunca travar no celular.
+- **v9.5.4:** **Boas-vindas automática no primeiro acesso + Tour Guiado imediato + Quebra de cifra no Caderno mobile**:
+  - *Primeiro acesso:* detecta automaticamente a primeira visita no navegador/celular (`boasVindasVisto` em `localStorage`) e abre um cartão de boas-vindas com brasão e identidade da paróquia oferecendo **▶ Fazer Tour Guiado agora**, **🎬 Só Modo Palco & Telão** ou **Já sei usar · Ir ao app** (nunca aparece em links diretos do Telão Remoto `#telao/...` para não atrapalhar projetores/TV Box).
+  - *Caderno de Cifras mobile:* aplica a mesma quebra inteligente de cifra + letra (`quebrarCifraPorLargura`) na visualização do Caderno de Cifras em celulares e tablets, preservando o alinhamento dos acordes sem cortar linhas longas.
 - **v9.5.3:** **Quebra inteligente de cifra + letra no Modo Palco mobile**: linhas longas de cifras agora quebram automaticamente conforme a largura real da tela e o tamanho da letra (`A−`/`A+`, rotação do celular e modo `Só cifra`), mantendo cada acorde exatamente alinhado sobre sua sílaba sem cortar o final das frases no celular.
 - **v9.5.2:** **Correção definitiva de sincronização do Telão Remoto no celular (iPhone/Android) e TV Box**:
   - Removido `enablePersistence({ synchronizeTabs: true })` (que travava streams `onSnapshot` e filas de escrita no Safari mobile; o cache offline continua garantido via `localStorage` + Service Worker).
