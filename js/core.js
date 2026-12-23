@@ -770,13 +770,14 @@
         'Samaria', 'Egito', 'Babilônia', 'Roma', 'Páscoa', 'Natal', 'Pentecostes', 'Advento',
         'Quaresma', 'Eucaristia', 'Evangelho', 'Bíblia', 'Aleluia', 'Hosana', 'Amém',
         'Pedro', 'Paulo', 'João', 'Tiago', 'Mateus', 'Marcos', 'Lucas', 'Davi', 'Abraão',
-        'Moisés', 'Elias', 'Isaías', 'Gabriel', 'Miguel', 'Rafael', 'Imaculada', 'Aparecida',
-        'Fátima', 'Guadalupe', 'Lourdes', 'Francisco', 'Antônio', 'Teresinha', 'Rita', 'Bento',
-        'Agostinho', 'Expedito', 'Sebastião', 'Jorge', 'Clara', 'Lúcia', 'Mônica', 'Helena',
+        'Moisés', 'Elias', 'Isaías', 'Gabriel', 'Miguel', 'Rafael', 'Imaculada Conceição', 'Senhora Aparecida',
+        'Fátima', 'Guadalupe', 'Lourdes', 'Francisco', 'Antônio', 'Teresinha', 'Rita',
+        'São Bento', 'Santa Clara',
+        'Agostinho', 'Expedito', 'Sebastião', 'Jorge', 'Lúcia', 'Mônica', 'Helena',
         'Ana', 'Joaquim'
       ];
       proprios.forEach(function (p) {
-        s = s.replace(new RegExp('(^|[^\\p{L}])' + p.toLocaleLowerCase('pt-BR') + '(?![\\p{L}])', 'gu'), function (m, a) { return a + p; });
+        s = s.replace(new RegExp('(^|[^\\p{L}])' + p.toLocaleLowerCase('pt-BR') + '(?![\\p{L}])', 'giu'), function (m, a) { return a + p; });
       });
     }
     return s.length > 70 ? s.slice(0, 67).replace(/\s+\S*$/, '') + '…' : s;
@@ -1241,17 +1242,29 @@
     const textoFinal = limpas.join('\n');
     return { texto: textoFinal, tom: tomDetectado || detectarTom(textoFinal) || '' };
   }
-  /** I11: junta sílabas separadas por hífen + espaço em cifras ("Alelu- ia" → "Aleluia") sem mexer em hífens reais ("dai-nos", "Pai-Nosso") */
+  /** palavras que podem ser juntadas sem perguntar quando a cifra as separou com hífen */
+  const VOCAB_SILABAS = {};
+  ('aleluia hosana gloria santo santa senhor senhora jesus cristo maria jose deus cordeiro piedade amem amor amado amados eterno eterna ' +
+   'espirito igreja evangelho palavra salvador salvacao redentor messias emanuel jerusalem belem nazare israel virgem trindade ' +
+   'misericordia perdao pecado pecados mundo vida caminho verdade luz alegria esperanca caridade coracao coracoes louvor louvar louvemos ' +
+   'cantar cantai cantemos canta adorar adoremos adorai bendito bendita bendizemos agradecer agradecemos obrigado oferta ofertar oferecer ' +
+   'oferecemos altar mesa ceia comunhao corpo sangue vinho calice trigo povo irmao irmaos familia noite natal pascoa ressurreicao ressuscitou ' +
+   'reino reinado eternamente sempre universo altura alturas celeste terra coroa estrela pastores anjos nascer nasceu menino mae filho ' +
+   'filhos eucaristia sacrificio liberdade justica fraternidade unidade caminhar caminhando seguir servir servo vinde venha venham')
+    .split(' ').forEach(function (p) { VOCAB_SILABAS[p] = 1; });
+  function semAcentoMin(t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+  /** "Alelu- ia" → "Aleluia", "PIEDA-A-DE" → "PIEDADE"; devolve '' quando não é palavra conhecida */
+  function juntarSilabasConhecidas(trecho) {
+    const junto = trecho.replace(/[\s-]+/g, '');
+    if (VOCAB_SILABAS[semAcentoMin(junto)]) return junto;
+    const semRepetida = trecho.replace(/([A-Za-zÀ-ÿ])\s*-\s*\1(?=\s*-)/gi, '$1').replace(/[\s-]+/g, '');   // vogal cantada: "da-a-de"
+    return VOCAB_SILABAS[semAcentoMin(semRepetida)] ? semRepetida : '';
+  }
+  // letras ligadas por hífen; o hífen pode ter espaço de UM lado só ("Alelu- ia"). " - " com espaço dos dois lados é pontuação e fica de fora
+  const RE_SILABAS = /[A-Za-zÀ-ÿ]+(?:(?:-\s*|\s+-(?=\S))[A-Za-zÀ-ÿ]+)+/g;
+  /** junta sílabas separadas pela cifra somente quando o resultado é palavra conhecida; o resto fica como está */
   function limparHifensLetra(txt) {
-    let s = String(txt == null ? '' : txt);
-    let ant = '';
-    let guard = 0;
-    while (s !== ant && guard++ < 8) {
-      ant = s;
-      s = s.replace(/([A-Za-zÀ-ÿ])-(?:\s+)([A-Za-zÀ-ÿ])/g, '$1$2');
-      s = s.replace(/([A-Za-zÀ-ÿ])(?:\s+)-([A-Za-zÀ-ÿ])/g, '$1$2');
-    }
-    return s;
+    return String(txt == null ? '' : txt).replace(RE_SILABAS, function (trecho) { return juntarSilabasConhecidas(trecho) || trecho; });
   }
 
   /** I11: detecta hífens duvidosos sem espaço (ex.: "ALELU-IA", "PIEDA-A-DE") e devolve sugestões sem alterar palavras válidas do português */
@@ -1275,6 +1288,16 @@
         lista.push({ original: orig, sugestao: sug });
       }
     }
+    // sílabas com espaço ("can- tarei") que não estão na lista conhecida: pergunta, exceto se um dos lados já é palavra completa
+    const COMUNS = /^(?:a|o|e|é|as|os|um|uma|de|do|da|dos|das|em|no|na|nos|nas|ao|à|que|se|me|te|meu|teu|seu|nós|vós|ele|ela|eu|tu|por|para|com|sem|mais|não|sim|já|vem|vai|paz|luz|deus|senhor|amor|pai|mãe|céu|fé|voz|bem|hoje|aqui|ali)$/i;
+    (s.match(RE_SILABAS) || []).forEach(function (orig) {
+      if (!/\s/.test(orig)) return;
+      const chave = orig.toLowerCase();
+      const partes = orig.split(/[\s-]+/);
+      if (vistos[chave] || partes.some(function (p) { return COMUNS.test(p) || VOCAB_SILABAS[semAcentoMin(p)]; })) return;
+      vistos[chave] = true;
+      lista.push({ original: orig, sugestao: partes.join('') });
+    });
     return lista;
   }
 

@@ -1445,6 +1445,7 @@ body.modo-mobile .topo-dir .bt-coord {
   white-space: nowrap;
 }
 body.modo-mobile .topo-dir .bt-sync { display: none; }
+body.modo-mobile .topo-dir .bt-sync.bt-busca { display: inline-flex; align-items: center; justify-content: center; }
 
 body.modo-mobile .nav-mobile {
   position: fixed;
@@ -1578,12 +1579,18 @@ body.modo-mobile .parte {
 body.modo-mobile .parte-escolha { padding-left: 0; margin-top: 4px; }
 body.modo-mobile .escolher { min-height: 44px; }
 body.modo-mobile .aj-tabs {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  overflow: visible;
 }
-body.modo-mobile .aj-tabs::-webkit-scrollbar { display: none; }
+body.modo-mobile .aj-tabs .aj-tab {
+  justify-content: flex-start;
+  min-height: 44px;
+  min-width: 0;
+  white-space: normal;
+  text-align: left;
+}
 body.modo-mobile .aj-painel { padding: 14px 12px; }
 
 
@@ -2945,6 +2952,9 @@ body.modo-mobile .marca-tit-row {
 body.modo-mobile .app-ver {
   font-size: .62rem;
   padding: 1px 5px;
+}
+@media (max-width: 430px) {
+  body.modo-mobile .app-ver { display: none; }
 }
 .remoto-ver {
   margin-left: 6px;
@@ -7691,51 +7701,33 @@ body.palco-aberto {
 }
 
 /* ── M5: Área de toque confortável (~44px) nos controles de Montar missa no celular ── */
-@media (max-width: 768px) {
-  .montar .parte-topo > input[type="checkbox"] {
-    width: 24px;
-    height: 24px;
-    margin: 8px;
-    flex: none;
-  }
-  .montar .parte-extra-ctrl {
-    gap: 6px;
-  }
-  .montar .parte-extra-ctrl .bt,
-  .montar .bt-ins-apos,
-  .montar .bt-add-parte {
-    min-width: 44px !important;
-    min-height: 44px !important;
-    height: 44px !important;
-    padding: 0 10px !important;
-    font-size: 16px !important;
-  }
-  .montar .parte-tom {
-    min-height: 44px !important;
-  }
-  .montar .parte-tom .bt.tom-passo {
-    min-width: 44px !important;
-    width: 44px !important;
-    min-height: 44px !important;
-    height: 44px !important;
-    font-size: 18px !important;
-  }
-  .montar .parte-tom select.sel-tom {
-    min-height: 44px !important;
-    height: 44px !important;
-    font-size: 14px !important;
-  }
-  .montar .parte-corpo .bt,
-  .montar .parte-corpo .bt.mini,
-  .montar .parte-ctrl .bt,
-  .montar .parte-ctrl .bt.mini,
-  .montar .montar-acoes .bt,
-  .montar .cores .cor {
-    min-height: 44px !important;
-    min-width: 44px !important;
-  }
-  .montar .cores .cor {
-    width: 44px !important;
-    height: 44px !important;
-  }
+body.modo-mobile .montar .parte .liga {
+  width: 26px;
+  height: 26px;
+}
+body.modo-mobile .montar .parte-fim .bt-add-apos,
+body.modo-mobile .montar .parte-extra-ctrl .bt {
+  min-width: 44px !important;
+  min-height: 44px !important;
+  font-size: 1.15rem !important;
+  opacity: 1;
+}
+body.modo-mobile .montar .parte-extra-ctrl { gap: 6px; }
+body.modo-mobile .montar .parte-escolha .bt,
+body.modo-mobile .montar .parte-escolha .escolher,
+body.modo-mobile .montar .parte-tom,
+body.modo-mobile .montar .parte-tom .tom-passo,
+body.modo-mobile .montar .parte-tom .sel-tom,
+body.modo-mobile .montar .montar-acoes .bt,
+body.modo-mobile .montar .mob-montar-tabs button {
+  min-height: 44px !important;
+}
+body.modo-mobile .montar .parte-tom .tom-passo {
+  min-width: 40px !important;
+}
+body.modo-mobile .montar .cores .cor {
+  width: 44px !important;
+  height: 44px !important;
+  min-width: 44px !important;
+  min-height: 44px !important;
 }

@@ -49,6 +49,7 @@
   let _histSeq = 0;
   let _ignorarPopstate = 0;
   let _tratadoNoPopstate = 0;
+  let _voltaPendente = 0;
   function empurrarHistorico(hashAlvo, tipo, extra) {
     try {
       const hStr = hashAlvo != null ? hashAlvo : (location.hash || ('#' + (S.aba || 'montar')));
@@ -59,15 +60,25 @@
         missaId: (typeof S !== 'undefined' && S && S.missa && S.missa.id) ? S.missa.id : '',
         seq: ++_histSeq
       }, extra || {});
-      history.pushState(stObj, '', hStr);
+      if (_voltaPendente) {
+        // uma janela acabou de fechar e outra tela está abrindo: reaproveita a entrada em vez de voltar e avançar
+        clearTimeout(_voltaPendente); _voltaPendente = 0;
+        history.replaceState(stObj, '', hStr);
+      } else {
+        history.pushState(stObj, '', hStr);
+      }
     } catch (e) { /* ok */ }
   }
   function voltarHistoricoSilencioso(tipoEsperado) {
     try {
       if (history.state && history.state.app === 'slides-missa' && (!tipoEsperado || history.state.tipo === tipoEsperado)) {
-        _ignorarPopstate++;
-        history.back();
-        setTimeout(function () { if (_ignorarPopstate > 0) _ignorarPopstate--; }, 350);
+        if (_voltaPendente) return;
+        _voltaPendente = setTimeout(function () {
+          _voltaPendente = 0;
+          _ignorarPopstate = 1;
+          history.back();
+          setTimeout(function () { _ignorarPopstate = 0; }, 350);
+        }, 0);
       }
     } catch (e) { /* ok */ }
   }
@@ -365,6 +376,17 @@
     Dados.lixeiraItens.delete(id);
     Dados._avisa('itens');
   };
+  /** compara duas versões da missa ignorando datas e autoria (evita falso conflito quando a gravação anterior já tinha chegado) */
+  function mesmoConteudoMissa(a, b) {
+    const FORA = { id: 1, atualizado: 1, criado: 1, criadoPor: 1, criadoPorNome: 1, editadoPor: 1, editadoPorNome: 1, temPin: 1, pinHash: 1, apagado: 1 };
+    const ordenar = function (v) {
+      if (Array.isArray(v)) return v.map(ordenar);
+      if (!v || typeof v !== 'object') return v;
+      const o = {}; Object.keys(v).sort().forEach(function (k) { if (v[k] !== undefined) o[k] = ordenar(v[k]); }); return o;
+    };
+    const limpar = function (x) { const o = {}; Object.keys(x || {}).forEach(function (k) { if (!FORA[k]) o[k] = x[k]; }); return JSON.stringify(ordenar(o)); };
+    return !!a && !!b && !a.apagado && limpar(a) === limpar(b);
+  }
   Dados.salvarMissa = async function (m, opt) {
     opt = opt || {};
     const agora = Date.now();
@@ -378,7 +400,7 @@
       await Dados.fb.runTransaction(async function (tx) {
         const snap = await tx.get(ref);
         const ant = snap.exists ? snap.data() : null;
-        if (ant && esperado && (ant.atualizado || 0) > esperado) {
+        if (ant && esperado && (ant.atualizado || 0) > esperado && !mesmoConteudoMissa(ant, c)) {
           const err = new Error('CONFLITO_VERSAO'); err.code = 'CONFLITO_VERSAO'; throw err;
         }
         const payload = semId(c);
@@ -744,6 +766,7 @@
             Dados.auth.onAuthStateChanged(function (userFb) {
               const mudou = (Dados.usuario ? Dados.usuario.uid : '') !== (userFb ? userFb.uid : '');
               Dados.usuario = userFb || null;
+              Dados.authPronto = true;
               if (Dados._unsubPerfil) { try { Dados._unsubPerfil(); } catch (e) {} Dados._unsubPerfil = null; }
               if (Dados._unsubUsuarios) { try { Dados._unsubUsuarios(); } catch (e) {} Dados._unsubUsuarios = null; }
               Dados.perfil = null;
@@ -1709,28 +1732,85 @@
 
   const estadoSalvo = { texto: '' };
   function marcaSalvo(t) { estadoSalvo.texto = t; const el = $('#m-salvo'); if (el) el.textContent = t; }
+  // Um rascunho por missa, com o dono (uid): { idDaMissa: { id, uid, missa, salvoLocalEm } }
+  function uidRascunho() { return Dados.usuario ? Dados.usuario.uid : ''; }
+  function lerRascunhosMissa() {
+    const todos = lerLocal('rascunhos_missa', null) || {};
+    const antigo = lerLocal('rascunho_missa', null);            // formato da versão anterior: converte uma vez
+    if (antigo && antigo.id && antigo.missa) {
+      if (!todos[antigo.id]) {
+        todos[antigo.id] = { id: antigo.id, uid: antigo.missa.criadoPor || '', missa: antigo.missa, salvoLocalEm: antigo.salvoLocalEm || Date.now() };
+      }
+      if (gravarLocal('rascunhos_missa', todos)) { try { localStorage.removeItem(CHAVE + 'rascunho_missa'); } catch (e) { /* ok */ } }
+    }
+    return todos;
+  }
   function guardarRascunhoLocalMissa(m) {
     if (!m || !m.id) return;
-    try {
-      gravarLocal('rascunho_missa', {
-        id: m.id,
-        missa: JSON.parse(JSON.stringify(m)),
-        salvoLocalEm: Date.now()
-      });
-    } catch (e) { /* ok */ }
+    const todos = lerRascunhosMissa();
+    todos[m.id] = { id: m.id, uid: uidRascunho(), missa: JSON.parse(JSON.stringify(m)), salvoLocalEm: Date.now() };
+    gravarLocal('rascunhos_missa', todos);
   }
-  function lerRascunhoLocalMissa() {
-    const r = lerLocal('rascunho_missa', null);
-    return (r && r.id && r.missa) ? r : null;
+  /** rascunho desta missa, só se for da pessoa que está logada agora */
+  function lerRascunhoLocalMissa(id) {
+    const r = lerRascunhosMissa()[id];
+    return (r && r.missa && r.uid === uidRascunho()) ? r : null;
   }
-  function limparRascunhoLocalMissa(idEsperado) {
+  function limparRascunhoLocalMissa(id) {
+    if (!id) return;
+    const todos = lerRascunhosMissa();
+    if (!todos[id]) return;
+    delete todos[id];
+    gravarLocal('rascunhos_missa', todos);
+  }
+  let _enviandoRascunhos = false;
+  /** envia os rascunhos das missas que NÃO estão abertas na tela (a aberta é salva por salvarMissaDepois) */
+  async function enviarRascunhosPendentes() {
+    if (_enviandoRascunhos || !ehUsuarioAprovado()) return;
+    _enviandoRascunhos = true;
     try {
-      if (idEsperado) {
-        const atual = lerRascunhoLocalMissa();
-        if (atual && atual.id !== idEsperado) return;
+      const todos = lerRascunhosMissa();
+      for (const id of Object.keys(todos)) {
+        const r = todos[id];
+        if (!r || !r.missa || r.uid !== uidRascunho()) continue;
+        if (S.missa && S.missa.id === id) continue;
+        if (!podeEditarMissa(r.missa)) continue;
+        try {
+          await Dados.salvarMissa(r.missa);
+          const agora = lerRascunhosMissa()[id];
+          if (agora && agora.salvoLocalEm === r.salvoLocalEm) limparRascunhoLocalMissa(id);
+          aviso('Edição pendente enviada: ' + (r.missa.titulo || 'missa sem título') + '.');
+        } catch (e) {
+          if (e && e.code === 'CONFLITO_VERSAO') {
+            aviso('"' + (r.missa.titulo || 'Uma missa') + '" foi alterada em outro aparelho. Abra essa missa para escolher qual versão manter.', 'erro');
+          } else { break; }                                     // sem conexão: tenta de novo depois
+        }
       }
-      localStorage.removeItem(CHAVE + 'rascunho_missa');
-    } catch (e) { /* ok */ }
+    } finally { _enviandoRascunhos = false; }
+  }
+  let _avisouRascunhoSemLogin = false;
+  /** chamada quando o login é conhecido: recupera o rascunho da missa aberta e envia os demais */
+  function recuperarRascunhos() {
+    if (Dados.modo !== 'firebase' || !Dados.authPronto) return;
+    if (!Dados.usuario) {
+      if (!_avisouRascunhoSemLogin && Object.keys(lerRascunhosMissa()).length) {
+        _avisouRascunhoSemLogin = true;
+        aviso('Há uma edição de missa ainda não enviada neste aparelho. Entre na sua conta para enviar.');
+      }
+      return;
+    }
+    if (!ehUsuarioAprovado()) return;
+    const r = (S.missa && !S.missaSuja) ? lerRascunhoLocalMissa(S.missa.id) : null;
+    if (r && podeEditarMissa(r.missa)) {
+      S.missa = JSON.parse(JSON.stringify(r.missa));
+      S.missa.escolhas = S.missa.escolhas || {}; S.missa.ativos = S.missa.ativos || {}; S.missa.tons = S.missa.tons || {}; S.missa.extras = Array.isArray(S.missa.extras) ? S.missa.extras : [];
+      S.missaSuja = true; S.mudancas++;
+      aplicarCor();
+      if (S.aba === 'montar') mostrarAba();
+      marcaSalvo('Edição recuperada · salvando…');
+      salvarMissaDepois();
+    }
+    enviarRascunhosPendentes();
   }
   const salvarMissaDepois = adia(async function () {
     if (!S.missa || !S.missaSuja || !podeEditarMissa(S.missa)) return;
@@ -1744,7 +1824,11 @@
     guardarRascunhoLocalMissa(copia);
     try {
       const salva = await Dados.salvarMissa(copia);
-      if (S.missa && S.missa.id === copia.id) S.missa.atualizado = (salva && salva.atualizado) || Date.now();
+      if (!S.missa || S.missa.id !== copia.id) {               // a pessoa já abriu outra missa: não mexe nela
+        limparRascunhoLocalMissa(copia.id);
+        return;
+      }
+      S.missa.atualizado = (salva && salva.atualizado) || Date.now();
       if (S.mudancas === versao) {
         S.missaSuja = false;
         limparRascunhoLocalMissa(copia.id);
@@ -1765,15 +1849,18 @@
             h('button', { class: 'bt', type: 'button', onclick: function () {
               fecharJanela();
               limparRascunhoLocalMissa(copia.id);
-              S.missaSuja = false;
+              if (S.missa && S.missa.id === copia.id) S.missaSuja = false;
               if (rem) abrirMissa(rem);
             } }, 'Carregar versão mais nova'),
             h('button', { class: 'bt primario', type: 'button', onclick: async function () {
               fecharJanela();
               try {
                 const s2 = await Dados.salvarMissa(copia, { forcar: true });
-                if (S.missa && S.missa.id === copia.id) S.missa.atualizado = (s2 && s2.atualizado) || Date.now();
-                if (S.mudancas === versao) {
+                const aindaAberta = !!(S.missa && S.missa.id === copia.id);
+                if (aindaAberta) S.missa.atualizado = (s2 && s2.atualizado) || Date.now();
+                if (!aindaAberta) {
+                  limparRascunhoLocalMissa(copia.id);
+                } else if (S.mudancas === versao) {
                   S.missaSuja = false;
                   limparRascunhoLocalMissa(copia.id);
                 } else {
@@ -2987,7 +3074,10 @@
     const sq = typeof d.seq === 'number' ? d.seq : -1;
     const prev = _telaoVivoTrack.get(k);
     if (!prev) {
-      const reg = { hb: hb, em: em, sq: sq, mudouEm: agora };
+      // Primeira leitura com hora distante da deste aparelho: pode ser transmissão antiga (operador fechou sem encerrar)
+      // ou relógio errado. Só vale como "ao vivo" quando o heartbeat mudar (a cada 15 s em transmissão real).
+      const suspeito = hb > 0 && Math.abs(Date.now() - hb) > 90000;
+      const reg = { hb: hb, em: em, sq: sq, mudouEm: suspeito ? -Infinity : agora };
       _telaoVivoTrack.set(k, reg);
       return reg;
     }
@@ -4320,7 +4410,7 @@
       const duasCol = op.colunas === 2 && !ehEstreito;
       const padH = window.innerWidth <= 640 ? 32 : 64;
       const wCol = duasCol ? ((wCorpo - 28) / 2) : wCorpo;
-      const wDisp = Math.max(150, wCol - padH);
+      let wDisp = Math.max(150, wCol - padH);
       const fsPx = op.fs || (window.innerWidth <= 640 ? 14 : 16);
       let charW = fsPx * 0.61;
       try {
@@ -4328,9 +4418,16 @@
         probe.className = 'cf-pre';
         probe.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;white-space:pre;font-size:' + fsPx + 'px;padding:0;margin:0;border:0;';
         probe.textContent = '0123456789';
-        elCifraCorpo.appendChild(probe);
+        const estr = document.createElement('div');
+        estr.className = 'palco-est';
+        estr.style.visibility = 'hidden';
+        estr.appendChild(probe);
+        elCifraCorpo.appendChild(estr);
         const w10 = probe.getBoundingClientRect().width;
-        probe.remove();
+        const cs = window.getComputedStyle(estr);
+        const wReal = estr.clientWidth - parseFloat(cs.paddingLeft || 0) - parseFloat(cs.paddingRight || 0);
+        estr.remove();
+        if (wReal > 100) wDisp = Math.floor(wReal) - 2;
         if (w10 > 20) charW = w10 / 10;
       } catch (eProbe) { /* fallback */ }
       return Math.max(20, Math.floor(wDisp / Math.max(4, charW)));
@@ -4788,6 +4885,7 @@
 
     const aoResizePalco = adia(function () { if (palcoAtivo) desenharCifraPalco(false); }, 140);
     window.addEventListener('resize', aoResizePalco);
+    if (document.fonts && document.fonts.load) document.fonts.load('16px "JetBrains Mono"').then(aoResizePalco).catch(function () {});
     document.addEventListener('keydown', aoTecla, true);
     document.documentElement.classList.add('palco-aberto');
     document.body.classList.add('palco-aberto');
@@ -5467,7 +5565,9 @@
         elSlide(x.desenho), h('span', { class: 'leg' }, h('b', null, String(i + 1)), estourou ? ' ⚠️' : '', rot ? ' ' + rot : '')));
     });
     const rotulo = S.montada.length ? 'Baixar .pptx · ' + plural(S.montada.length, 'slide', 'slides') : 'Baixar .pptx';
-    document.querySelectorAll('#bt-baixar, #bt-baixar-fixo').forEach(function (b) { b.textContent = rotulo; });
+    const btBx = $('#bt-baixar'); if (btBx) btBx.textContent = rotulo;
+    const btBxF = $('#bt-baixar-fixo');
+    if (btBxF) { btBxF.textContent = S.montada.length ? 'Slides (' + S.montada.length + ')' : 'Slides'; btBxF.setAttribute('aria-label', rotulo); }
     const mtp = $('#mob-tab-previa');
     if (mtp) mtp.textContent = S.montada.length ? ('📺 Prévia (' + S.montada.length + ')') : '📺 Prévia';
     const nCif = musicasParaCifras(m, false).musicas.length;
@@ -5526,15 +5626,19 @@
   async function acaoNovaMissa() {
     if (Dados.modo === 'firebase' && !ehUsuarioAprovado()) { aviso('Sua conta não tem permissão para isso. Entre ou peça aprovação ao coordenador.', 'erro'); abrirModalConta(); return; }
     if (S.missaSuja) salvarMissaDepois.agora();
-    S.missa = novaMissa(); S.slideSel = 0; marcaSalvo('');
+    S.missa = novaMissa(); S.missaSuja = false; S.slideSel = 0; marcaSalvo('');
     try { localStorage.removeItem(CHAVE + 'aberta'); } catch (e) { /* ok */ }
     aplicarCor(); mostrarAba();
     const t = $('#m-titulo'); if (t) t.focus();
   }
   function abrirMissa(m, semPush) {
     if (S.missaSuja) salvarMissaDepois.agora();
-    S.missa = JSON.parse(JSON.stringify(m)); S.missa.escolhas = S.missa.escolhas || {}; S.missa.ativos = S.missa.ativos || {}; S.missa.tons = S.missa.tons || {}; S.missa.extras = Array.isArray(S.missa.extras) ? S.missa.extras : [];
+    const mesmaAberta = !!(S.missa && S.missa.id === m.id);
+    const rasc = mesmaAberta ? null : lerRascunhoLocalMissa(m.id);
+    const usarRasc = !!(rasc && podeEditarMissa(rasc.missa));
+    S.missa = JSON.parse(JSON.stringify(usarRasc ? rasc.missa : m)); S.missa.escolhas = S.missa.escolhas || {}; S.missa.ativos = S.missa.ativos || {}; S.missa.tons = S.missa.tons || {}; S.missa.extras = Array.isArray(S.missa.extras) ? S.missa.extras : [];
     S.slideSel = 0; S.missaSuja = false; marcaSalvo('');
+    if (usarRasc) { S.missaSuja = true; S.mudancas++; marcaSalvo('Edição recuperada · salvando…'); salvarMissaDepois(); }
     try { localStorage.setItem(CHAVE + 'aberta', m.id); } catch (e) { /* ok */ }
     aplicarCor(); S.aba = 'montar';
     if (!semPush) {
@@ -5984,7 +6088,7 @@
     const montada = C.montarMissa(m.titulo, partesDaMissa(m), estiloDaMissa());
     if (!montada.length) { aviso('Ainda não há slides. Escreva a celebração ou escolha alguma música.', 'erro'); return; }
     if (!window.JSZip) { aviso('Uma parte da página não carregou. Confira a internet e recarregue.', 'erro'); return; }
-    const bts = Array.from(document.querySelectorAll('#bt-baixar, #bt-baixar-fixo')); const rotulo = bts.length ? bts[0].textContent : '';
+    const bts = Array.from(document.querySelectorAll('#bt-baixar, #bt-baixar-fixo')); const rotulos = bts.map(function (b) { return b.textContent; });
     bts.forEach(function (b) { b.disabled = true; b.textContent = 'Preparando o arquivo…'; });
     try {
       const ids = {}; montada.forEach(function (x) { x.desenho.formas.forEach(function (f) { if (f.tipo === 'img') ids[f.id] = true; }); });
@@ -5995,7 +6099,7 @@
       if (S.missaSuja) salvarMissaDepois.agora();
       if (await entregarArquivo(nome, blob)) aviso('Arquivo pronto: ' + nome);
     } catch (e) { console.error(e); aviso('Não foi possível montar o arquivo. Tente de novo.', 'erro'); }
-    finally { bts.forEach(function (b) { b.disabled = false; b.textContent = rotulo; }); }
+    finally { bts.forEach(function (b, i) { b.disabled = false; b.textContent = rotulos[i]; }); }
   }
 
   function textoDoRoteiro(modoEnsaio) {
@@ -9786,7 +9890,7 @@
       if (Dados.modo === 'local') est.title = 'Conecte ao Firebase em Ajustes para compartilhar o banco com os músicos.';
       dir.appendChild(est);
       const ehMobTopo = document.body.classList.contains('modo-mobile');
-      dir.appendChild(h('button', { type: 'button', class: 'bt bt-sync', title: 'Busca rápida em músicas e missas (Ctrl+K)', 'aria-label': 'Busca rápida', onclick: abrirBuscaRapida }, '🔍'));
+      dir.appendChild(h('button', { type: 'button', class: 'bt bt-sync bt-busca', title: 'Busca rápida em músicas e missas (Ctrl+K)', 'aria-label': 'Busca rápida', onclick: abrirBuscaRapida }, '🔍'));
       const escuroAtual = temaEfetivo() === 'dark';
       dir.appendChild(h('button', { type: 'button', class: 'bt bt-sync bt-tema', title: escuroAtual ? 'Mudar para Modo Claro' : 'Mudar para Modo Escuro', 'aria-label': escuroAtual ? 'Ativar modo claro' : 'Ativar modo escuro', onclick: alternarTema }, escuroAtual ? '☀️' : '🌙'));
       if (Dados.modo === 'firebase') {
@@ -9860,6 +9964,7 @@
   const aplicarMudancas = adia(function () {
     const t = Object.assign({}, pendentes); Object.keys(pendentes).forEach(function (k) { delete pendentes[k]; });
     desenharAbas();
+    if (t.auth) recuperarRascunhos();
     const ativo = document.activeElement;
     const digitando = ativo && /^(INPUT|TEXTAREA)$/.test(ativo.tagName) && ativo.type !== 'checkbox' && $('#tela').contains(ativo);
     if (S.aba === 'montar') {
@@ -9941,14 +10046,7 @@
       S.missa = JSON.parse(JSON.stringify(inicial));
       S.missa.escolhas = S.missa.escolhas || {}; S.missa.ativos = S.missa.ativos || {}; S.missa.tons = S.missa.tons || {}; S.missa.extras = Array.isArray(S.missa.extras) ? S.missa.extras : [];
     }
-    // C5: recupera rascunho local pendente (preservando atualizado para manter a verificação CONFLITO_VERSAO)
-    const rascPendente = lerRascunhoLocalMissa();
-    if (rascPendente && rascPendente.missa && (!linkMissaIni || !linkMissaIni.id || linkMissaIni.id === rascPendente.id)) {
-      S.missa = JSON.parse(JSON.stringify(rascPendente.missa));
-      S.missa.escolhas = S.missa.escolhas || {}; S.missa.ativos = S.missa.ativos || {}; S.missa.tons = S.missa.tons || {}; S.missa.extras = Array.isArray(S.missa.extras) ? S.missa.extras : [];
-      S.missaSuja = true; S.mudancas++;
-      marcaSalvo('Rascunho local pendente · salvando…');
-    }
+    // Rascunhos pendentes são recuperados por recuperarRascunhos(), depois que o login é conhecido
     if (quente.aba && ABAS.some(function (a) { return a.k === quente.aba; })) S.aba = quente.aba;
     try {
       const hIni = location.hash || ('#' + (S.aba || 'montar'));
@@ -9967,9 +10065,7 @@
       aberta = '';
     });
     mostrarAba();
-    if (S.missaSuja && S.missa && podeEditarMissa(S.missa)) {
-      salvarMissaDepois();
-    }
+    recuperarRascunhos();
     const abrirHashTelao = function () {
       let rawHash = location.hash || '';
       try { rawHash = decodeURIComponent(rawHash); } catch (e) {}
@@ -10038,7 +10134,7 @@
     }
     let confirmandoSaidaPalco = false;
     window.addEventListener('popstate', async function (e) {
-      if (_ignorarPopstate > 0) { _ignorarPopstate--; return; }
+      if (_ignorarPopstate > 0) { _ignorarPopstate = 0; _tratadoNoPopstate = Date.now(); return; }
       _tratadoNoPopstate = Date.now();
       // 1) Fecha primeiro o que estiver aberto por cima
       if (tourAtivo) { tourAtivo.fechar(); return; }
@@ -10114,6 +10210,7 @@
         marcaSalvo('Reconectou · salvando…');
         salvarMissaDepois.agora();
       }
+      enviarRascunhosPendentes();
     });
     document.addEventListener('keydown', function (e) {
       if ((e.ctrlKey || e.metaKey) && String(e.key || '').toLowerCase() === 'k') {
@@ -10122,7 +10219,7 @@
       }
     });
     window.addEventListener('beforeunload', function (e) {
-      if (S.missaSuja) {
+      if (S.missaSuja && podeEditarMissa(S.missa)) {
         guardarRascunhoLocalMissa(S.missa);
         salvarMissaDepois.agora();
         e.preventDefault();
