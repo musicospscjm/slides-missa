@@ -136,7 +136,11 @@ Sistema web completo (PWA) para **montagem de slides litúrgicos (`.pptx`)**, **
 
 ## 📝 Histórico de Versões
 
-- **v1.0 (Checkup Final de Lançamento):** **Novo Caderno de Cifras Editorial em tela cheia + unificação completa de todas as abas e modais**:
+- **v1.0 (Polimento Completo de Lançamento):** **Scroll independente da Prévia + Botão Compartilhar na grade + Caderno `.html` offline editorial + Banco/Liturgia/Como usar v1.0 + todas as 13 ilustrações SVG redesenhadas**:
+  - *Prévia da Missa (`.col-telao`):* scroll independente na coluna direita para navegar nas miniaturas dos slides sem depender da rolagem da esquerda, botões compactos e inclusão do 6º botão (`🔗 Compartilhar`) completando a grade 2×3 abaixo de *Modo Palco*.
+  - *Caderno de Cifras `.html` offline (`js/core.js`):* folha A4 editorial branca sobre fundo `#F7F6F2`, cabeçalho centralizado com brasão, índice em 2 colunas, botões `6px` e modo escuro grafite.
+  - *Banco, Liturgia e Como usar:* Banco com barra superior full-width (`.banco-top`) acima das 2 colunas; Liturgia com cabeçalho editorial limpo; Como usar com Hero Card + grade 2 colunas (*Dúvidas rápidas* à esquerda e *Manuais e Materiais* à direita) e **todas as 13 ilustrações vetoriais (SVGs)** redesenhadas para o visual `v1.0`.
+- **v1.0 (Checkup de Lançamento):** **Novo Caderno de Cifras Editorial em tela cheia + unificação completa de todas as abas e modais**:
   - *Caderno de Cifras Editorial:* sai o modal pequeno antigo e entra o layout em tela cheia idêntico ao protótipo — barra superior limpa com exportações (`PDF`, `.docx`, `.html offline`, `.txt`, `Copiar`), barra lateral fixa com configurações, **Capotraste por música** e lista clicável da ordem dos cantos, e prévia viva em **Folha A4 Editorial** (com brasão, índice em 2 colunas reativo, 1/2 colunas, modo `🎤 Só letra` e alternador `Folha A4 | Por música`). O `.html` offline exportado também recebeu a paleta v1.0.
   - *Checkup completo do app:* corrigido o seletor de cabeçalho dos modais (`.janela-cab`), `Modo Palco` em largura total no topo de `.telao-acoes`, aba **Ajustes** em layout 2 colunas (menu lateral + conteúdo) no desktop, **Liturgia** e **Importar** em cards brancos limpos, **Banco** e **Como usar** unificados na paleta sóbria v1.0 e limpeza das últimas referências antigas de versão (`v7`/`v9`) nos textos internos.
 - **v1.0 (Base do Rebranding):** **Rebranding Editorial Sóbrio (Desktop 2 faixas + Roteiro sem pontilhado + Mobile corrigido)**:

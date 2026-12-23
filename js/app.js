@@ -4842,7 +4842,10 @@
         h('button', { class: 'bt grande', type: 'button', id: 'bt-cifras', onclick: abrirCadernoCifras }, 'Baixar cifras'),
         h('button', { class: 'bt', type: 'button', onclick: copiarRoteiro }, 'Copiar roteiro'),
         h('button', { class: 'bt', type: 'button', title: 'Copia o roteiro completo com tons, observações e links do YouTube para enviar no WhatsApp antes do ensaio', onclick: copiarResumoEnsaio }, 'Resumo p/ ensaio'),
-        h('button', { class: 'bt', type: 'button', title: 'Mostra suas músicas mais tocadas e as esquecidas nas suas missas', onclick: abrirRelatorioRepertorio }, '📊 Meu repertório')),
+        h('button', { class: 'bt', type: 'button', title: 'Mostra suas músicas mais tocadas e as esquecidas nas suas missas', onclick: abrirRelatorioRepertorio }, '📊 Meu repertório'),
+        Dados.modo === 'firebase'
+          ? h('button', { class: 'bt', type: 'button', title: 'Gera link único desta missa para a equipe e para a banda seguir ao vivo sem cadastro', onclick: function () { abrirModalCompartilharMissa(m); } }, '🔗 Compartilhar')
+          : h('button', { class: 'bt', type: 'button', title: 'Cria uma cópia desta missa para outro horário', onclick: function () { duplicarMissaParaMim(m); } }, 'Duplicar missa')),
       h('p', { class: 'faltas', id: 'telao-faltas', 'aria-live': 'polite' }),
       h('div', { class: 'fita', id: 'fita' }));
     raiz.appendChild(esquerda); raiz.appendChild(direita);
@@ -6126,14 +6129,18 @@
       h('option', { value: '', selected: !b.cifraFiltro }, 'Todas (cifra)'),
       h('option', { value: 'com', selected: b.cifraFiltro === 'com' }, '♪ Com cifra'),
       h('option', { value: 'sem', selected: b.cifraFiltro === 'sem' }, 'Sem cifra')) : null;
-    raiz.appendChild(h('div', { class: 'banco-lista' },
+    raiz.appendChild(h('div', { class: 'banco-top' },
       catTabs,
       h('div', { class: 'banco-filtros' },
-        h('input', { type: 'search', id: 'b-busca', value: b.busca, placeholder: b.categoria === 'fixas' ? 'Buscar oração ou texto fixo…' : 'Buscar título, letra, cifra ou tempo…', 'aria-label': 'Buscar no banco', oninput: function (e) { b.busca = e.target.value; desenharListaBanco(); } }),
+        h('input', { type: 'search', id: 'b-busca', value: b.busca, placeholder: b.categoria === 'fixas' ? 'Buscar oração ou texto fixo…' : 'Buscar título, letra, cifra ou tom…', 'aria-label': 'Buscar no banco', oninput: function (e) { b.busca = e.target.value; desenharListaBanco(); } }),
         filtro,
-        h('button', { class: 'bt primario', type: 'button', onclick: function () { editarItem(null, partePadraoNova, b.categoria === 'melodias' ? 'cifra' : 'slides'); } }, b.categoria === 'melodias' ? '+ Melodia' : (b.categoria === 'fixas' ? '+ Texto' : 'Novo item')),
         filtroTempo,
         filtroCifra),
+      h('button', { class: 'bt primario banco-bt-novo', type: 'button', onclick: function () { editarItem(null, partePadraoNova, b.categoria === 'melodias' ? 'cifra' : 'slides'); } }, b.categoria === 'melodias' ? '+ Nova melodia' : (b.categoria === 'fixas' ? '+ Parte fixa' : '+ Nova música'))));
+    raiz.appendChild(h('div', { class: 'banco-lista' },
+      h('div', { class: 'banco-lista-head' },
+        h('strong', null, b.categoria === 'melodias' ? 'Melodias cadastradas' : (b.categoria === 'fixas' ? 'Partes fixas' : 'Músicas cadastradas')),
+        h('span', { class: 'apagado', id: 'b-lista-info' }, 'Por momento')),
       h('div', { class: 'lista', id: 'b-lista' })));
     raiz.appendChild(h('div', { class: 'banco-editor', id: 'b-editor' }));
     setTimeout(function () { desenharListaBanco(); desenharEditor(); }, 0);
@@ -6141,6 +6148,7 @@
   }
   function desenharListaBanco() {
     const caixa = $('#b-lista'); if (!caixa) return;
+    const infoEl = $('#b-lista-info');
     const sc = caixa.scrollTop;
     const frag = document.createDocumentFragment();
     const b = S.banco, termo = C.normalizar(b.busca), uso = usoDosItens();
@@ -6151,6 +6159,7 @@
     if (b.cifraFiltro === 'com') itens = itens.filter(function (it) { return !!(it.cifra && it.cifra.trim()); });
     else if (b.cifraFiltro === 'sem') itens = itens.filter(function (it) { return !(it.cifra && it.cifra.trim()); });
     if (termo) itens = itens.filter(function (it) { return C.normalizar(it.titulo).indexOf(termo) >= 0 || C.normalizar(C.textoPuro(it.texto)).indexOf(termo) >= 0 || C.normalizar(it.cifra || '').indexOf(termo) >= 0 || C.normalizar(textoTemposNorm(it)).indexOf(termo) >= 0; });
+    if (infoEl) infoEl.textContent = plural(itens.length, 'item', 'itens');
     if (!itens.length) {
       const msgVazio = b.categoria === 'melodias'
         ? 'Nenhuma melodia de Salmo ou Aclamação cadastrada com esse filtro. Clique em "+ Melodia" para guardar uma cifra reutilizável.'
@@ -7278,561 +7287,437 @@
   function criarSvgGuia(w, hBox, corpo) {
     const wrap = document.createElement('div');
     wrap.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' ' + hBox + '" role="img" aria-hidden="true">' +
-      '<defs><style>.t{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}.s{font-family:Georgia,"Times New Roman",serif}.m{font-family:Consolas,"Courier New",monospace}</style></defs>' +
+      '<defs><style>.t{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}.s{font-family:Alegreya,Georgia,"Times New Roman",serif}.m{font-family:"JetBrains Mono",Consolas,"Courier New",monospace}</style></defs>' +
       corpo + '</svg>';
     return wrap.firstChild;
   }
   function svgPin(x, y, n) {
-    return '<g><circle cx="' + x + '" cy="' + y + '" r="13" fill="#D93829" stroke="#FFFFFF" stroke-width="2.5"/>' +
-      '<text x="' + x + '" y="' + (y + 4.5) + '" text-anchor="middle" fill="#FFFFFF" class="t" font-size="13" font-weight="700">' + n + '</text></g>';
+    return '<g><circle cx="' + x + '" cy="' + y + '" r="12" fill="#A52A2A" stroke="#FFFFFF" stroke-width="2.2"/>' +
+      '<text x="' + x + '" y="' + (y + 4) + '" text-anchor="middle" fill="#FFFFFF" class="t" font-size="12" font-weight="700">' + n + '</text></g>';
   }
   function svgRing(x, y, w, hBox, r) {
-    return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + hBox + '" rx="' + (r || 7) + '" fill="rgba(217,56,41,0.08)" stroke="#D93829" stroke-width="2.2" stroke-dasharray="6 4"/>';
+    return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + hBox + '" rx="' + (r || 6) + '" fill="rgba(165,42,42,0.07)" stroke="#A52A2A" stroke-width="1.8" stroke-dasharray="5 3"/>';
   }
   function svgBtn(x, y, w, hBox, txt, pri) {
-    const bg = pri ? '#1E6B4E' : '#FFFFFF';
-    const bd = pri ? '#1E6B4E' : '#C3B98F';
-    const tc = pri ? '#FFFFFF' : '#14120E';
-    return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + hBox + '" rx="6" fill="' + bg + '" stroke="' + bd + '" stroke-width="1.2"/>' +
-      '<text x="' + (x + w / 2) + '" y="' + (y + hBox / 2 + 4.2) + '" text-anchor="middle" fill="' + tc + '" class="t" font-size="11.5" font-weight="' + (pri ? '700' : '600') + '">' + txt + '</text>';
+    const bg = pri ? '#1E6046' : '#FFFFFF';
+    const bd = pri ? '#1E6046' : '#CFCAB9';
+    const tc = pri ? '#FFFFFF' : '#1A1916';
+    return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + hBox + '" rx="6" fill="' + bg + '" stroke="' + bd + '" stroke-width="1.1"/>' +
+      '<text x="' + (x + w / 2) + '" y="' + (y + hBox / 2 + 4) + '" text-anchor="middle" fill="' + tc + '" class="t" font-size="11" font-weight="' + (pri ? '600' : '500') + '">' + txt + '</text>';
   }
 
   function svgMapaApp() {
     const c =
-      '<rect width="680" height="276" fill="#FBF9E9"/>' +
-      '<rect x="0" y="0" width="680" height="6" fill="#1E6B4E"/>' +
-      '<rect x="0" y="6" width="680" height="68" fill="#DAEBE1"/>' +
-      '<line x1="0" y1="74" x2="680" y2="74" stroke="#14120E" stroke-width="2.5"/>' +
-      '<circle cx="32" cy="40" r="18" fill="#FDFCE0" stroke="#14120E" stroke-width="1.8"/>' +
-      '<text x="32" y="45" text-anchor="middle" fill="#1E6B4E" class="s" font-size="14" font-weight="700">✝</text>' +
-      '<text x="58" y="44" fill="#14120E" class="s" font-size="15.5" font-weight="700">Slides da Missa</text>' +
-      '<rect x="176" y="24" width="84" height="32" rx="6" fill="#FFFFFF" stroke="#C3B98F" stroke-width="1.4"/>' +
-      '<text x="218" y="44" text-anchor="middle" fill="#14120E" class="t" font-size="11" font-weight="700">Montar missa</text>' +
-      '<text x="284" y="44" text-anchor="middle" fill="#645F4C" class="t" font-size="11" font-weight="600">Banco</text>' +
-      '<rect x="305" y="32" width="22" height="16" rx="4" fill="#FBF9E9" stroke="#C3B98F"/>' +
-      '<text x="316" y="43.5" text-anchor="middle" fill="#14120E" class="t" font-size="9.5" font-weight="700">97</text>' +
-      '<text x="358" y="44" text-anchor="middle" fill="#645F4C" class="t" font-size="11" font-weight="600">Importar</text>' +
-      '<text x="416" y="44" text-anchor="middle" fill="#645F4C" class="t" font-size="11" font-weight="600">Ajustes*</text>' +
-      '<text x="468" y="44" text-anchor="middle" fill="#1F6B4A" class="t" font-size="10" font-weight="700">● Online</text>' +
-      svgBtn(498, 26, 68, 28, '📺 Telão', false) +
-      svgBtn(571, 26, 26, 28, '↻', false) +
-      svgBtn(602, 26, 70, 28, '👤 Conta', true) +
-      svgRing(172, 20, 92, 40, 7) +
-      svgRing(265, 20, 66, 40, 7) +
-      svgRing(332, 20, 114, 40, 7) +
-      svgRing(494, 22, 76, 36, 7) +
-      svgRing(598, 22, 78, 36, 7) +
-      '<line x1="218" y1="60" x2="96" y2="122" stroke="#D93829" stroke-width="1.6" stroke-dasharray="4 3"/>' +
-      '<line x1="298" y1="60" x2="256" y2="122" stroke="#D93829" stroke-width="1.6" stroke-dasharray="4 3"/>' +
-      '<line x1="390" y1="60" x2="416" y2="122" stroke="#D93829" stroke-width="1.6" stroke-dasharray="4 3"/>' +
-      '<line x1="590" y1="58" x2="580" y2="122" stroke="#D93829" stroke-width="1.6" stroke-dasharray="4 3"/>' +
-      '<rect x="18" y="122" width="150" height="134" rx="9" fill="#FFFFFF" stroke="#E7E1C5" stroke-width="1.5"/>' +
-      '<text x="32" y="152" fill="#14120E" class="t" font-size="12.5" font-weight="700">Montar missa</text>' +
-      '<text x="32" y="172" fill="#645F4C" class="t" font-size="10.5">Escolhe os cantos,</text>' +
-      '<text x="32" y="187" fill="#645F4C" class="t" font-size="10.5">muda tons, baixa ou</text>' +
-      '<text x="32" y="202" fill="#645F4C" class="t" font-size="10.5">projeta. No celular,</text>' +
-      '<text x="32" y="217" fill="#645F4C" class="t" font-size="10.5">o menu fica na barra</text>' +
-      '<text x="32" y="232" fill="#645F4C" class="t" font-size="10.5">inferior fixa.</text>' +
-      '<rect x="182" y="122" width="150" height="134" rx="9" fill="#FFFFFF" stroke="#E7E1C5" stroke-width="1.5"/>' +
-      '<text x="196" y="152" fill="#14120E" class="t" font-size="12.5" font-weight="700">Banco</text>' +
-      '<text x="196" y="172" fill="#645F4C" class="t" font-size="10.5">Todas as músicas,</text>' +
-      '<text x="196" y="187" fill="#645F4C" class="t" font-size="10.5">orações fixas, tempos</text>' +
-      '<text x="196" y="202" fill="#645F4C" class="t" font-size="10.5">litúrgicos e cifras</text>' +
-      '<text x="196" y="217" fill="#645F4C" class="t" font-size="10.5">da paróquia.</text>' +
-      '<rect x="346" y="122" width="150" height="134" rx="9" fill="#FFFFFF" stroke="#E7E1C5" stroke-width="1.5"/>' +
-      '<text x="360" y="152" fill="#14120E" class="t" font-size="12.5" font-weight="700">Importar &amp; Ajustes*</text>' +
-      '<text x="360" y="172" fill="#645F4C" class="t" font-size="10.5">Importa .pptx antigos.</text>' +
-      '<text x="360" y="187" fill="#645F4C" class="t" font-size="10.5">*Ajustes (em abas)</text>' +
-      '<text x="360" y="202" fill="#645F4C" class="t" font-size="10.5">aparece só para</text>' +
-      '<text x="360" y="217" fill="#645F4C" class="t" font-size="10.5">Coordenadores e</text>' +
-      '<text x="360" y="232" fill="#645F4C" class="t" font-size="10.5">Administradores.</text>' +
-      '<rect x="510" y="122" width="152" height="134" rx="9" fill="#FFFFFF" stroke="#E7E1C5" stroke-width="1.5"/>' +
-      '<text x="524" y="152" fill="#14120E" class="t" font-size="12.5" font-weight="700">Telão &amp; Conta</text>' +
-      '<text x="524" y="172" fill="#645F4C" class="t" font-size="10.5">📺 Telão abre a sala</text>' +
-      '<text x="524" y="187" fill="#645F4C" class="t" font-size="10.5">do projetor (cód. 4d).</text>' +
-      '<text x="524" y="202" fill="#645F4C" class="t" font-size="10.5">👤 Conta: login Google</text>' +
-      '<text x="524" y="217" fill="#645F4C" class="t" font-size="10.5">ou e-mail (aprovado</text>' +
-      '<text x="524" y="232" fill="#645F4C" class="t" font-size="10.5">pelo Admin).</text>' +
-      svgPin(218, 86, 1) + svgPin(298, 86, 2) + svgPin(390, 86, 3) + svgPin(532, 86, 4) + svgPin(637, 86, 5);
-    return criarSvgGuia(680, 276, c);
+      '<rect width="680" height="288" fill="#F7F6F2"/>' +
+      '<rect x="0" y="0" width="680" height="3" fill="#1E6046"/>' +
+      '<rect x="0" y="3" width="680" height="50" fill="#FFFFFF"/>' +
+      '<circle cx="28" cy="28" r="15" fill="#FBF9E9" stroke="#E2DFD5" stroke-width="1.2"/>' +
+      '<text x="28" y="33" text-anchor="middle" fill="#9A7218" class="s" font-size="13" font-weight="700">✝</text>' +
+      '<text x="50" y="27" fill="#1A1916" class="s" font-size="14.5" font-weight="700">Slides da Missa</text>' +
+      '<rect x="148" y="15" width="32" height="16" rx="4" fill="#EEF5F1" stroke="#C4DDD1"/>' +
+      '<text x="164" y="26.5" text-anchor="middle" fill="#1E6046" class="t" font-size="9.5" font-weight="700">v1.0</text>' +
+      '<text x="50" y="42" fill="#706C60" class="t" font-size="9.5">Paróquia Sagrados Corações de Jesus e Maria</text>' +
+      '<text x="415" y="31" fill="#1E6046" class="t" font-size="10" font-weight="600">● Online</text>' +
+      svgBtn(462, 15, 28, 26, '🔍', false) +
+      svgBtn(494, 15, 28, 26, '🌙', false) +
+      svgBtn(526, 15, 66, 26, '📺 Telão', false) +
+      svgBtn(596, 15, 72, 26, '👤 Conta', true) +
+      '<rect x="0" y="53" width="680" height="34" fill="#FFFFFF"/>' +
+      '<line x1="0" y1="53" x2="680" y2="53" stroke="#E2DFD5" stroke-width="1"/>' +
+      '<line x1="0" y1="87" x2="680" y2="87" stroke="#E2DFD5" stroke-width="1"/>' +
+      '<text x="134" y="74" text-anchor="middle" fill="#1E6046" class="t" font-size="11.5" font-weight="700">Montar missa</text>' +
+      '<rect x="94" y="84" width="80" height="3" fill="#1E6046"/>' +
+      '<text x="224" y="74" text-anchor="middle" fill="#706C60" class="t" font-size="11.5" font-weight="500">Banco</text>' +
+      '<rect x="246" y="62" width="24" height="16" rx="4" fill="#F2F0E8" stroke="#E2DFD5"/>' +
+      '<text x="258" y="73.5" text-anchor="middle" fill="#706C60" class="t" font-size="9.5" font-weight="600">114</text>' +
+      '<text x="314" y="74" text-anchor="middle" fill="#706C60" class="t" font-size="11.5" font-weight="500">Importar</text>' +
+      '<text x="386" y="74" text-anchor="middle" fill="#706C60" class="t" font-size="11.5" font-weight="500">Liturgia</text>' +
+      '<text x="456" y="74" text-anchor="middle" fill="#706C60" class="t" font-size="11.5" font-weight="500">Ajustes*</text>' +
+      '<text x="536" y="74" text-anchor="middle" fill="#706C60" class="t" font-size="11.5" font-weight="500">Como usar</text>' +
+      svgRing(90, 56, 88, 28, 5) + svgRing(196, 56, 80, 28, 5) + svgRing(284, 56, 206, 28, 5) + svgRing(522, 12, 74, 32, 6) + svgRing(593, 12, 78, 32, 6) +
+      '<rect x="18" y="126" width="150" height="142" rx="10" fill="#FFFFFF" stroke="#E2DFD5" stroke-width="1.2"/>' +
+      '<text x="32" y="152" fill="#1A1916" class="s" font-size="13.5" font-weight="700">Montar missa</text>' +
+      '<text x="32" y="172" fill="#706C60" class="t" font-size="10.5">Roteiro em 2 linhas,</text>' +
+      '<text x="32" y="187" fill="#706C60" class="t" font-size="10.5">tons, Aclamação auto,</text>' +
+      '<text x="32" y="202" fill="#706C60" class="t" font-size="10.5">partes extras (+),</text>' +
+      '<text x="32" y="217" fill="#706C60" class="t" font-size="10.5">prévia 16:9 e Modo</text>' +
+      '<text x="32" y="232" fill="#706C60" class="t" font-size="10.5">Palco / Caderno A4.</text>' +
+      '<rect x="182" y="126" width="150" height="142" rx="10" fill="#FFFFFF" stroke="#E2DFD5" stroke-width="1.2"/>' +
+      '<text x="196" y="152" fill="#1A1916" class="s" font-size="13.5" font-weight="700">Banco</text>' +
+      '<text x="196" y="172" fill="#706C60" class="t" font-size="10.5">Barra no topo com</text>' +
+      '<text x="196" y="187" fill="#706C60" class="t" font-size="10.5">Músicas, Melodias e</text>' +
+      '<text x="196" y="202" fill="#706C60" class="t" font-size="10.5">Fixas, filtro por tempo</text>' +
+      '<text x="196" y="217" fill="#706C60" class="t" font-size="10.5">e editor com prévia</text>' +
+      '<text x="196" y="232" fill="#706C60" class="t" font-size="10.5">preta fiel ao telão.</text>' +
+      '<rect x="346" y="126" width="150" height="142" rx="10" fill="#FFFFFF" stroke="#E2DFD5" stroke-width="1.2"/>' +
+      '<text x="360" y="152" fill="#1A1916" class="s" font-size="13.5" font-weight="700">Importar · Liturgia</text>' +
+      '<text x="360" y="172" fill="#706C60" class="t" font-size="10.5">Importa .pptx antigos,</text>' +
+      '<text x="360" y="187" fill="#706C60" class="t" font-size="10.5">consulta o Guia</text>' +
+      '<text x="360" y="202" fill="#706C60" class="t" font-size="10.5">Litúrgico (Missal 3ª)</text>' +
+      '<text x="360" y="217" fill="#706C60" class="t" font-size="10.5">e Ajustes* em 2 col.</text>' +
+      '<text x="360" y="232" fill="#706C60" class="t" font-size="10.5">(só Coord. e Admin).</text>' +
+      '<rect x="510" y="126" width="152" height="142" rx="10" fill="#FFFFFF" stroke="#E2DFD5" stroke-width="1.2"/>' +
+      '<text x="524" y="152" fill="#1A1916" class="s" font-size="13.5" font-weight="700">Telão &amp; Conta</text>' +
+      '<text x="524" y="172" fill="#706C60" class="t" font-size="10.5">📺 Telão abre a sala</text>' +
+      '<text x="524" y="187" fill="#706C60" class="t" font-size="10.5">do projetor (cód. 4d).</text>' +
+      '<text x="524" y="202" fill="#706C60" class="t" font-size="10.5">👤 Conta: login Google</text>' +
+      '<text x="524" y="217" fill="#706C60" class="t" font-size="10.5">ou e-mail (visitante</text>' +
+      '<text x="524" y="232" fill="#706C60" class="t" font-size="10.5">segue ao vivo grátis!).</text>' +
+      svgPin(134, 102, 1) + svgPin(236, 102, 2) + svgPin(386, 102, 3) + svgPin(559, 44, 4) + svgPin(632, 44, 5);
+    return criarSvgGuia(680, 288, c);
   }
 
   function svgCabecalhoMissa() {
     const c =
-      '<rect width="680" height="275" fill="#FBF9E9"/>' +
-      '<rect x="18" y="16" width="644" height="243" rx="12" fill="#FFFFFF" stroke="#E7E1C5" stroke-width="1.5"/>' +
-      // Labels e campos
-      '<text x="38" y="45" fill="#645F4C" class="t" font-size="10" font-weight="700">CELEBRAÇÃO</text>' +
-      '<rect x="38" y="52" width="290" height="40" rx="7" fill="#FFFFFF" stroke="#C3B98F" stroke-width="1.4"/>' +
-      '<text x="50" y="77" fill="#14120E" class="s" font-size="15.5" font-weight="700">2º Domingo do Advento</text>' +
-
-      '<text x="344" y="45" fill="#645F4C" class="t" font-size="10" font-weight="700">HORÁRIO / MINISTÉRIO</text>' +
-      '<rect x="344" y="52" width="170" height="40" rx="7" fill="#FFFFFF" stroke="#C3B98F" stroke-width="1.4"/>' +
-      '<text x="355" y="76" fill="#645F4C" class="t" font-size="12">Dom 19h · Min. Música</text>' +
-
-      '<text x="528" y="45" fill="#645F4C" class="t" font-size="10" font-weight="700">DATA</text>' +
-      '<rect x="528" y="52" width="114" height="40" rx="7" fill="#FFFFFF" stroke="#C3B98F" stroke-width="1.4"/>' +
-      '<text x="540" y="76" fill="#14120E" class="t" font-size="12">06/12/2026</text>' +
-
-      // Cores liturgicas
-      '<text x="38" y="122" fill="#645F4C" class="t" font-size="10" font-weight="700">COR LITÚRGICA (PINTA O APP E OS TÍTULOS NO PROJETOR)</text>' +
-      '<circle cx="54" cy="144" r="12" fill="#1E6B4E" stroke="#FFFFFF" stroke-width="2"/>' +
-      '<circle cx="88" cy="144" r="12" fill="#5A3A8E" stroke="#14120E" stroke-width="3"/>' +
-      '<circle cx="122" cy="144" r="12" fill="#FDC10B" stroke="#FFFFFF" stroke-width="2"/>' +
-      '<circle cx="156" cy="144" r="12" fill="#B3141A" stroke="#FFFFFF" stroke-width="2"/>' +
-      '<circle cx="190" cy="144" r="12" fill="#D987AC" stroke="#FFFFFF" stroke-width="2"/>' +
-      '<text x="214" y="149" fill="#5A3A8E" class="t" font-size="13" font-weight="700">Roxo · Advento e Quaresma</text>' +
-
-      // Linha de botoes
-      svgBtn(38, 192, 102, 34, 'Nova missa', false) +
-      svgBtn(150, 192, 134, 34, 'Missas anteriores', false) +
-      svgBtn(294, 192, 142, 34, '🔒 Proteger com PIN', false) +
-      '<text x="642" y="213" text-anchor="end" fill="#1F6B4A" class="t" font-size="11.5" font-weight="600">Salva às 19:04 ✓</text>' +
-
-      // Destaques
-      svgRing(33, 47, 300, 50, 8) +
-      svgRing(35, 126, 376, 36, 8) +
-      svgRing(33, 187, 256, 44, 8) +
-      svgRing(289, 187, 152, 44, 8) +
-      svgPin(33, 47, 1) + svgPin(35, 126, 2) + svgPin(148, 240, 3) + svgPin(365, 240, 4);
-    return criarSvgGuia(680, 275, c);
+      '<rect width="680" height="284" fill="#F7F6F2"/>' +
+      '<rect x="18" y="14" width="644" height="148" rx="10" fill="#FFFFFF" stroke="#E2DFD5" stroke-width="1.2"/>' +
+      '<text x="34" y="34" fill="#706C60" class="t" font-size="10" font-weight="600">Celebração</text>' +
+      '<rect x="34" y="40" width="290" height="32" rx="6" fill="#FFFFFF" stroke="#CFCAB9"/>' +
+      '<text x="44" y="60" fill="#1A1916" class="s" font-size="14" font-weight="700">16º Domingo do Tempo Comum</text>' +
+      '<text x="338" y="34" fill="#706C60" class="t" font-size="10" font-weight="600">Horário / Ministério</text>' +
+      '<rect x="338" y="40" width="166" height="32" rx="6" fill="#FFFFFF" stroke="#CFCAB9"/>' +
+      '<text x="348" y="60" fill="#1A1916" class="t" font-size="11.5">Dom 19h · Min. Música</text>' +
+      '<text x="518" y="34" fill="#706C60" class="t" font-size="10" font-weight="600">Data</text>' +
+      '<rect x="518" y="40" width="128" height="32" rx="6" fill="#FFFFFF" stroke="#CFCAB9"/>' +
+      '<text x="528" y="60" fill="#1A1916" class="t" font-size="11.5">27/12/2026</text>' +
+      '<line x1="34" y1="86" x2="646" y2="86" stroke="#E2DFD5"/>' +
+      '<text x="34" y="104" fill="#706C60" class="t" font-size="10" font-weight="600">Tempo / Solenidade</text>' +
+      '<rect x="34" y="110" width="220" height="32" rx="6" fill="#FFFFFF" stroke="#CFCAB9"/>' +
+      '<text x="44" y="130" fill="#1A1916" class="t" font-size="11.5">Tempo Comum ▾</text>' +
+      '<text x="278" y="104" fill="#706C60" class="t" font-size="10" font-weight="600">Cor litúrgica</text>' +
+      '<circle cx="292" cy="126" r="11" fill="#1E6046" stroke="#1A1916" stroke-width="2.2"/>' +
+      '<circle cx="322" cy="126" r="10" fill="#5B3E8C" stroke="#E2DFD5"/>' +
+      '<circle cx="350" cy="126" r="10" fill="#D4A82A" stroke="#E2DFD5"/>' +
+      '<circle cx="378" cy="126" r="10" fill="#A4242A" stroke="#E2DFD5"/>' +
+      '<circle cx="406" cy="126" r="10" fill="#B45681" stroke="#E2DFD5"/>' +
+      '<text x="426" y="130" fill="#1E6046" class="t" font-size="11.5" font-weight="600">Verde · Tempo Comum</text>' +
+      '<rect x="18" y="172" width="644" height="44" rx="10" fill="#EEF5F1" stroke="#C4DDD1"/>' +
+      '<rect x="18" y="172" width="4" height="44" rx="2" fill="#1E6046"/>' +
+      '<text x="34" y="191" fill="#1E6046" class="t" font-size="11.5" font-weight="700">📖 Guia Litúrgico · Tempo Comum</text>' +
+      '<text x="34" y="206" fill="#4A473F" class="t" font-size="10.5">Regras de Glória e Aleluia + botão 1 clique para aplicar cor</text>' +
+      '<rect x="498" y="182" width="72" height="22" rx="4" fill="#FFFFFF" stroke="#C4DDD1"/>' +
+      '<text x="534" y="196.5" text-anchor="middle" fill="#1E6046" class="t" font-size="10" font-weight="600">✓ Com Glória</text>' +
+      '<rect x="576" y="182" width="74" height="22" rx="4" fill="#FFFFFF" stroke="#C4DDD1"/>' +
+      '<text x="613" y="196.5" text-anchor="middle" fill="#1E6046" class="t" font-size="10" font-weight="600">✓ Com Aleluia</text>' +
+      svgBtn(18, 228, 86, 30, 'Nova missa', false) +
+      svgBtn(110, 228, 108, 30, 'Missas anteriores', false) +
+      svgBtn(224, 228, 104, 30, '+ Adicionar parte', false) +
+      svgBtn(334, 228, 102, 30, '🔗 Compartilhar', true) +
+      svgBtn(442, 228, 92, 30, 'Ocultar fixas', false) +
+      '<text x="660" y="247" text-anchor="end" fill="#706C60" class="t" font-size="11">● Salva às 19:02</text>' +
+      svgPin(34, 38, 1) + svgPin(250, 110, 2) + svgPin(276, 228, 3) + svgPin(385, 228, 4);
+    return criarSvgGuia(680, 284, c);
   }
 
   function svgEscolherMusica() {
     const c =
-      '<rect width="680" height="352" fill="#FBF9E9"/>' +
-      '<rect x="16" y="10" width="648" height="44" rx="8" fill="#FFFFFF" stroke="#E7E1C5" stroke-width="1.4"/>' +
-      '<rect x="30" y="24" width="16" height="16" rx="3" fill="#1E6B4E"/>' +
-      '<text x="38" y="36.5" text-anchor="middle" fill="#FFFFFF" class="t" font-size="12" font-weight="700">✓</text>' +
-      '<text x="58" y="37" fill="#14120E" class="t" font-size="13" font-weight="700">Canto de entrada</text>' +
-      '<rect x="200" y="17" width="224" height="30" rx="7" fill="#FBF9E9" stroke="#C3B98F" stroke-width="1.3" stroke-dasharray="5 3"/>' +
-      '<text x="214" y="36" fill="#645F4C" class="t" font-size="12">Escolher…</text>' +
-      svgRing(196, 13, 232, 38, 8) +
-      '<text x="444" y="37" fill="#D93829" class="t" font-size="11.5" font-weight="700">← Clique aqui para abrir</text>' +
-
-      '<rect x="16" y="66" width="648" height="272" rx="12" fill="#FFFFFF" stroke="#14120E" stroke-width="1.5"/>' +
-      '<rect x="16" y="66" width="648" height="32" rx="12" fill="#DAEBE1"/>' +
-      '<text x="32" y="87" fill="#14120E" class="s" font-size="13.5" font-weight="700">Canto de entrada</text>' +
-      '<text x="646" y="88" text-anchor="end" fill="#645F4C" class="t" font-size="16">×</text>' +
-
-      '<rect x="30" y="106" width="350" height="28" rx="6" fill="#FFFFFF" stroke="#C3B98F"/>' +
-      '<text x="42" y="124" fill="#645F4C" class="t" font-size="11">🔍 Buscar por título, letra ou tempo litúrgico...</text>' +
-      '<rect x="394" y="112" width="15" height="15" rx="3" fill="#FFFFFF" stroke="#C3B98F"/>' +
-      '<text x="416" y="124" fill="#14120E" class="t" font-size="11">Mostrar o banco todo</text>' +
-
-      // Chips de tempo litúrgico
-      '<rect x="30" y="142" width="54" height="22" rx="11" fill="#FBF9E9" stroke="#C3B98F"/>' +
-      '<text x="57" y="156.5" text-anchor="middle" fill="#14120E" class="t" font-size="9.5" font-weight="600">Todos</text>' +
-      '<rect x="90" y="142" width="66" height="22" rx="11" fill="#FFFFFF" stroke="#C3B98F"/>' +
-      '<circle cx="101" cy="153" r="4" fill="#1E6B4E"/>' +
-      '<text x="128" y="156.5" text-anchor="middle" fill="#14120E" class="t" font-size="9.5">Comum</text>' +
-      '<rect x="162" y="142" width="74" height="22" rx="11" fill="#5A3A8E" stroke="#5A3A8E"/>' +
-      '<circle cx="174" cy="153" r="4" fill="#FFFFFF"/>' +
-      '<text x="205" y="156.5" text-anchor="middle" fill="#FFFFFF" class="t" font-size="9.5" font-weight="700">Advento</text>' +
-      '<rect x="242" y="142" width="60" height="22" rx="11" fill="#FFFFFF" stroke="#C3B98F"/>' +
-      '<circle cx="253" cy="153" r="4" fill="#C59200"/>' +
-      '<text x="277" y="156.5" text-anchor="middle" fill="#14120E" class="t" font-size="9.5">Natal</text>' +
-      '<rect x="308" y="142" width="76" height="22" rx="11" fill="#FFFFFF" stroke="#C3B98F"/>' +
-      '<circle cx="319" cy="153" r="4" fill="#6D3FA8"/>' +
-      '<text x="352" y="156.5" text-anchor="middle" fill="#14120E" class="t" font-size="9.5">Quaresma</text>' +
-      '<rect x="390" y="142" width="66" height="22" rx="11" fill="#FFFFFF" stroke="#C3B98F"/>' +
-      '<circle cx="401" cy="153" r="4" fill="#D49A00"/>' +
-      '<text x="428" y="156.5" text-anchor="middle" fill="#14120E" class="t" font-size="9.5">Páscoa</text>' +
-      '<rect x="462" y="142" width="72" height="22" rx="11" fill="#FFFFFF" stroke="#C3B98F"/>' +
-      '<circle cx="473" cy="153" r="4" fill="#2B66A6"/>' +
-      '<text x="503" y="156.5" text-anchor="middle" fill="#14120E" class="t" font-size="9.5">Mariano</text>' +
-      svgRing(26, 138, 514, 30, 12) +
-
-      // Lista à esquerda
-      '<rect x="30" y="176" width="295" height="148" rx="7" fill="#FFFFFF" stroke="#E7E1C5"/>' +
-      '<rect x="31" y="177" width="293" height="48" fill="#DAEBE1"/>' +
-      '<text x="42" y="196" fill="#14120E" class="t" font-size="12" font-weight="700">As colinas vão ser abaixadas</text>' +
-      '<text x="42" y="212" fill="#645F4C" class="t" font-size="10">5 slides · sem cifra · Advento</text>' +
-      svgBtn(262, 187, 52, 26, 'Usar', false) +
-      '<line x1="31" y1="226" x2="324" y2="226" stroke="#E7E1C5"/>' +
-      '<text x="42" y="246" fill="#14120E" class="t" font-size="12" font-weight="600">Vem, ó Senhor</text>' +
-      '<text x="42" y="262" fill="#645F4C" class="t" font-size="10">6 slides · cifra (D) · Advento</text>' +
-      svgBtn(262, 236, 52, 26, 'Usar', false) +
-      '<line x1="31" y1="274" x2="324" y2="274" stroke="#E7E1C5"/>' +
-      '<text x="42" y="294" fill="#14120E" class="t" font-size="12" font-weight="600">Ouço uma voz lá no deserto</text>' +
-      '<text x="42" y="310" fill="#645F4C" class="t" font-size="10">4 slides · cifra (Em) · Advento</text>' +
-
-      // Coluna direita: previa + colar cifra na hora
-      '<text x="342" y="192" fill="#14120E" class="t" font-size="12" font-weight="700">As colinas vão ser abaixadas</text>' +
-      svgBtn(562, 174, 86, 28, 'Usar esta', true) +
-      svgRing(558, 170, 94, 36, 7) +
-      svgBtn(342, 206, 58, 24, 'Slides', false) +
-      svgBtn(406, 206, 72, 24, '+ Cifra', true) +
-      svgRing(402, 202, 80, 32, 7) +
-      '<rect x="342" y="238" width="306" height="54" rx="6" fill="#FBF9E9" stroke="#C3B98F"/>' +
-      '<text x="352" y="255" fill="#1E6B4E" class="m" font-size="10.5" font-weight="700">E        B7        C#m</text>' +
-      '<text x="352" y="270" fill="#14120E" class="m" font-size="10.5">As colinas vão ser abaixadas...</text>' +
-      '<text x="352" y="284" fill="#645F4C" class="t" font-size="9.5">(Cole a cifra aqui se a música não tiver!)</text>' +
-      svgBtn(436, 298, 88, 26, 'Salvar cifra', false) +
-      svgBtn(530, 298, 118, 26, 'Salvar cifra e usar', true) +
-
-      svgPin(202, 20, 1) + svgPin(200, 136, 2) + svgPin(442, 200, 3) + svgPin(605, 168, 4);
-    return criarSvgGuia(680, 352, c);
+      '<rect width="680" height="306" fill="#F7F6F2"/>' +
+      '<rect x="18" y="14" width="644" height="278" rx="10" fill="#FFFFFF" stroke="#CFCAB9" stroke-width="1.2"/>' +
+      '<text x="34" y="40" fill="#1A1916" class="s" font-size="15.5" font-weight="700">Canto de entrada</text>' +
+      '<text x="640" y="40" text-anchor="end" fill="#706C60" class="t" font-size="17">×</text>' +
+      '<line x1="18" y1="52" x2="662" y2="52" stroke="#E2DFD5"/>' +
+      '<rect x="34" y="62" width="440" height="30" rx="6" fill="#FAF9F6" stroke="#CFCAB9"/>' +
+      '<text x="46" y="81" fill="#706C60" class="t" font-size="11.5">🔍 Buscar por título, trecho da letra ou tempo litúrgico…</text>' +
+      '<rect x="486" y="69" width="15" height="15" rx="3" fill="#FFFFFF" stroke="#CFCAB9"/>' +
+      '<text x="508" y="81" fill="#1A1916" class="t" font-size="11">Mostrar o banco todo</text>' +
+      '<rect x="34" y="100" width="84" height="24" rx="6" fill="#EEF5F1" stroke="#1E6046"/>' +
+      '<text x="76" y="115.5" text-anchor="middle" fill="#1E6046" class="t" font-size="10.5" font-weight="600">Tempo Comum</text>' +
+      '<rect x="124" y="100" width="68" height="24" rx="6" fill="#FFFFFF" stroke="#E2DFD5"/>' +
+      '<text x="158" y="115.5" text-anchor="middle" fill="#4A473F" class="t" font-size="10.5">Quaresma</text>' +
+      '<rect x="198" y="100" width="58" height="24" rx="6" fill="#FFFFFF" stroke="#E2DFD5"/>' +
+      '<text x="227" y="115.5" text-anchor="middle" fill="#4A473F" class="t" font-size="10.5">Páscoa</text>' +
+      '<rect x="268" y="100" width="76" height="24" rx="6" fill="#EEF5F1" stroke="#1E6046"/>' +
+      '<text x="306" y="115.5" text-anchor="middle" fill="#1E6046" class="t" font-size="10.5" font-weight="600">♪ Com cifra</text>' +
+      '<rect x="34" y="134" width="296" height="114" rx="8" fill="#FFFFFF" stroke="#E2DFD5"/>' +
+      '<rect x="35" y="135" width="294" height="40" rx="6" fill="#EEF5F1"/>' +
+      '<rect x="35" y="135" width="3" height="40" fill="#1E6046"/>' +
+      '<text x="46" y="152" fill="#1A1916" class="t" font-size="12" font-weight="600">Alegres Vamos à Casa do Pai</text>' +
+      '<text x="46" y="167" fill="#706C60" class="t" font-size="10">6 slides · cifra (G) · ⏱ há 7d</text>' +
+      svgBtn(272, 143, 48, 24, 'Usar', false) +
+      '<line x1="35" y1="176" x2="329" y2="176" stroke="#E2DFD5"/>' +
+      '<text x="46" y="194" fill="#1A1916" class="t" font-size="12" font-weight="600">Eis o Tempo de Conversão</text>' +
+      '<text x="46" y="209" fill="#706C60" class="t" font-size="10">5 slides · cifra (Dm)</text>' +
+      svgBtn(272, 184, 48, 24, 'Usar', false) +
+      '<line x1="35" y1="216" x2="329" y2="216" stroke="#E2DFD5"/>' +
+      '<text x="46" y="234" fill="#1A1916" class="t" font-size="12" font-weight="600">Reunidos Aqui</text>' +
+      '<text x="46" y="246" fill="#706C60" class="t" font-size="10">4 slides · sem cifra</text>' +
+      '<rect x="344" y="134" width="302" height="114" rx="8" fill="#FAF9F6" stroke="#E2DFD5"/>' +
+      '<text x="356" y="154" fill="#1A1916" class="t" font-size="12.5" font-weight="700">Alegres Vamos à Casa do Pai</text>' +
+      svgBtn(562, 140, 74, 24, 'Usar esta', true) +
+      svgBtn(356, 170, 56, 22, 'Slides', true) + svgBtn(418, 170, 72, 22, 'Cifra (G)', false) +
+      '<rect x="356" y="198" width="128" height="42" rx="4" fill="#000000"/>' +
+      '<text x="420" y="218" text-anchor="middle" fill="#FFFFFF" class="t" font-size="7.5" font-weight="700">ALEGRES VAMOS</text>' +
+      '<text x="420" y="229" text-anchor="middle" fill="#FFFFFF" class="t" font-size="7.5" font-weight="700">À CASA DO PAI</text>' +
+      '<rect x="494" y="198" width="140" height="42" rx="4" fill="#FFFFFF" stroke="#E2DFD5"/>' +
+      '<text x="502" y="214" fill="#1E6046" class="m" font-size="9" font-weight="700">G    D     Em</text>' +
+      '<text x="502" y="228" fill="#1A1916" class="m" font-size="9">Alegres vamos…</text>' +
+      svgBtn(34, 258, 110, 24, 'Criar item novo', false) +
+      svgBtn(150, 258, 152, 24, 'Digitar só para esta missa', false) +
+      svgPin(46, 62, 1) + svgPin(176, 100, 2) + svgPin(454, 170, 3) + svgPin(600, 140, 4);
+    return criarSvgGuia(680, 306, c);
   }
 
   function svgSalmoETom() {
     const c =
-      '<rect width="680" height="275" fill="#FBF9E9"/>' +
-      '<rect x="16" y="16" width="648" height="243" rx="12" fill="#FFFFFF" stroke="#E7E1C5" stroke-width="1.5"/>' +
-      // Secao 1: Desligar parte
-      '<text x="34" y="42" fill="#1E6B4E" class="t" font-size="10" font-weight="700">RITOS INICIAIS</text>' +
-      '<rect x="34" y="54" width="18" height="18" rx="3" fill="#FFFFFF" stroke="#C3B98F" stroke-width="1.6"/>' +
-      svgRing(29, 49, 28, 28, 6) +
-      '<text x="64" y="68" fill="#645F4C" class="t" font-size="13" text-decoration="line-through">Glória</text>' +
-      '<text x="122" y="68" fill="#D93829" class="t" font-size="11" font-weight="700">← Desmarque a caixinha para pular (ex.: Quaresma)</text>' +
-
-      // Linha divisoria
-      '<line x1="34" y1="88" x2="646" y2="88" stroke="#E7E1C5"/>' +
-
-      // Secao 2: Salmo (texto + cifra)
-      '<text x="34" y="108" fill="#1E6B4E" class="t" font-size="10" font-weight="700">LITURGIA DA PALAVRA</text>' +
-      '<rect x="34" y="122" width="18" height="18" rx="3" fill="#1E6B4E"/>' +
-      '<text x="43" y="135.5" text-anchor="middle" fill="#FFFFFF" class="t" font-size="12" font-weight="700">✓</text>' +
-      '<text x="62" y="136" fill="#14120E" class="t" font-size="13" font-weight="600">Salmo (refrão)</text>' +
-      '<rect x="172" y="114" width="248" height="36" rx="7" fill="#FFFFFF" stroke="#C3B98F" stroke-width="1.3"/>' +
-      '<text x="183" y="136" fill="#14120E" class="t" font-size="12">O Senhor é meu pastor, nada me faltará.</text>' +
-      svgBtn(428, 117, 74, 30, '+ Cifra', false) +
-      svgRing(424, 113, 82, 38, 7) +
-      '<text x="514" y="136" fill="#645F4C" class="t" font-size="11">ou do banco</text>' +
-
-      '<line x1="34" y1="166" x2="646" y2="166" stroke="#E7E1C5"/>' +
-
-      // Secao 3: Canto com seletor de tom + editar cifra
-      '<text x="34" y="186" fill="#1E6B4E" class="t" font-size="10" font-weight="700">LITURGIA EUCARÍSTICA</text>' +
-      '<rect x="34" y="200" width="18" height="18" rx="3" fill="#1E6B4E"/>' +
-      '<text x="43" y="213.5" text-anchor="middle" fill="#FFFFFF" class="t" font-size="12" font-weight="700">✓</text>' +
-      '<text x="62" y="214" fill="#14120E" class="t" font-size="13" font-weight="600">Canto de ofertório</text>' +
-      '<rect x="192" y="192" width="218" height="36" rx="7" fill="#FFFFFF" stroke="#C3B98F" stroke-width="1.3"/>' +
-      '<text x="204" y="214" fill="#14120E" class="t" font-size="12.5" font-weight="600">Sabes, Senhor</text>' +
-      // Seletor de tom [- A +]
-      '<rect x="418" y="192" width="114" height="36" rx="7" fill="#DAEBE1" stroke="#1E6B4E" stroke-width="1.5"/>' +
-      '<text x="434" y="215" text-anchor="middle" fill="#14120E" class="t" font-size="16" font-weight="700">−</text>' +
-      '<text x="475" y="215" text-anchor="middle" fill="#1E6B4E" class="t" font-size="13" font-weight="700">A ▾</text>' +
-      '<text x="516" y="215" text-anchor="middle" fill="#14120E" class="t" font-size="16" font-weight="700">+</text>' +
-      svgRing(414, 188, 122, 44, 8) +
-      // Botao ♪
-      '<rect x="540" y="195" width="34" height="30" rx="6" fill="#DAEBE1" stroke="#1E6B4E" stroke-width="1.3"/>' +
-      '<text x="557" y="215" text-anchor="middle" fill="#1E6B4E" class="t" font-size="14" font-weight="700">♪</text>' +
-      svgRing(536, 191, 42, 38, 7) +
-      '<text x="628" y="215" text-anchor="end" fill="#645F4C" class="t" font-size="12">4</text>' +
-
-      svgPin(43, 45, 1) + svgPin(465, 108, 2) + svgPin(475, 240, 3) + svgPin(557, 240, 4);
-    return criarSvgGuia(680, 275, c);
+      '<rect width="680" height="310" fill="#F7F6F2"/>' +
+      '<rect x="18" y="14" width="644" height="282" rx="10" fill="#FFFFFF" stroke="#E2DFD5" stroke-width="1.2"/>' +
+      '<text x="34" y="36" fill="#706C60" class="t" font-size="10.5" font-weight="700">LITURGIA DA PALAVRA — LAYOUT LIMPO EM 2 LINHAS (SEM PONTILHADO)</text>' +
+      '<line x1="34" y1="44" x2="646" y2="44" stroke="#E2DFD5"/>' +
+      '<rect x="34" y="54" width="14" height="14" rx="3" fill="#1E6046"/>' +
+      '<text x="41" y="64.5" text-anchor="middle" fill="#FFFFFF" class="t" font-size="10" font-weight="700">✓</text>' +
+      '<text x="56" y="65" fill="#1A1916" class="t" font-size="10.5" font-weight="700">CANTO DE ENTRADA</text>' +
+      '<rect x="582" y="52" width="32" height="18" rx="4" fill="#FAF9F6" stroke="#E2DFD5"/>' +
+      '<text x="598" y="64.5" text-anchor="middle" fill="#706C60" class="t" font-size="10" font-weight="600">6 sl</text>' +
+      '<circle cx="634" cy="61" r="10" fill="#EEF5F1" stroke="#C4DDD1"/>' +
+      '<text x="634" y="65" text-anchor="middle" fill="#1E6046" class="t" font-size="12" font-weight="700">+</text>' +
+      '<rect x="56" y="74" width="420" height="32" rx="6" fill="#FAF9F6" stroke="#CFCAB9"/>' +
+      '<text x="68" y="94" fill="#1A1916" class="t" font-size="12.5" font-weight="600">Alegres Vamos à Casa do Pai</text>' +
+      '<rect x="484" y="74" width="118" height="32" rx="6" fill="#FAF9F6" stroke="#CFCAB9"/>' +
+      '<text x="543" y="94" text-anchor="middle" fill="#1E6046" class="m" font-size="12" font-weight="700">−   G ★   +</text>' +
+      '<rect x="608" y="74" width="36" height="32" rx="6" fill="#EEF5F1" stroke="#1E6046"/>' +
+      '<text x="626" y="94" text-anchor="middle" fill="#1E6046" class="t" font-size="14" font-weight="700">♪</text>' +
+      '<line x1="34" y1="116" x2="646" y2="116" stroke="#E2DFD5"/>' +
+      '<rect x="34" y="126" width="14" height="14" rx="3" fill="#1E6046"/>' +
+      '<text x="41" y="136.5" text-anchor="middle" fill="#FFFFFF" class="t" font-size="10" font-weight="700">✓</text>' +
+      '<text x="56" y="137" fill="#1A1916" class="t" font-size="10.5" font-weight="700">SALMO RESPONSORIAL (REFRÃO)</text>' +
+      '<rect x="56" y="146" width="450" height="32" rx="6" fill="#FFFFFF" stroke="#CFCAB9"/>' +
+      '<text x="68" y="166" fill="#1A1916" class="t" font-size="11.5">*O Senhor é o pastor que me conduz; nada me falta!</text>' +
+      svgBtn(512, 146, 76, 32, '✨ Formatar', false) +
+      svgBtn(594, 146, 50, 32, 'banco', false) +
+      '<rect x="56" y="184" width="320" height="26" rx="6" fill="#EEF5F1" stroke="#C4DDD1"/>' +
+      '<text x="66" y="201" fill="#1E6046" class="t" font-size="11" font-weight="600">♪ Melodia: Salmo Suave (D) · 📄 Estrofes (só p/ músico)</text>' +
+      '<line x1="34" y1="220" x2="646" y2="220" stroke="#E2DFD5"/>' +
+      '<rect x="34" y="230" width="14" height="14" rx="3" fill="#1E6046"/>' +
+      '<text x="41" y="240.5" text-anchor="middle" fill="#FFFFFF" class="t" font-size="10" font-weight="700">✓</text>' +
+      '<text x="56" y="241" fill="#1A1916" class="t" font-size="10.5" font-weight="700">ACLAMAÇÃO AO EVANGELHO</text>' +
+      '<rect x="56" y="248" width="210" height="24" rx="6" fill="#FAF9F6" stroke="#CFCAB9"/>' +
+      '<text x="66" y="264" fill="#1A1916" class="t" font-size="11" font-weight="600">♪ Aleluia padrão (automático)</text>' +
+      '<text x="278" y="264" fill="#1E6046" class="t" font-size="10.5" font-weight="600">Slides: “Aleluia!” → sua estrofe → repete</text>' +
+      svgPin(41, 56, 1) + svgPin(200, 196, 2) + svgPin(543, 74, 3) + svgPin(634, 61, 4);
+    return criarSvgGuia(680, 310, c);
   }
 
   function svgTelaoBaixar() {
     const c =
-      '<rect width="680" height="312" fill="#FBF9E9"/>' +
-      '<rect x="16" y="14" width="366" height="284" rx="12" fill="#FFFFFF" stroke="#E7E1C5" stroke-width="1.5"/>' +
-      '<rect x="30" y="28" width="338" height="184" rx="6" fill="#000000"/>' +
-      '<text x="199" y="84" text-anchor="middle" fill="#7CF5A8" class="t" font-size="14" font-weight="700">CANTO DE ENTRADA</text>' +
-      '<text x="199" y="124" text-anchor="middle" fill="#FFFFFF" class="t" font-size="17" font-weight="700">HOJE É TEMPO DE LOUVAR</text>' +
-      '<text x="199" y="150" text-anchor="middle" fill="#FFFFFF" class="t" font-size="15">EM NÓS AGORA HABITA</text>' +
-      '<text x="199" y="174" text-anchor="middle" fill="#FFFFFF" class="t" font-size="15">O SEU ESPÍRITO</text>' +
-      svgBtn(30, 222, 36, 30, '‹', false) +
-      '<text x="199" y="242" text-anchor="middle" fill="#645F4C" class="t" font-size="11.5" font-weight="600">2 de 42 · Canto de entrada</text>' +
-      svgBtn(332, 222, 36, 30, '›', false) +
-      '<text x="199" y="276" text-anchor="middle" fill="#645F4C" class="t" font-size="10">Miniaturas clicáveis ficam logo abaixo</text>' +
-      svgRing(26, 24, 346, 232, 8) +
-
-      // Direita: grade 2x2 fiel ao app
-      '<rect x="398" y="14" width="266" height="284" rx="12" fill="#FFFFFF" stroke="#E7E1C5" stroke-width="1.5"/>' +
-      '<text x="414" y="42" fill="#645F4C" class="t" font-size="10.5" font-weight="700">AÇÕES FINAIS (GRADE 2×2):</text>' +
-      svgBtn(414, 58, 114, 44, 'Modo Palco', true) +
-      svgBtn(536, 58, 114, 44, 'Baixar .pptx · 42', false) +
-      svgBtn(414, 112, 114, 44, 'Baixar cifras · 8', false) +
-      svgBtn(536, 112, 114, 44, 'Copiar roteiro', false) +
-      svgRing(410, 54, 122, 52, 8) +
-      svgRing(532, 54, 122, 52, 8) +
-      svgRing(410, 108, 244, 52, 8) +
-      '<rect x="414" y="174" width="236" height="108" rx="8" fill="#FBF9E9" stroke="#E7E1C5"/>' +
-      '<text x="426" y="196" fill="#14120E" class="t" font-size="11" font-weight="700">Baixar cifras gera 4 formatos:</text>' +
-      '<text x="426" y="214" fill="#645F4C" class="t" font-size="10.5">• .docx (Word / Google Docs)</text>' +
-      '<text x="426" y="230" fill="#645F4C" class="t" font-size="10.5">• PDF (imprimir ou WhatsApp)</text>' +
-      '<text x="426" y="246" fill="#645F4C" class="t" font-size="10.5">• .html (offline no tablet/celular)</text>' +
-      '<text x="426" y="262" fill="#645F4C" class="t" font-size="10.5">• .txt / Copiar texto puro</text>' +
-
-      svgPin(34, 28, 1) + svgPin(414, 56, 2) + svgPin(648, 56, 3) + svgPin(532, 162, 4);
-    return criarSvgGuia(680, 312, c);
+      '<rect width="680" height="288" fill="#F7F6F2"/>' +
+      '<rect x="120" y="12" width="440" height="264" rx="10" fill="#FFFFFF" stroke="#E2DFD5" stroke-width="1.2"/>' +
+      '<rect x="138" y="24" width="404" height="122" rx="6" fill="#000000"/>' +
+      '<text x="340" y="68" text-anchor="middle" fill="#FFFFFF" class="t" font-size="16" font-weight="700">ALEGRES VAMOS À CASA DO PAI</text>' +
+      '<text x="340" y="92" text-anchor="middle" fill="#FFFFFF" class="t" font-size="16" font-weight="700">E NA ALEGRIA CANTAR SEU LOUVOR!</text>' +
+      '<text x="340" y="132" text-anchor="middle" fill="#9CA3AF" class="t" font-size="9.5">Fundo preto puro · letra branca (16:9)</text>' +
+      svgBtn(138, 154, 32, 24, '‹', false) +
+      '<text x="340" y="170" text-anchor="middle" fill="#706C60" class="t" font-size="11.5">4 de 32 · Entrada</text>' +
+      svgBtn(510, 154, 32, 24, '›', false) +
+      svgBtn(138, 184, 404, 30, '▶ Modo Palco (Ao vivo + Cifra)', true) +
+      svgBtn(138, 220, 198, 24, 'Baixar .pptx · 32 slides', false) +
+      svgBtn(344, 220, 198, 24, 'Baixar cifras · Caderno A4', false) +
+      svgBtn(138, 248, 198, 22, 'Copiar roteiro / Ensaio', false) +
+      svgBtn(344, 248, 198, 22, '🔗 Compartilhar missa', false) +
+      svgPin(154, 154, 1) + svgPin(340, 184, 2) + svgPin(237, 220, 3) + svgPin(443, 220, 4);
+    return criarSvgGuia(680, 288, c);
   }
 
   function svgMobileLayout() {
     const c =
-      '<rect width="680" height="318" fill="#FBF9E9"/>' +
-      // Moldura do celular à esquerda
-      '<rect x="26" y="14" width="222" height="290" rx="22" fill="#14120E"/>' +
-      '<rect x="34" y="22" width="206" height="274" rx="16" fill="#FBF9E9"/>' +
-      // Topo compacto mobile
-      '<rect x="34" y="22" width="206" height="34" rx="10" fill="#DAEBE1"/>' +
-      '<circle cx="50" cy="39" r="10" fill="#FDFCE0" stroke="#14120E" stroke-width="1.2"/>' +
-      '<text x="66" y="43" fill="#14120E" class="s" font-size="11" font-weight="700">Slides da Missa</text>' +
-      '<circle cx="154" cy="39" r="4" fill="#22C55E"/>' +
-      '<rect x="163" y="30" width="24" height="18" rx="4" fill="#FFFFFF" stroke="#C3B98F"/>' +
-      '<text x="175" y="42" text-anchor="middle" class="t" font-size="9">📺</text>' +
-      '<rect x="191" y="30" width="43" height="18" rx="4" fill="#1E6B4E"/>' +
-      '<text x="212" y="42" text-anchor="middle" fill="#FFFFFF" class="t" font-size="8.5" font-weight="700">★ Adm</text>' +
-      // Alternador Roteiro / Prévia
-      '<rect x="42" y="64" width="190" height="28" rx="8" fill="#FFFFFF" stroke="#C3B98F"/>' +
-      '<rect x="45" y="67" width="90" height="22" rx="6" fill="#1E6B4E"/>' +
-      '<text x="90" y="81.5" text-anchor="middle" fill="#FFFFFF" class="t" font-size="9.5" font-weight="700">📋 Roteiro</text>' +
-      '<text x="184" y="81.5" text-anchor="middle" fill="#645F4C" class="t" font-size="9.5" font-weight="600">📺 Prévia (42)</text>' +
-      svgRing(39, 61, 196, 34, 9) +
-      // Cards de partes
-      '<rect x="42" y="100" width="190" height="38" rx="7" fill="#FFFFFF" stroke="#E7E1C5"/>' +
-      '<text x="52" y="116" fill="#14120E" class="t" font-size="9.5" font-weight="700">☑ Canto de entrada</text>' +
-      '<text x="52" y="130" fill="#1E6B4E" class="t" font-size="9">Hoje é tempo de louvar · G ★</text>' +
-      '<rect x="42" y="144" width="190" height="38" rx="7" fill="#FFFFFF" stroke="#E7E1C5"/>' +
-      '<text x="52" y="160" fill="#14120E" class="t" font-size="9.5" font-weight="700">☑ Salmo (refrão)</text>' +
-      '<text x="52" y="174" fill="#645F4C" class="t" font-size="9">O Senhor é meu pastor...</text>' +
-      // Barra de ações flutuante
-      '<rect x="34" y="218" width="206" height="30" fill="#FBF9E9" stroke="#C3B98F"/>' +
-      '<rect x="40" y="222" width="84" height="22" rx="5" fill="#1E6B4E"/>' +
-      '<text x="82" y="236.5" text-anchor="middle" fill="#FFFFFF" class="t" font-size="9" font-weight="700">Modo Palco</text>' +
-      '<rect x="128" y="222" width="48" height="22" rx="5" fill="#FFFFFF" stroke="#C3B98F"/>' +
-      '<text x="152" y="236.5" text-anchor="middle" fill="#14120E" class="t" font-size="9">Cifras</text>' +
-      '<rect x="180" y="222" width="54" height="22" rx="5" fill="#FFFFFF" stroke="#C3B98F"/>' +
-      '<text x="207" y="236.5" text-anchor="middle" fill="#14120E" class="t" font-size="8.5">.pptx</text>' +
-      // Barra inferior fixa
-      '<rect x="34" y="250" width="206" height="44" rx="10" fill="#FFFFFF" stroke="#C3B98F"/>' +
-      '<rect x="40" y="254" width="44" height="36" rx="6" fill="#DAEBE1"/>' +
-      '<text x="62" y="270" text-anchor="middle" class="t" font-size="11">🎼</text>' +
-      '<text x="62" y="284" text-anchor="middle" fill="#1E6B4E" class="t" font-size="8" font-weight="700">Missa</text>' +
-      '<text x="108" y="270" text-anchor="middle" class="t" font-size="11">📚</text>' +
-      '<text x="108" y="284" text-anchor="middle" fill="#645F4C" class="t" font-size="8">Banco</text>' +
-      '<text x="158" y="270" text-anchor="middle" class="t" font-size="11">📥</text>' +
-      '<text x="158" y="284" text-anchor="middle" fill="#645F4C" class="t" font-size="8">Importar</text>' +
-      '<text x="210" y="270" text-anchor="middle" class="t" font-size="11">❓</text>' +
-      '<text x="210" y="284" text-anchor="middle" fill="#645F4C" class="t" font-size="8">Ajuda</text>' +
-      svgRing(35, 249, 204, 46, 10) +
-
-      // Explicação à direita
-      '<rect x="272" y="14" width="388" height="290" rx="12" fill="#FFFFFF" stroke="#E7E1C5" stroke-width="1.5"/>' +
-      '<text x="292" y="44" fill="#1E6B4E" class="t" font-size="11" font-weight="700">MODO CELULAR AUTOMÁTICO</text>' +
-      '<text x="292" y="72" fill="#14120E" class="t" font-size="13" font-weight="700">1. Alternador 📋 Roteiro | 📺 Prévia</text>' +
-      '<text x="292" y="92" fill="#645F4C" class="t" font-size="11.5">Chega de rolar a página inteira: alterne entre editar o</text>' +
-      '<text x="292" y="108" fill="#645F4C" class="t" font-size="11.5">roteiro e conferir os slides (com swipe para passar).</text>' +
-      '<text x="292" y="140" fill="#14120E" class="t" font-size="13" font-weight="700">2. Barra inferior fixa de aplicativo</text>' +
-      '<text x="292" y="160" fill="#645F4C" class="t" font-size="11.5">Troque de tela com o polegar (Missa, Banco, Importar,</text>' +
-      '<text x="292" y="176" fill="#645F4C" class="t" font-size="11.5">Ajustes* e Ajuda). A aba Ajustes só aparece p/ Coord./Admin.</text>' +
-      '<text x="292" y="208" fill="#14120E" class="t" font-size="13" font-weight="700">3. Funciona como App e segura sem Wi-Fi</text>' +
-      '<text x="292" y="228" fill="#645F4C" class="t" font-size="11.5">• Android (Chrome): ⋮ → Adicionar à tela inicial</text>' +
-      '<text x="292" y="246" fill="#645F4C" class="t" font-size="11.5">• iPhone (Safari, fora do WhatsApp): □↑ → Tela de Início</text>' +
-      '<text x="292" y="264" fill="#645F4C" class="t" font-size="11.5">• Cache PWA mantém tudo salvo se a internet oscilar.</text>' +
-
-      svgPin(240, 77, 1) + svgPin(240, 272, 2);
-    return criarSvgGuia(680, 318, c);
+      '<rect width="680" height="310" fill="#F7F6F2"/>' +
+      '<rect x="74" y="12" width="224" height="286" rx="22" fill="#1A1916"/>' +
+      '<rect x="82" y="22" width="208" height="266" rx="15" fill="#F7F6F2"/>' +
+      '<rect x="82" y="22" width="208" height="34" rx="15" fill="#FFFFFF"/>' +
+      '<rect x="82" y="42" width="208" height="14" fill="#FFFFFF"/>' +
+      '<line x1="82" y1="56" x2="290" y2="56" stroke="#E2DFD5"/>' +
+      '<circle cx="99" cy="39" r="9" fill="#FBF9E9" stroke="#E2DFD5"/>' +
+      '<text x="114" y="42" fill="#1A1916" class="s" font-size="11" font-weight="700">Slides da Missa</text>' +
+      '<rect x="192" y="32" width="24" height="13" rx="3" fill="#EEF5F1"/>' +
+      '<text x="204" y="41.5" text-anchor="middle" fill="#1E6046" class="t" font-size="8" font-weight="700">v1.0</text>' +
+      '<text x="278" y="43" text-anchor="end" fill="#1A1916" class="t" font-size="10">🌙 📺 👤</text>' +
+      '<rect x="92" y="64" width="188" height="26" rx="6" fill="#FFFFFF" stroke="#E2DFD5"/>' +
+      '<rect x="95" y="67" width="91" height="20" rx="4" fill="#1E6046"/>' +
+      '<text x="140" y="80" text-anchor="middle" fill="#FFFFFF" class="t" font-size="9.5" font-weight="700">📋 Roteiro</text>' +
+      '<text x="234" y="80" text-anchor="middle" fill="#706C60" class="t" font-size="9.5" font-weight="600">📺 Prévia (32)</text>' +
+      '<rect x="92" y="98" width="188" height="44" rx="8" fill="#FFFFFF" stroke="#E2DFD5"/>' +
+      '<text x="102" y="114" fill="#706C60" class="t" font-size="8.5" font-weight="700">1. ENTRADA</text>' +
+      '<text x="102" y="131" fill="#1A1916" class="t" font-size="10" font-weight="600">Alegres Vamos · − G +</text>' +
+      '<rect x="92" y="148" width="188" height="44" rx="8" fill="#FFFFFF" stroke="#E2DFD5"/>' +
+      '<text x="102" y="164" fill="#706C60" class="t" font-size="8.5" font-weight="700">2. ACLAMAÇÃO</text>' +
+      '<text x="102" y="181" fill="#1E6046" class="t" font-size="9.5" font-weight="600">Aleluia auto → estrofe</text>' +
+      '<rect x="82" y="216" width="208" height="32" fill="#FFFFFF"/>' +
+      '<line x1="82" y1="216" x2="290" y2="216" stroke="#E2DFD5"/>' +
+      svgBtn(90, 221, 108, 22, '▶ Modo Palco', true) +
+      svgBtn(204, 221, 78, 22, '🎸 Cifras', false) +
+      '<rect x="82" y="248" width="208" height="40" rx="0" fill="#FFFFFF"/>' +
+      '<line x1="82" y1="248" x2="290" y2="248" stroke="#E2DFD5"/>' +
+      '<text x="106" y="274" text-anchor="middle" fill="#1E6046" class="t" font-size="8.5" font-weight="700">Missa</text>' +
+      '<text x="148" y="274" text-anchor="middle" fill="#706C60" class="t" font-size="8.5">Banco</text>' +
+      '<text x="190" y="274" text-anchor="middle" fill="#706C60" class="t" font-size="8.5">Liturgia</text>' +
+      '<text x="232" y="274" text-anchor="middle" fill="#706C60" class="t" font-size="8.5">Ajustes</text>' +
+      '<text x="272" y="274" text-anchor="middle" fill="#706C60" class="t" font-size="8.5">Ajuda</text>' +
+      '<rect x="380" y="12" width="224" height="286" rx="22" fill="#1A1916"/>' +
+      '<rect x="388" y="22" width="208" height="266" rx="15" fill="#141412"/>' +
+      '<rect x="398" y="34" width="112" height="20" rx="4" fill="#182C23" stroke="#285240"/>' +
+      '<text x="454" y="47.5" text-anchor="middle" fill="#47A880" class="t" font-size="8.5" font-weight="700">● SEGUINDO · MATRIZ</text>' +
+      '<rect x="520" y="34" width="66" height="20" rx="4" fill="#24231E" stroke="#434036"/>' +
+      '<text x="553" y="47.5" text-anchor="middle" fill="#F2EFE9" class="t" font-size="8.5">Só cifra ✓</text>' +
+      '<text x="400" y="76" fill="#47A880" class="t" font-size="8.5" font-weight="700">ENTRADA · CAPO 2 (F)</text>' +
+      '<text x="400" y="93" fill="#F2EFE9" class="s" font-size="12.5" font-weight="700">Alegres Vamos à Casa…</text>' +
+      '<rect x="398" y="106" width="188" height="122" rx="8" fill="#1D1C19" stroke="#2E2C26"/>' +
+      '<text x="410" y="126" fill="#47A880" class="m" font-size="10.5" font-weight="700">G          C       D</text>' +
+      '<text x="410" y="142" fill="#F2EFE9" class="m" font-size="10.5">Alegres vamos à casa</text>' +
+      '<text x="410" y="158" fill="#47A880" class="m" font-size="10.5" font-weight="700">Em         C       G</text>' +
+      '<text x="410" y="174" fill="#F2EFE9" class="m" font-size="10.5">E na alegria cantar!</text>' +
+      '<text x="410" y="206" fill="#989386" class="t" font-size="9">Quebra inteligente sem corte</text>' +
+      '<text x="410" y="218" fill="#989386" class="t" font-size="9">lateral mesmo em A+</text>' +
+      '<rect x="398" y="240" width="188" height="36" rx="6" fill="#000000" stroke="#2E2C26"/>' +
+      '<text x="492" y="262" text-anchor="middle" fill="#FFFFFF" class="t" font-size="9" font-weight="700">Slide 4/32 · Telão ✓</text>' +
+      svgPin(186, 64, 1) + svgPin(186, 268, 2) + svgPin(492, 106, 3);
+    return criarSvgGuia(680, 310, c);
   }
 
   function svgAjustesAbas() {
     const c =
-      '<rect width="680" height="250" fill="#FBF9E9"/>' +
-      '<rect x="16" y="14" width="648" height="222" rx="12" fill="#FFFFFF" stroke="#E7E1C5" stroke-width="1.5"/>' +
-      '<text x="32" y="40" fill="#1E6B4E" class="t" font-size="10.5" font-weight="700">AJUSTES ORGANIZADOS EM 5 ABAS (VISÍVEL SÓ PARA COORDENADORES E ADMINISTRADORES)</text>' +
-      // Barra de 5 abas
-      '<rect x="30" y="52" width="620" height="44" rx="10" fill="#FBF9E9" stroke="#C3B98F"/>' +
-      '<rect x="36" y="58" width="96" height="32" rx="7" fill="#FFFFFF" stroke="#E7E1C5"/>' +
-      '<text x="84" y="78" text-anchor="middle" fill="#645F4C" class="t" font-size="11" font-weight="600">🎨 Slides</text>' +
-      '<rect x="138" y="58" width="102" height="32" rx="7" fill="#FFFFFF" stroke="#E7E1C5"/>' +
-      '<text x="189" y="78" text-anchor="middle" fill="#645F4C" class="t" font-size="11" font-weight="600">📋 Roteiro</text>' +
-      '<rect x="246" y="58" width="132" height="32" rx="7" fill="#FFFFFF" stroke="#E7E1C5"/>' +
-      '<text x="312" y="78" text-anchor="middle" fill="#645F4C" class="t" font-size="11" font-weight="600">📺 Telão e Salas</text>' +
-      '<rect x="384" y="58" width="118" height="32" rx="7" fill="#1E6B4E"/>' +
-      '<text x="435" y="78" text-anchor="middle" fill="#FFFFFF" class="t" font-size="11" font-weight="700">👥 Usuários</text>' +
-      '<rect x="476" y="66" width="18" height="16" rx="8" fill="rgba(255,255,255,0.28)"/>' +
-      '<text x="485" y="77.5" text-anchor="middle" fill="#FFFFFF" class="t" font-size="9.5" font-weight="700">2</text>' +
-      '<rect x="508" y="58" width="136" height="32" rx="7" fill="#FFFFFF" stroke="#E7E1C5"/>' +
-      '<text x="576" y="78" text-anchor="middle" fill="#645F4C" class="t" font-size="10.5" font-weight="600">💾 Backup e Sistema</text>' +
-      svgRing(380, 54, 126, 40, 8) +
-
-      // Painel interno exemplo (Usuários)
-      '<rect x="30" y="108" width="620" height="114" rx="10" fill="#FBF9E9" stroke="#E7E1C5"/>' +
-      '<rect x="44" y="120" width="592" height="40" rx="7" fill="#FFF9E6" stroke="#E6BE62"/>' +
-      '<text x="56" y="138" fill="#14120E" class="t" font-size="11.5" font-weight="700">João Silva (PENDENTE)</text>' +
-      '<text x="56" y="152" fill="#645F4C" class="t" font-size="9.5">joao@email.com</text>' +
-      svgBtn(548, 127, 76, 26, 'Aprovar', true) +
-
-      '<rect x="44" y="168" width="592" height="40" rx="7" fill="#FFFFFF" stroke="#E7E1C5"/>' +
-      '<text x="56" y="186" fill="#14120E" class="t" font-size="11.5" font-weight="700">Maria Clara (MÚSICO)</text>' +
-      '<text x="56" y="200" fill="#645F4C" class="t" font-size="9.5">mariaclara@email.com</text>' +
-      svgBtn(462, 175, 86, 26, 'Músico ▾', false) +
-      svgBtn(554, 175, 70, 26, 'Desativar', false) +
-
-      svgPin(443, 52, 1) + svgPin(586, 124, 2);
-    return criarSvgGuia(680, 250, c);
+      '<rect width="680" height="270" fill="#F7F6F2"/>' +
+      '<rect x="18" y="16" width="182" height="236" rx="10" fill="#FFFFFF" stroke="#E2DFD5" stroke-width="1.2"/>' +
+      '<rect x="26" y="26" width="166" height="32" rx="6" fill="#EEF5F1"/>' +
+      '<text x="38" y="46" fill="#1E6046" class="t" font-size="11.5" font-weight="700">⛪ Paróquia</text>' +
+      '<text x="38" y="80" fill="#4A473F" class="t" font-size="11.5">🎨 Slides</text>' +
+      '<text x="38" y="114" fill="#4A473F" class="t" font-size="11.5">📋 Roteiro</text>' +
+      '<text x="38" y="148" fill="#4A473F" class="t" font-size="11.5">📺 Telão e Salas</text>' +
+      '<text x="38" y="182" fill="#4A473F" class="t" font-size="11.5">👥 Usuários</text>' +
+      '<rect x="164" y="169" width="20" height="17" rx="4" fill="#1E6046"/>' +
+      '<text x="174" y="181" text-anchor="middle" fill="#FFFFFF" class="t" font-size="9.5" font-weight="700">2</text>' +
+      '<text x="38" y="216" fill="#4A473F" class="t" font-size="11.5">💾 Backup &amp; Lixeira</text>' +
+      '<rect x="216" y="16" width="446" height="236" rx="10" fill="#FFFFFF" stroke="#E2DFD5" stroke-width="1.2"/>' +
+      '<text x="234" y="44" fill="#1A1916" class="s" font-size="15.5" font-weight="700">Identidade da Paróquia &amp; Salas</text>' +
+      '<text x="234" y="62" fill="#706C60" class="t" font-size="11">Troque nome, brasão, salas de telão e aprove novos músicos em 1 clique.</text>' +
+      '<line x1="234" y1="74" x2="644" y2="74" stroke="#E2DFD5"/>' +
+      '<circle cx="262" cy="108" r="22" fill="#FBF9E9" stroke="#E2DFD5"/>' +
+      '<text x="262" y="114" text-anchor="middle" fill="#9A7218" class="s" font-size="16" font-weight="700">✝</text>' +
+      '<text x="296" y="102" fill="#1A1916" class="t" font-size="12" font-weight="600">Paróquia Sagrados Corações de Jesus e Maria</text>' +
+      svgBtn(296, 110, 96, 24, 'Trocar brasão', false) +
+      '<rect x="234" y="150" width="410" height="36" rx="6" fill="#FAF9F6" stroke="#E2DFD5"/>' +
+      '<text x="246" y="172" fill="#1A1916" class="t" font-size="11.5" font-weight="600">Igreja Matriz · #telao/matriz</text>' +
+      '<rect x="448" y="158" width="110" height="20" rx="4" fill="#EEF5F1"/>' +
+      '<text x="503" y="171.5" text-anchor="middle" fill="#1E6046" class="t" font-size="9.5" font-weight="700">● Pronto · Cód. 4821</text>' +
+      svgBtn(566, 156, 70, 24, 'Copiar', false) +
+      svgBtn(530, 206, 114, 30, 'Salvar alterações', true) +
+      svgPin(174, 178, 1) + svgPin(200, 144, 2) + svgPin(174, 212, 3);
+    return criarSvgGuia(680, 270, c);
   }
 
   function svgBanco() {
     const c =
-      '<rect width="680" height="315" fill="#FBF9E9"/>' +
-      // Coluna esquerda: lista independente
-      '<rect x="16" y="16" width="214" height="283" rx="10" fill="#FFFFFF" stroke="#E7E1C5" stroke-width="1.4"/>' +
-      '<rect x="26" y="26" width="194" height="28" rx="6" fill="#FFFFFF" stroke="#C3B98F"/>' +
-      '<text x="36" y="44" fill="#645F4C" class="t" font-size="11">🔍 Buscar no banco...</text>' +
-      '<rect x="26" y="60" width="106" height="28" rx="6" fill="#FFFFFF" stroke="#C3B98F"/>' +
-      '<text x="36" y="78" fill="#14120E" class="t" font-size="10.5">Todas as partes ▾</text>' +
-      svgBtn(138, 60, 82, 28, 'Novo item', true) +
-      svgRing(134, 56, 90, 36, 7) +
-      // Lista rolando
-      '<text x="28" y="108" fill="#1E6B4E" class="t" font-size="9.5" font-weight="700">ENTRADA · 14</text>' +
-      '<rect x="24" y="116" width="198" height="44" fill="#FBF9E9"/>' +
-      '<rect x="24" y="116" width="3.5" height="44" fill="#1E6B4E"/>' +
-      '<text x="35" y="135" fill="#14120E" class="t" font-size="11.5" font-weight="700">Hoje é tempo de louvar</text>' +
-      '<text x="35" y="150" fill="#645F4C" class="t" font-size="9.5">4 slides · cifra (G)</text>' +
-      '<line x1="26" y1="162" x2="220" y2="162" stroke="#E7E1C5"/>' +
-      '<text x="35" y="180" fill="#14120E" class="t" font-size="11.5">Vem, ó Senhor</text>' +
-      '<text x="35" y="195" fill="#645F4C" class="t" font-size="9.5">5 slides · cifra (D)</text>' +
-      '<line x1="26" y1="206" x2="220" y2="206" stroke="#E7E1C5"/>' +
-      '<text x="35" y="224" fill="#14120E" class="t" font-size="11.5">Reunidos aqui</text>' +
-      '<text x="35" y="239" fill="#645F4C" class="t" font-size="9.5">3 slides</text>' +
-      '<rect x="218" y="116" width="6" height="80" rx="3" fill="#C3B98F"/>' +
-      '<text x="122" y="286" text-anchor="middle" fill="#645F4C" class="t" font-size="9.5">↕ Só esta lista rola</text>' +
-
-      // Coluna direita: Editor fixo
-      '<rect x="244" y="16" width="420" height="283" rx="10" fill="#FFFFFF" stroke="#E7E1C5" stroke-width="1.4"/>' +
-      '<text x="260" y="36" fill="#645F4C" class="t" font-size="9.5" font-weight="700">TÍTULO</text>' +
-      '<rect x="260" y="42" width="248" height="32" rx="6" fill="#FFFFFF" stroke="#C3B98F"/>' +
-      '<text x="270" y="62" fill="#14120E" class="s" font-size="13.5" font-weight="700">Hoje é tempo de louvar</text>' +
-      '<text x="518" y="36" fill="#645F4C" class="t" font-size="9.5" font-weight="700">PARTE</text>' +
-      '<rect x="518" y="42" width="132" height="32" rx="6" fill="#FFFFFF" stroke="#C3B98F"/>' +
-      '<text x="528" y="62" fill="#14120E" class="t" font-size="11">Canto de entrada ▾</text>' +
-
-      // Abas Slides / Cifra
-      '<rect x="260" y="84" width="196" height="32" rx="7" fill="#FBF9E9" stroke="#C3B98F"/>' +
-      '<rect x="264" y="88" width="102" height="24" rx="5" fill="#FFFFFF" stroke="#14120E"/>' +
-      '<text x="315" y="104" text-anchor="middle" fill="#14120E" class="t" font-size="11" font-weight="700">Slides (letra)</text>' +
-      '<text x="410" y="104" text-anchor="middle" fill="#1E6B4E" class="t" font-size="11" font-weight="700">Cifra (G)</text>' +
-      svgRing(256, 80, 204, 40, 8) +
-
-      // Botoes de marcacao + texto + previa
-      svgBtn(260, 126, 54, 22, 'Refrão', false) +
-      svgBtn(318, 126, 48, 22, 'Título', false) +
-      svgBtn(370, 126, 48, 22, 'Padre', false) +
-      svgBtn(422, 126, 68, 22, 'Novo slide', false) +
-      '<rect x="260" y="154" width="230" height="92" rx="6" fill="#FFFFFF" stroke="#C3B98F"/>' +
-      '<text x="270" y="172" fill="#14120E" class="t" font-size="11" font-weight="700">*Hoje é tempo de louvar</text>' +
-      '<text x="270" y="188" fill="#14120E" class="t" font-size="11" font-weight="700">*Em nós agora habita</text>' +
-      '<text x="270" y="206" fill="#645F4C" class="t" font-size="9.5">(linha em branco = novo slide)</text>' +
-      '<text x="270" y="224" fill="#14120E" class="t" font-size="11">E então se verá</text>' +
-      // Mini previas
-      '<rect x="502" y="126" width="148" height="82" rx="5" fill="#000000"/>' +
-      '<text x="576" y="162" text-anchor="middle" fill="#FFFFFF" class="t" font-size="10.5" font-weight="700">HOJE É TEMPO</text>' +
-      '<text x="576" y="177" text-anchor="middle" fill="#FFFFFF" class="t" font-size="10.5" font-weight="700">DE LOUVAR</text>' +
-      '<text x="576" y="221" text-anchor="middle" fill="#645F4C" class="t" font-size="9.5">Slide 1 · 48 pt</text>' +
-
-      // Botao Salvar
-      svgBtn(260, 256, 132, 32, 'Guardar no banco', true) +
-      svgRing(256, 252, 140, 40, 8) +
-
-      svgPin(179, 52, 1) + svgPin(360, 78, 2) + svgPin(396, 272, 3);
-    return criarSvgGuia(680, 315, c);
+      '<rect width="680" height="296" fill="#F7F6F2"/>' +
+      '<rect x="18" y="12" width="644" height="44" rx="10" fill="#FFFFFF" stroke="#E2DFD5" stroke-width="1.2"/>' +
+      '<rect x="26" y="19" width="76" height="30" rx="6" fill="#EEF5F1"/>' +
+      '<text x="64" y="38" text-anchor="middle" fill="#1E6046" class="t" font-size="11" font-weight="700">🎵 Músicas</text>' +
+      '<text x="136" y="38" text-anchor="middle" fill="#706C60" class="t" font-size="11">🎶 Melodias</text>' +
+      '<text x="202" y="38" text-anchor="middle" fill="#706C60" class="t" font-size="11">📜 Fixas</text>' +
+      '<rect x="236" y="20" width="184" height="28" rx="6" fill="#FAF9F6" stroke="#CFCAB9"/>' +
+      '<text x="246" y="38" fill="#706C60" class="t" font-size="10.5">🔍 Buscar título, letra, tom…</text>' +
+      '<rect x="426" y="20" width="112" height="28" rx="6" fill="#FFFFFF" stroke="#CFCAB9"/>' +
+      '<text x="436" y="38" fill="#4A473F" class="t" font-size="10.5">Tempo Comum ▾</text>' +
+      svgBtn(546, 20, 108, 28, '+ Nova música', true) +
+      '<rect x="18" y="66" width="234" height="218" rx="10" fill="#FFFFFF" stroke="#E2DFD5" stroke-width="1.2"/>' +
+      '<text x="32" y="88" fill="#1A1916" class="t" font-size="11.5" font-weight="700">Músicas cadastradas (114)</text>' +
+      '<line x1="18" y1="98" x2="252" y2="98" stroke="#E2DFD5"/>' +
+      '<rect x="19" y="99" width="232" height="44" fill="#EEF5F1"/>' +
+      '<rect x="19" y="99" width="3" height="44" fill="#1E6046"/>' +
+      '<text x="30" y="117" fill="#1A1916" class="t" font-size="11.5" font-weight="600">Alegres Vamos à Casa</text>' +
+      '<text x="30" y="133" fill="#706C60" class="t" font-size="9.5">Entrada · Tom G · ★ Oficial</text>' +
+      '<line x1="19" y1="143" x2="251" y2="143" stroke="#E2DFD5"/>' +
+      '<text x="30" y="162" fill="#1A1916" class="t" font-size="11.5" font-weight="600">Senhor, Tende Piedade</text>' +
+      '<text x="30" y="177" fill="#706C60" class="t" font-size="9.5">Ato Penitencial · Tom Am</text>' +
+      '<line x1="19" y1="188" x2="251" y2="188" stroke="#E2DFD5"/>' +
+      '<text x="30" y="207" fill="#1A1916" class="t" font-size="11.5" font-weight="600">Sabes, Senhor</text>' +
+      '<text x="30" y="222" fill="#706C60" class="t" font-size="9.5">Ofertório · Tom A</text>' +
+      '<rect x="266" y="66" width="396" height="218" rx="10" fill="#FFFFFF" stroke="#E2DFD5" stroke-width="1.2"/>' +
+      '<text x="282" y="90" fill="#1A1916" class="s" font-size="15" font-weight="700">Alegres Vamos à Casa do Pai</text>' +
+      svgBtn(540, 74, 108, 24, '✨ Limpar Cifra', false) +
+      '<rect x="282" y="106" width="144" height="24" rx="6" fill="#FAF9F6" stroke="#E2DFD5"/>' +
+      '<rect x="285" y="109" width="66" height="18" rx="4" fill="#FFFFFF"/>' +
+      '<text x="318" y="121.5" text-anchor="middle" fill="#1E6046" class="t" font-size="10" font-weight="700">Slides</text>' +
+      '<text x="388" y="121.5" text-anchor="middle" fill="#706C60" class="t" font-size="10">Cifra (G)</text>' +
+      '<rect x="282" y="138" width="184" height="100" rx="6" fill="#FAF9F6" stroke="#CFCAB9"/>' +
+      '<text x="292" y="156" fill="#1E6046" class="m" font-size="9.5" font-weight="700">G      D     Em</text>' +
+      '<text x="292" y="170" fill="#1A1916" class="m" font-size="9.5">Alegres vamos à casa</text>' +
+      '<text x="292" y="186" fill="#1E6046" class="m" font-size="9.5" font-weight="700">C      D     G</text>' +
+      '<text x="292" y="200" fill="#1A1916" class="m" font-size="9.5">Cantar seu louvor!</text>' +
+      '<rect x="478" y="138" width="170" height="96" rx="6" fill="#000000"/>' +
+      '<text x="563" y="182" text-anchor="middle" fill="#FFFFFF" class="t" font-size="9.5" font-weight="700">ALEGRES VAMOS</text>' +
+      '<text x="563" y="196" text-anchor="middle" fill="#FFFFFF" class="t" font-size="9.5" font-weight="700">À CASA DO PAI!</text>' +
+      svgBtn(534, 248, 114, 26, 'Salvar alterações', true) +
+      svgPin(600, 20, 1) + svgPin(354, 106, 2) + svgPin(374, 186, 3) + svgPin(594, 74, 4);
+    return criarSvgGuia(680, 296, c);
   }
 
   function svgModoPalco() {
     const c =
-      '<rect width="680" height="330" fill="#0E0D0A"/>' +
-      '<rect x="0" y="0" width="680" height="48" fill="#14120C"/>' +
-      '<line x1="0" y1="48" x2="680" y2="48" stroke="#6FCBA4" stroke-width="2.5"/>' +
-      '<text x="14" y="29" fill="#F5F1DD" class="s" font-size="13.5" font-weight="700">2º Domingo</text>' +
-      '<rect x="96" y="14" width="92" height="20" rx="10" fill="#17362B" stroke="#6FCBA4"/>' +
-      '<text x="142" y="27.5" text-anchor="middle" fill="#6FCBA4" class="t" font-size="9" font-weight="700">● NO AR · Matriz</text>' +
-      '<rect x="196" y="10" width="102" height="28" rx="6" fill="#17362B" stroke="#6FCBA4" stroke-width="1.3"/>' +
-      '<text x="247" y="28" text-anchor="middle" fill="#6FCBA4" class="t" font-size="10" font-weight="700">● Transmitir Telão</text>' +
-      '<rect x="304" y="10" width="76" height="28" rx="6" fill="#211E15" stroke="#514A31"/>' +
-      '<text x="342" y="28" text-anchor="middle" fill="#F5F1DD" class="t" font-size="10">Seguir vivo</text>' +
-      '<rect x="386" y="10" width="70" height="28" rx="6" fill="#211E15" stroke="#514A31"/>' +
-      '<text x="421" y="28" text-anchor="middle" fill="#F5F1DD" class="t" font-size="10">Espera (W)</text>' +
-      '<rect x="462" y="10" width="48" height="28" rx="6" fill="#211E15" stroke="#514A31"/>' +
-      '<text x="486" y="28" text-anchor="middle" fill="#F5F1DD" class="t" font-size="10">Aviso</text>' +
-      '<rect x="516" y="10" width="70" height="28" rx="6" fill="#211E15" stroke="#514A31"/>' +
-      '<text x="551" y="28" text-anchor="middle" fill="#F5F1DD" class="t" font-size="10">Preta (B)</text>' +
-      '<rect x="592" y="10" width="78" height="28" rx="6" fill="#211E15" stroke="#514A31"/>' +
-      '<text x="631" y="28" text-anchor="middle" fill="#F5F1DD" class="t" font-size="10">Pedal (M)</text>' +
-
-      svgRing(192, 6, 110, 36, 7) +
-      svgRing(382, 6, 132, 36, 7) +
-      svgRing(588, 6, 86, 36, 7) +
-
-      '<rect x="14" y="60" width="386" height="256" rx="10" fill="#191710" stroke="#322D1D"/>' +
-      '<rect x="14" y="60" width="386" height="44" rx="10" fill="#14120C"/>' +
-      '<text x="26" y="76" fill="#6FCBA4" class="t" font-size="9" font-weight="700">CANTO DE ENTRADA</text>' +
-      '<text x="26" y="94" fill="#F5F1DD" class="s" font-size="13.5" font-weight="700">Hoje é tempo de louvar</text>' +
-      '<rect x="206" y="70" width="68" height="24" rx="5" fill="#211E15" stroke="#514A31"/>' +
-      '<text x="240" y="86" text-anchor="middle" fill="#6FCBA4" class="t" font-size="10.5" font-weight="700">−  G ★  +</text>' +
-      '<rect x="280" y="70" width="52" height="24" rx="5" fill="#211E15" stroke="#514A31"/>' +
-      '<text x="306" y="86" text-anchor="middle" fill="#F5F1DD" class="t" font-size="10">A−  A+</text>' +
-      '<rect x="338" y="70" width="52" height="24" rx="5" fill="#211E15" stroke="#514A31"/>' +
-      '<text x="364" y="86" text-anchor="middle" fill="#F5F1DD" class="t" font-size="10">▶ Rolar</text>' +
-      '<rect x="24" y="114" width="366" height="68" rx="6" fill="rgba(255,255,255,0.06)"/>' +
-      '<rect x="24" y="114" width="4" height="68" rx="2" fill="#6FCBA4"/>' +
-      '<text x="38" y="134" fill="#6FCBA4" class="m" font-size="11.5" font-weight="700">G          D/F#        Em7</text>' +
-      '<text x="38" y="150" fill="#F5F1DD" class="m" font-size="11.5">  Hoje é tempo de louvar a Deus</text>' +
-      '<text x="38" y="168" fill="#6FCBA4" class="m" font-size="11.5" font-weight="700">C9          Am7       D7</text>' +
-      '<text x="38" y="198" fill="#ABA48B" class="m" font-size="11">  Em nós agora habita o seu Espírito...</text>' +
-      '<text x="38" y="232" fill="#6FCBA4" class="m" font-size="11" font-weight="700">G        C9      D7</text>' +
-      '<text x="38" y="248" fill="#ABA48B" class="m" font-size="11">  E então se verá que o Senhor...</text>' +
-      '<text x="206" y="298" text-anchor="middle" fill="#ABA48B" class="t" font-size="10">Abre sempre em Local/Ensaio · Estrofe atual acende sozinha</text>' +
-
-      '<rect x="412" y="60" width="254" height="256" rx="10" fill="#191710" stroke="#322D1D"/>' +
-      '<rect x="424" y="70" width="54" height="18" rx="9" fill="#3B1815"/>' +
-      '<text x="451" y="82.5" text-anchor="middle" fill="#FF8E85" class="t" font-size="9.5" font-weight="700">NO AR</text>' +
-      '<text x="654" y="83" text-anchor="end" fill="#ABA48B" class="t" font-size="10">2 / 42 · Telão ✓</text>' +
-      '<rect x="424" y="96" width="230" height="114" rx="6" fill="#000000" stroke="#6FCBA4" stroke-width="2"/>' +
-      '<text x="539" y="144" text-anchor="middle" fill="#FFFFFF" class="t" font-size="12" font-weight="700">HOJE É TEMPO DE</text>' +
-      '<text x="539" y="164" text-anchor="middle" fill="#FFFFFF" class="t" font-size="12" font-weight="700">LOUVAR A DEUS</text>' +
-      '<rect x="424" y="220" width="98" height="36" rx="6" fill="#211E15" stroke="#514A31"/>' +
-      '<text x="473" y="242" text-anchor="middle" fill="#F5F1DD" class="t" font-size="12" font-weight="700">‹ Anterior</text>' +
-      '<rect x="530" y="220" width="124" height="36" rx="6" fill="#6FCBA4"/>' +
-      '<text x="592" y="242" text-anchor="middle" fill="#0F1410" class="t" font-size="12.5" font-weight="700">Próximo ›</text>' +
-      svgRing(420, 216, 238, 44, 8) +
-      '<text x="539" y="280" text-anchor="middle" fill="#ABA48B" class="t" font-size="10">Sala em uso: só Admin assume · banda segue ao vivo</text>' +
-      '<text x="539" y="296" text-anchor="middle" fill="#ABA48B" class="t" font-size="10">Teclado: →/Espaço · W Espera · B Preta · M Pedal</text>' +
-
-      svgPin(247, 52, 1) + svgPin(448, 52, 2) + svgPin(631, 52, 3) + svgPin(539, 268, 4);
-    return criarSvgGuia(680, 330, c);
+      '<rect width="680" height="296" fill="#F7F6F2"/>' +
+      '<rect x="0" y="0" width="680" height="3" fill="#1E6046"/>' +
+      '<rect x="0" y="3" width="680" height="44" fill="#FFFFFF"/>' +
+      '<line x1="0" y1="47" x2="680" y2="47" stroke="#E2DFD5"/>' +
+      svgBtn(14, 12, 56, 24, '← Sair', false) +
+      '<text x="80" y="28" fill="#1A1916" class="s" font-size="13.5" font-weight="700">16º Dom. Comum</text>' +
+      '<rect x="192" y="14" width="84" height="20" rx="4" fill="#EEF5F1" stroke="#C4DDD1"/>' +
+      '<text x="234" y="27.5" text-anchor="middle" fill="#1E6046" class="t" font-size="9.5" font-weight="700">● Matriz</text>' +
+      svgBtn(286, 12, 86, 24, 'Transmitir', true) +
+      svgBtn(378, 12, 68, 24, 'Seguir', false) +
+      svgBtn(452, 12, 68, 24, 'Espera W', false) +
+      svgBtn(526, 12, 64, 24, 'Preta B', false) +
+      svgBtn(596, 12, 70, 24, 'Só cifra', false) +
+      '<rect x="14" y="58" width="388" height="226" rx="10" fill="#FFFFFF" stroke="#E2DFD5"/>' +
+      '<text x="28" y="80" fill="#1E6046" class="t" font-size="9.5" font-weight="700">CANTO DE ENTRADA</text>' +
+      '<text x="28" y="96" fill="#1A1916" class="s" font-size="14" font-weight="700">Alegres Vamos à Casa do Pai</text>' +
+      svgBtn(244, 70, 74, 24, '− G +', false) +
+      svgBtn(324, 70, 66, 24, 'Capo 2', false) +
+      '<line x1="14" y1="106" x2="402" y2="106" stroke="#E2DFD5"/>' +
+      '<rect x="26" y="116" width="364" height="74" rx="6" fill="#EEF5F1"/>' +
+      '<rect x="26" y="116" width="3.5" height="74" fill="#1E6046"/>' +
+      '<text x="38" y="135" fill="#1E6046" class="m" font-size="11.5" font-weight="700">G         D         Em</text>' +
+      '<text x="38" y="151" fill="#1A1916" class="m" font-size="11.5">Alegres vamos à casa do Pai</text>' +
+      '<text x="38" y="168" fill="#1E6046" class="m" font-size="11.5" font-weight="700">C         D         G</text>' +
+      '<text x="38" y="183" fill="#1A1916" class="m" font-size="11.5">E na alegria cantar seu louvor!</text>' +
+      '<text x="38" y="214" fill="#706C60" class="m" font-size="11">Em        Bm        C</text>' +
+      '<text x="38" y="230" fill="#4A473F" class="m" font-size="11">Em sua casa somos felizes…</text>' +
+      '<rect x="414" y="58" width="252" height="148" rx="10" fill="#FFFFFF" stroke="#E2DFD5"/>' +
+      '<text x="426" y="76" fill="#A52A2A" class="t" font-size="10" font-weight="700">● NO AR</text>' +
+      '<text x="654" y="76" text-anchor="end" fill="#1E6046" class="t" font-size="10" font-weight="700">4 / 32 · Telão ✓</text>' +
+      '<rect x="426" y="84" width="228" height="80" rx="6" fill="#000000"/>' +
+      '<text x="540" y="120" text-anchor="middle" fill="#FFFFFF" class="t" font-size="11.5" font-weight="700">ALEGRES VAMOS À CASA DO PAI</text>' +
+      '<text x="540" y="138" text-anchor="middle" fill="#FFFFFF" class="t" font-size="11.5" font-weight="700">CANTAR SEU LOUVOR!</text>' +
+      svgBtn(426, 172, 104, 24, '‹ Anterior', false) +
+      svgBtn(536, 172, 118, 24, 'Próximo ›', true) +
+      '<rect x="414" y="214" width="252" height="70" rx="10" fill="#FFFFFF" stroke="#E2DFD5"/>' +
+      '<text x="426" y="234" fill="#1A1916" class="t" font-size="11" font-weight="700">Roteiro da Missa</text>' +
+      svgBtn(562, 220, 94, 22, '+ Canto extra', false) +
+      '<text x="426" y="258" fill="#1E6046" class="t" font-size="10.5" font-weight="600">▸ Entrada — Alegres Vamos…</text>' +
+      '<text x="426" y="274" fill="#706C60" class="t" font-size="10">   Ato Penitencial — Senhor…</text>' +
+      svgPin(328, 12, 1) + svgPin(486, 12, 2) + svgPin(358, 70, 3) + svgPin(609, 220, 4);
+    return criarSvgGuia(680, 296, c);
   }
 
   function svgImportarEPin() {
     const c =
-      '<rect width="680" height="275" fill="#FBF9E9"/>' +
-      '<rect x="16" y="16" width="318" height="243" rx="12" fill="#FFFFFF" stroke="#E7E1C5" stroke-width="1.5"/>' +
-      '<text x="32" y="40" fill="#1E6B4E" class="t" font-size="10.5" font-weight="700">IMPORTAR SLIDES ANTIGOS (.PPTX)</text>' +
-      '<rect x="32" y="50" width="286" height="68" rx="9" fill="#FBF9E9" stroke="#C3B98F" stroke-width="1.8" stroke-dasharray="6 4"/>' +
-      '<text x="175" y="78" text-anchor="middle" fill="#14120E" class="t" font-size="12" font-weight="700">Arraste seu .pptx aqui</text>' +
-      svgBtn(104, 86, 142, 24, 'Escolher arquivos .pptx', true) +
-      '<text x="32" y="140" fill="#14120E" class="t" font-size="11" font-weight="700">☑ Entrada · Hoje é tempo...</text>' +
-      '<text x="314" y="140" text-anchor="end" fill="#1F6B4A" class="t" font-size="9.5" font-weight="700">NOVO</text>' +
-      '<line x1="32" y1="149" x2="314" y2="149" stroke="#E7E1C5"/>' +
-      '<text x="32" y="167" fill="#14120E" class="t" font-size="11">☑ Creio · Creio em Deus Pai</text>' +
-      '<text x="314" y="167" text-anchor="end" fill="#645F4C" class="t" font-size="9.5" font-weight="700">JÁ EXISTE</text>' +
-      '<line x1="32" y1="176" x2="314" y2="176" stroke="#E7E1C5"/>' +
-      '<text x="32" y="194" fill="#14120E" class="t" font-size="11" font-weight="700">☑ Ofertório · Sabes, Senhor</text>' +
-      '<text x="314" y="194" text-anchor="end" fill="#1F6B4A" class="t" font-size="9.5" font-weight="700">NOVO</text>' +
-      svgBtn(180, 214, 138, 30, 'Guardar no banco', true) +
-      svgRing(176, 210, 146, 38, 7) +
-
-      '<rect x="348" y="16" width="316" height="243" rx="12" fill="#FFFFFF" stroke="#E7E1C5" stroke-width="1.5"/>' +
-      '<text x="364" y="40" fill="#1E6B4E" class="t" font-size="10.5" font-weight="700">CONTAS, PERMISSÕES E MISSAS POR USUÁRIO</text>' +
-      '<rect x="364" y="52" width="284" height="94" rx="9" fill="#DAEBE1" stroke="#1E6B4E" stroke-width="1.3"/>' +
-      '<text x="378" y="73" fill="#14120E" class="t" font-size="12" font-weight="700">👤 Missas vinculadas a quem criou</text>' +
-      '<text x="378" y="91" fill="#14120E" class="t" font-size="10.5">Sem login: vê tudo, baixa e testa Palco.</text>' +
-      '<text x="378" y="106" fill="#14120E" class="t" font-size="10.5">Com conta aprovada: cria e edita as suas:</text>' +
-      svgBtn(378, 115, 118, 24, 'Minhas missas', true) +
-      svgBtn(504, 115, 130, 24, 'Duplicar para mim', false) +
-      svgRing(500, 111, 138, 32, 7) +
-
-      '<rect x="364" y="158" width="284" height="88" rx="9" fill="#FBF9E9" stroke="#E7E1C5"/>' +
-      '<text x="378" y="179" fill="#14120E" class="t" font-size="11.5" font-weight="700">★ Papéis (Ajustes → Usuários)</text>' +
-      '<text x="378" y="196" fill="#645F4C" class="t" font-size="10.5">• Músico: edita suas missas e transmite.</text>' +
-      '<text x="378" y="212" fill="#645F4C" class="t" font-size="10.5">• Coord.: edita ★ Oficiais e Ajustes.</text>' +
-      '<text x="378" y="228" fill="#645F4C" class="t" font-size="10.5">• Admin: aprova contas e assume telão.</text>' +
-
-      svgPin(32, 54, 1) + svgPin(178, 228, 2) + svgPin(568, 108, 3);
-    return criarSvgGuia(680, 275, c);
+      '<rect width="680" height="270" fill="#F7F6F2"/>' +
+      '<rect x="18" y="16" width="316" height="238" rx="10" fill="#FFFFFF" stroke="#CFCAB9" stroke-width="1.4" stroke-dasharray="6 4"/>' +
+      '<text x="176" y="64" text-anchor="middle" fill="#1E6046" class="t" font-size="24">📥</text>' +
+      '<text x="176" y="96" text-anchor="middle" fill="#1A1916" class="s" font-size="15.5" font-weight="700">Importar .pptx antigos</text>' +
+      '<text x="176" y="118" text-anchor="middle" fill="#706C60" class="t" font-size="11">Arraste arquivos do PowerPoint</text>' +
+      '<text x="176" y="134" text-anchor="middle" fill="#706C60" class="t" font-size="11">ou Google Slides — sem duplicatas.</text>' +
+      svgBtn(90, 156, 172, 32, 'Escolher arquivos .pptx', true) +
+      '<text x="176" y="218" text-anchor="middle" fill="#1E6046" class="t" font-size="10.5" font-weight="600">✓ Reconhece refrão e falas do padre</text>' +
+      '<rect x="352" y="16" width="310" height="238" rx="10" fill="#FFFFFF" stroke="#E2DFD5" stroke-width="1.2"/>' +
+      '<text x="370" y="44" fill="#1A1916" class="s" font-size="15" font-weight="700">🔗 Compartilhar &amp; Contas</text>' +
+      '<line x1="370" y1="54" x2="644" y2="54" stroke="#E2DFD5"/>' +
+      '<rect x="370" y="68" width="274" height="58" rx="8" fill="#EEF5F1" stroke="#C4DDD1"/>' +
+      '<text x="382" y="88" fill="#1E6046" class="t" font-size="11.5" font-weight="700">Link único por missa (#missa/…)</text>' +
+      '<text x="382" y="106" fill="#4A473F" class="t" font-size="10.5">Qualquer músico segue ao vivo sem cadastro!</text>' +
+      '<rect x="370" y="140" width="274" height="92" rx="8" fill="#FAF9F6" stroke="#E2DFD5"/>' +
+      '<text x="382" y="162" fill="#1A1916" class="t" font-size="11.5" font-weight="700">Gestão de Usuários (Admin)</text>' +
+      '<text x="382" y="182" fill="#706C60" class="t" font-size="10.5">• Visitante: vê, baixa e segue ao vivo</text>' +
+      '<text x="382" y="198" fill="#706C60" class="t" font-size="10.5">• Músico: cria missas e projeta em sala livre</text>' +
+      '<text x="382" y="214" fill="#706C60" class="t" font-size="10.5">• Coord./Admin: ★ Oficiais e Ajustes</text>' +
+      svgPin(176, 156, 1) + svgPin(506, 68, 2) + svgPin(506, 140, 3);
+    return criarSvgGuia(680, 270, c);
   }
 
   function abrirZoomImagem(titulo, svgEl) {
@@ -8277,119 +8162,68 @@
         }))));
   }
 
-  /* Figuras vetoriais atualizadas do Manual Visual de Operação */
+  /* Figuras vetoriais v1.0 do Manual Visual de Operação */
   function svgManualFig1() {
     const c =
-      '<rect width="700" height="232" fill="#FBF9E9"/>' +
-      '<rect x="14" y="16" width="198" height="198" rx="12" fill="#FFFFFF" stroke="#8F1D21" stroke-width="2"/>' +
-      '<path d="M14 28 a12 12 0 0 1 12 -12 h174 a12 12 0 0 1 12 12 v26 h-198 z" fill="#8F1D21"/>' +
-      '<text x="113" y="40" text-anchor="middle" fill="#FFFFFF" class="s" font-size="13" font-weight="700">1. MÚSICO NO ALTAR</text>' +
-      '<text x="113" y="80" text-anchor="middle" fill="#14120E" class="t" font-size="12.5" font-weight="700">Conta aprovada · Palco</text>' +
-      '<text x="113" y="102" text-anchor="middle" fill="#645F4C" class="t" font-size="12">Escolhe a sala (Matriz,</text>' +
-      '<text x="113" y="120" text-anchor="middle" fill="#645F4C" class="t" font-size="12">Capela…) e digita o cód.</text>' +
-      '<text x="113" y="138" text-anchor="middle" fill="#645F4C" class="t" font-size="12">de 4 dígitos do projetor</text>' +
-      '<rect x="30" y="158" width="166" height="36" rx="18" fill="#1E6B4E"/>' +
-      '<text x="113" y="181" text-anchor="middle" fill="#FFFFFF" class="t" font-size="12.5" font-weight="700">● Transmitir Telão</text>' +
-
-      '<line x1="214" y1="115" x2="246" y2="115" stroke="#14120E" stroke-width="2"/>' +
-      '<polygon points="244,109 254,115 244,121" fill="#14120E"/>' +
-
-      '<rect x="256" y="34" width="188" height="162" rx="12" fill="#FBF5DF" stroke="#B68000" stroke-width="2"/>' +
-      '<path d="M256 46 a12 12 0 0 1 12 -12 h164 a12 12 0 0 1 12 12 v24 h-188 z" fill="#B68000"/>' +
-      '<text x="350" y="57" text-anchor="middle" fill="#14120E" class="s" font-size="12.5" font-weight="700">SALAS &amp; SEGURANÇA</text>' +
-      '<text x="350" y="96" text-anchor="middle" fill="#14120E" class="t" font-size="12" font-weight="700">Trava de operador ativa</text>' +
-      '<text x="350" y="116" text-anchor="middle" fill="#645F4C" class="t" font-size="11.5">Ninguém derruba quem</text>' +
-      '<text x="350" y="133" text-anchor="middle" fill="#645F4C" class="t" font-size="11.5">está no ar (só Admin)</text>' +
-      '<rect x="278" y="148" width="144" height="32" rx="16" fill="#FFFFFF" stroke="#1E6B4E" stroke-width="1.6"/>' +
-      '<text x="350" y="169" text-anchor="middle" fill="#1E6B4E" class="t" font-size="12" font-weight="700">● Online · Multi-salas</text>' +
-
-      '<path d="M446 115 H464 V58 H482" fill="none" stroke="#14120E" stroke-width="2"/>' +
-      '<polygon points="480,52 490,58 480,64" fill="#14120E"/>' +
-      '<path d="M464 115 V168 H482" fill="none" stroke="#14120E" stroke-width="2"/>' +
-      '<polygon points="480,162 490,168 480,174" fill="#14120E"/>' +
-
-      '<rect x="492" y="14" width="194" height="92" rx="12" fill="#14120E" stroke="#C59200" stroke-width="2"/>' +
-      '<text x="589" y="40" text-anchor="middle" fill="#FFE066" class="s" font-size="12.5" font-weight="700">2. PROJETOR / TV BOX</text>' +
-      '<text x="589" y="62" text-anchor="middle" fill="#FFFFFF" class="t" font-size="12" font-weight="700">#telao/matriz · #telao/capela</text>' +
-      '<text x="589" y="81" text-anchor="middle" fill="#C9C4B2" class="t" font-size="11.5">Brasão + Cód. 4d · Aviso rodapé</text>' +
-
-      '<rect x="492" y="120" width="194" height="94" rx="12" fill="#FFFFFF" stroke="#8F1D21" stroke-width="2"/>' +
-      '<text x="589" y="148" text-anchor="middle" fill="#8F1D21" class="s" font-size="12.5" font-weight="700">3. BANDA / OUTROS MÚSICOS</text>' +
-      '<text x="589" y="171" text-anchor="middle" fill="#14120E" class="t" font-size="12" font-weight="700">Ligam "Seguir ao vivo"</text>' +
-      '<text x="589" y="191" text-anchor="middle" fill="#645F4C" class="t" font-size="11.5">Cifra acompanha sem conflito</text>';
+      '<rect width="700" height="232" fill="#F7F6F2"/>' +
+      '<rect x="14" y="16" width="198" height="198" rx="10" fill="#FFFFFF" stroke="#E2DFD5" stroke-width="1.4"/>' +
+      '<rect x="14" y="16" width="198" height="4" rx="2" fill="#1E6046"/>' +
+      '<text x="113" y="42" text-anchor="middle" fill="#1E6046" class="s" font-size="13" font-weight="700">1. MÚSICO NO ALTAR</text>' +
+      '<text x="113" y="76" text-anchor="middle" fill="#1A1916" class="t" font-size="12" font-weight="700">Conta aprovada · Palco</text>' +
+      '<text x="113" y="98" text-anchor="middle" fill="#706C60" class="t" font-size="11.5">Escolhe a sala (Matriz,</text>' +
+      '<text x="113" y="115" text-anchor="middle" fill="#706C60" class="t" font-size="11.5">Capela…) e digita o cód.</text>' +
+      '<text x="113" y="132" text-anchor="middle" fill="#706C60" class="t" font-size="11.5">de 4 dígitos do projetor</text>' +
+      '<rect x="30" y="158" width="166" height="34" rx="6" fill="#1E6046"/>' +
+      '<text x="113" y="179" text-anchor="middle" fill="#FFFFFF" class="t" font-size="12" font-weight="600">● Transmitir Telão</text>' +
+      '<line x1="214" y1="115" x2="246" y2="115" stroke="#1A1916" stroke-width="1.8"/>' +
+      '<polygon points="244,110 254,115 244,120" fill="#1A1916"/>' +
+      '<rect x="256" y="34" width="188" height="162" rx="10" fill="#FFFFFF" stroke="#E2DFD5" stroke-width="1.4"/>' +
+      '<rect x="256" y="34" width="188" height="4" rx="2" fill="#9A7218"/>' +
+      '<text x="350" y="60" text-anchor="middle" fill="#9A7218" class="s" font-size="12.5" font-weight="700">SALAS &amp; SEGURANÇA</text>' +
+      '<text x="350" y="94" text-anchor="middle" fill="#1A1916" class="t" font-size="12" font-weight="700">Trava de operador ativa</text>' +
+      '<text x="350" y="114" text-anchor="middle" fill="#706C60" class="t" font-size="11">Ninguém derruba quem</text>' +
+      '<text x="350" y="130" text-anchor="middle" fill="#706C60" class="t" font-size="11">está no ar (só Admin)</text>' +
+      '<rect x="278" y="148" width="144" height="30" rx="6" fill="#EEF5F1" stroke="#C4DDD1"/>' +
+      '<text x="350" y="167" text-anchor="middle" fill="#1E6046" class="t" font-size="11.5" font-weight="600">● Online · Multi-salas</text>' +
+      '<path d="M446 115 H464 V58 H482" fill="none" stroke="#1A1916" stroke-width="1.8"/>' +
+      '<polygon points="480,53 490,58 480,63" fill="#1A1916"/>' +
+      '<path d="M464 115 V168 H482" fill="none" stroke="#1A1916" stroke-width="1.8"/>' +
+      '<polygon points="480,163 490,168 480,173" fill="#1A1916"/>' +
+      '<rect x="492" y="14" width="194" height="92" rx="10" fill="#000000" stroke="#2E2C26" stroke-width="1.5"/>' +
+      '<text x="589" y="40" text-anchor="middle" fill="#7CC7FF" class="s" font-size="12.5" font-weight="700">2. PROJETOR / TV BOX</text>' +
+      '<text x="589" y="62" text-anchor="middle" fill="#FFFFFF" class="m" font-size="11" font-weight="700">#telao/matriz · #telao/capela</text>' +
+      '<text x="589" y="82" text-anchor="middle" fill="#D4D4D4" class="t" font-size="11">Slide preto 16:9 · Cód. 4d</text>' +
+      '<rect x="492" y="120" width="194" height="94" rx="10" fill="#FFFFFF" stroke="#E2DFD5" stroke-width="1.4"/>' +
+      '<rect x="492" y="120" width="194" height="4" rx="2" fill="#1E6046"/>' +
+      '<text x="589" y="146" text-anchor="middle" fill="#1E6046" class="s" font-size="12.5" font-weight="700">3. BANDA (SEM LOGIN!)</text>' +
+      '<text x="589" y="170" text-anchor="middle" fill="#1A1916" class="t" font-size="11.5" font-weight="700">Link #missa/…/seguir</text>' +
+      '<text x="589" y="189" text-anchor="middle" fill="#706C60" class="t" font-size="11">Cifra + Capo no celular</text>';
     return criarSvgGuia(700, 232, c);
   }
 
   function svgManualFig2() {
     const c =
-      '<rect width="700" height="200" fill="#FBF9E9"/>' +
-      '<text x="20" y="24" fill="#8F1D21" class="s" font-size="12.5" font-weight="700">O QUE VOCÊ DIGITA NO BANCO</text>' +
-      '<rect x="18" y="34" width="298" height="148" rx="10" fill="#FFFFFF" stroke="#B68000" stroke-width="1.8"/>' +
-      '<text x="34" y="64" fill="#8F1D21" class="m" font-size="13" font-weight="700"># ORAÇÃO EUCARÍSTICA II</text>' +
-      '<text x="34" y="90" fill="#2B66A6" class="m" font-size="12.5" font-style="italic">&gt; O Senhor esteja convosco.</text>' +
-      '<text x="34" y="116" fill="#14120E" class="m" font-size="13" font-weight="700">*Ele está no meio de nós.</text>' +
-      '<text x="34" y="142" fill="#645F4C" class="m" font-size="12">--- (cria um slide preto)</text>' +
-      '<text x="34" y="166" fill="#645F4C" class="t" font-size="11.5" font-style="italic">Linha em branco = próximo slide</text>' +
-
-      '<line x1="326" y1="108" x2="366" y2="108" stroke="#8F1D21" stroke-width="2.4"/>' +
-      '<polygon points="363,100 376,108 363,116" fill="#8F1D21"/>' +
-
-      '<text x="386" y="24" fill="#14120E" class="s" font-size="12.5" font-weight="700">COMO APARECE NO PROJETOR (16:9)</text>' +
-      '<rect x="384" y="34" width="298" height="148" rx="10" fill="#000000" stroke="#333333" stroke-width="1.5"/>' +
-      '<text x="533" y="65" text-anchor="middle" fill="#7CF5A8" class="t" font-size="14" font-weight="700">ORAÇÃO EUCARÍSTICA II</text>' +
-      '<text x="404" y="90" fill="#7CF5A8" class="t" font-size="13" font-style="italic">O Senhor esteja convosco.</text>' +
+      '<rect width="700" height="200" fill="#F7F6F2"/>' +
+      '<text x="20" y="24" fill="#1E6046" class="s" font-size="12.5" font-weight="700">O QUE VOCÊ DIGITA NO BANCO</text>' +
+      '<rect x="18" y="34" width="298" height="148" rx="10" fill="#FFFFFF" stroke="#E2DFD5" stroke-width="1.4"/>' +
+      '<text x="34" y="64" fill="#1E6046" class="m" font-size="12.5" font-weight="700"># ORAÇÃO EUCARÍSTICA II</text>' +
+      '<text x="34" y="90" fill="#2B66A6" class="m" font-size="12" font-style="italic">&gt; O Senhor esteja convosco.</text>' +
+      '<text x="34" y="116" fill="#1A1916" class="m" font-size="12.5" font-weight="700">*Ele está no meio de nós.</text>' +
+      '<text x="34" y="142" fill="#706C60" class="m" font-size="11.5">--- (cria um slide preto)</text>' +
+      '<text x="34" y="166" fill="#706C60" class="t" font-size="11" font-style="italic">Linha em branco = próximo slide</text>' +
+      '<line x1="326" y1="108" x2="366" y2="108" stroke="#1E6046" stroke-width="2.2"/>' +
+      '<polygon points="363,101 376,108 363,115" fill="#1E6046"/>' +
+      '<text x="386" y="24" fill="#1A1916" class="s" font-size="12.5" font-weight="700">COMO APARECE NO PROJETOR (16:9)</text>' +
+      '<rect x="384" y="34" width="298" height="148" rx="8" fill="#000000" stroke="#222222" stroke-width="1.2"/>' +
+      '<text x="533" y="65" text-anchor="middle" fill="#7CC7FF" class="t" font-size="13.5" font-weight="700">ORAÇÃO EUCARÍSTICA II</text>' +
+      '<text x="404" y="90" fill="#7CC7FF" class="t" font-size="12.5" font-style="italic">O Senhor esteja convosco.</text>' +
       '<text x="533" y="134" text-anchor="middle" fill="#FFFFFF" class="t" font-size="17" font-weight="700">ELE ESTÁ NO MEIO</text>' +
       '<text x="533" y="158" text-anchor="middle" fill="#FFFFFF" class="t" font-size="17" font-weight="700">DE NÓS.</text>';
     return criarSvgGuia(700, 200, c);
   }
 
   function svgManualFig3() {
-    const c =
-      '<rect width="700" height="260" fill="#FBF9E9"/>' +
-      '<rect x="10" y="12" width="680" height="238" rx="14" fill="#12110C" stroke="#B68000" stroke-width="2.2"/>' +
-      '<text x="24" y="42" fill="#F5F1DD" class="s" font-size="14" font-weight="700">16º Dom. Comum</text>' +
-      '<rect x="150" y="22" width="96" height="28" rx="7" fill="#17362B" stroke="#6FCBA4" stroke-width="1.5"/>' +
-      '<text x="198" y="40" text-anchor="middle" fill="#6FCBA4" class="t" font-size="11" font-weight="700">● Matriz</text>' +
-      '<rect x="254" y="22" width="94" height="28" rx="7" fill="#211E15" stroke="#514A31"/>' +
-      '<text x="301" y="40" text-anchor="middle" fill="#F5F1DD" class="t" font-size="11">Seguir vivo</text>' +
-      '<rect x="356" y="22" width="84" height="28" rx="7" fill="#211E15" stroke="#514A31"/>' +
-      '<text x="398" y="40" text-anchor="middle" fill="#F5F1DD" class="t" font-size="11">Espera (W)</text>' +
-      '<rect x="448" y="22" width="58" height="28" rx="7" fill="#211E15" stroke="#514A31"/>' +
-      '<text x="477" y="40" text-anchor="middle" fill="#F5F1DD" class="t" font-size="11">Aviso</text>' +
-      '<rect x="514" y="22" width="76" height="28" rx="7" fill="#211E15" stroke="#514A31"/>' +
-      '<text x="552" y="40" text-anchor="middle" fill="#F5F1DD" class="t" font-size="11">Preta (B)</text>' +
-      '<rect x="598" y="22" width="76" height="28" rx="7" fill="#211E15" stroke="#514A31"/>' +
-      '<text x="636" y="40" text-anchor="middle" fill="#F5F1DD" class="t" font-size="11">Pedal (M)</text>' +
-
-      '<rect x="24" y="64" width="400" height="170" rx="10" fill="#191710" stroke="#322D1D"/>' +
-      '<text x="38" y="88" fill="#F5F1DD" class="s" font-size="13" font-weight="700">ENTRADA · Hoje é tempo</text>' +
-      '<rect x="248" y="72" width="84" height="24" rx="6" fill="#17362B" stroke="#6FCBA4"/>' +
-      '<text x="290" y="88" text-anchor="middle" fill="#6FCBA4" class="t" font-size="11.5" font-weight="700">−  G ★  +</text>' +
-      '<rect x="340" y="72" width="72" height="24" rx="6" fill="#211E15" stroke="#514A31"/>' +
-      '<text x="376" y="88" text-anchor="middle" fill="#F5F1DD" class="t" font-size="11">▶ Rolar</text>' +
-      '<rect x="36" y="106" width="376" height="72" rx="6" fill="rgba(255,255,255,0.06)"/>' +
-      '<rect x="36" y="106" width="4" height="72" rx="2" fill="#6FCBA4"/>' +
-      '<text x="48" y="124" fill="#6FCBA4" class="m" font-size="12" font-weight="700">G  D/F#  Em7</text>' +
-      '<text x="48" y="140" fill="#F5F1DD" class="m" font-size="12">Hoje é tempo de louvar a Deus</text>' +
-      '<text x="48" y="156" fill="#6FCBA4" class="m" font-size="12" font-weight="700">C9  Am7  D7</text>' +
-      '<text x="48" y="172" fill="#F5F1DD" class="m" font-size="12">Em nós agora habita o Espírito</text>' +
-      '<text x="48" y="198" fill="#ABA48B" class="m" font-size="11.5">G  D/F#  Em7</text>' +
-      '<text x="48" y="216" fill="#ABA48B" class="m" font-size="11.5">Então é só cantar e a Cristo...</text>' +
-
-      '<rect x="438" y="64" width="238" height="170" rx="10" fill="#191710" stroke="#322D1D"/>' +
-      '<rect x="452" y="74" width="54" height="20" rx="10" fill="#5A1F1B"/>' +
-      '<text x="479" y="88" text-anchor="middle" fill="#FF9E96" class="t" font-size="10.5" font-weight="700">NO AR</text>' +
-      '<text x="662" y="88" text-anchor="end" fill="#6FCBA4" class="t" font-size="11.5" font-weight="700">4/38 · Telão ✓</text>' +
-      '<rect x="452" y="102" width="210" height="82" rx="6" fill="#000000" stroke="#6FCBA4" stroke-width="1.8"/>' +
-      '<text x="557" y="138" text-anchor="middle" fill="#FFFFFF" class="t" font-size="13" font-weight="700">HOJE É TEMPO</text>' +
-      '<text x="557" y="158" text-anchor="middle" fill="#FFFFFF" class="t" font-size="13" font-weight="700">DE LOUVAR A DEUS</text>' +
-      '<rect x="452" y="194" width="96" height="30" rx="6" fill="#211E15" stroke="#514A31"/>' +
-      '<text x="500" y="213" text-anchor="middle" fill="#F5F1DD" class="t" font-size="12">‹ Anterior</text>' +
-      '<rect x="556" y="194" width="106" height="30" rx="6" fill="#6FCBA4"/>' +
-      '<text x="609" y="213" text-anchor="middle" fill="#0F1410" class="t" font-size="12" font-weight="700">Próximo ›</text>' +
-
-      svgPin(198, 18, 1) + svgPin(438, 18, 2) + svgPin(290, 62, 3) + svgPin(412, 142, 4) + svgPin(668, 62, 5);
-    return criarSvgGuia(700, 260, c);
+    return svgModoPalco();
   }
 
   function criarManualCompletoEl() {
@@ -9074,18 +8908,17 @@
 
     desenhar();
 
-    return h('section', { class: 'ajuda-tela lit-tela' },
-      h('div', { class: 'ajuda-cab' },
-        brasao ? h('img', { class: 'brasao', src: brasao.src, alt: '', width: '82', height: '82' }) : null,
-        h('div', null,
-          h('h2', null, 'Guia de Liturgia para Músicos'),
-          h('p', { class: 'apagado' }, 'Referência rápida baseada na Instrução Geral do Missal Romano (IGMR), na 3ª edição do Missal Romano e nas orientações da CNBB para a música litúrgica.'),
-          h('div', { class: 'guia-topo-acoes' },
-            h('button', { class: 'bt primario', type: 'button', onclick: function () { irPara('montar'); } }, '🎼 Voltar para Montar missa'),
-            h('button', { class: 'bt', type: 'button', onclick: function () {
-              if (secSel !== 'tudo') { secSel = 'tudo'; desenhar(); }
-              setTimeout(imprimirGuiaLiturgia, 60);
-            } }, '🖨️ Imprimir / Salvar PDF')))),
+    return h('section', { class: 'lit-tela' },
+      h('header', { class: 'lit-head' },
+        h('div', { class: 'lit-head-txt' },
+          h('h2', null, 'Guia Litúrgico para Músicos'),
+          h('p', { class: 'apagado' }, 'Referência prática baseada no Missal Romano (3ª edição), na IGMR e nas orientações da CNBB.')),
+        h('div', { class: 'lit-head-acoes' },
+          h('button', { class: 'bt', type: 'button', onclick: function () { irPara('montar'); } }, '← Montar missa'),
+          h('button', { class: 'bt primario', type: 'button', onclick: function () {
+            if (secSel !== 'tudo') { secSel = 'tudo'; desenhar(); }
+            setTimeout(imprimirGuiaLiturgia, 60);
+          } }, '🖨️ Imprimir / Salvar PDF'))),
       filtrosEl,
       corpoEl);
   }
@@ -9399,32 +9232,45 @@
     };
     desenharFaq();
 
-    const faqSec = h('section', { class: 'bloco faq-box' },
-      h('div', { class: 'faq-cab' },
-        h('div', null,
-          h('h2', null, '⚡ Dúvidas rápidas (resolva em 10 segundos)'),
-          h('p', { class: 'apagado' }, 'Antes de chamar suporte no grupo, procure sua dúvida aqui — quase tudo se resolve em 2 cliques:')),
-        h('input', { type: 'search', class: 'faq-busca', placeholder: 'Buscar dúvida (ex.: HDMI, telão, PIN, capo, Wi-Fi, canto extra)…', oninput: function (e) { faqBusca = e.target.value; desenharFaq(); } })),
+    const faqCol = h('section', { class: 'help-col-faq' },
+      h('h3', { class: 'help-sec-tit' }, 'Dúvidas rápidas'),
+      h('input', { type: 'search', class: 'faq-busca', placeholder: 'Buscar dúvida (ex.: HDMI, telão, PIN, capo, Wi-Fi, aclamação)…', oninput: function (e) { faqBusca = e.target.value; desenharFaq(); } }),
       faqLista);
 
+    const manCol = h('aside', { class: 'help-col-man' },
+      h('h3', { class: 'help-sec-tit' }, 'Manuais e Materiais'),
+      h('div', { class: 'help-man-card' },
+        h('div', null, h('strong', null, 'Manual Completo (PDF)'), h('span', null, 'Guia detalhado de todas as funções e permissões')),
+        h('button', { class: 'bt mini', type: 'button', onclick: function () { abrirBibliotecaManuais('completo'); } }, 'Abrir PDF')),
+      h('div', { class: 'help-man-card' },
+        h('div', null, h('strong', null, 'Guia de Bolso (Frente/Verso)'), h('span', null, 'Resumo impresso para o pedestal ou mesa de som')),
+        h('button', { class: 'bt mini', type: 'button', onclick: function () { abrirBibliotecaManuais('bolso'); } }, 'Abrir PDF')),
+      h('div', { class: 'help-man-card' },
+        h('div', null, h('strong', null, 'Manual Visual Ilustrado'), h('span', null, 'Fluxos de conexão, projeção e checklist de 10 min')),
+        h('button', { class: 'bt mini', type: 'button', onclick: function () { abrirBibliotecaManuais('visual'); } }, 'Abrir PDF')),
+      h('div', { class: 'help-man-card' },
+        h('div', null, h('strong', null, 'Mensagem pronta p/ WhatsApp'), h('span', null, 'Avisos prontos para enviar no grupo dos músicos')),
+        h('button', { class: 'bt mini', type: 'button', onclick: function () { abrirBibliotecaManuais('whatsapp'); } }, 'Abrir')),
+      h('div', { class: 'help-man-card' },
+        h('div', null, h('strong', null, 'Guia Passo a Passo (PDF)'), h('span', null, 'Todas as telas ilustradas em um único arquivo')),
+        h('button', { class: 'bt mini', type: 'button', onclick: function () {
+          if (trilhaSel !== 'tudo') { trilhaSel = 'tudo'; desenharGuia(); }
+          setTimeout(imprimirGuiaPassoAPasso, 60);
+        } }, 'Salvar PDF')));
+
     return h('section', { class: 'ajuda-tela' },
-      h('div', { class: 'ajuda-cab' },
-        brasao ? h('img', { class: 'brasao', src: brasao.src, alt: '', width: '82', height: '82' }) : null,
-        h('div', null,
-          h('h2', null, 'Central de Ajuda · Tudo explicado sem mistério'),
-          h('p', { class: 'apagado' }, 'Aqui você resolve qualquer dúvida sozinho: Tour interativo (inclusive dentro do Modo Palco e Telão), respostas rápidas com busca, passo a passo ilustrado, Manuais em PDF e Guia de Bolso.'),
-          h('div', { class: 'guia-topo-acoes' },
-            h('button', { class: 'bt primario', type: 'button', onclick: function () { iniciarTourGuiado('completo'); } }, '▶ Tour Completo na tela'),
-            h('button', { class: 'bt primario', type: 'button', title: 'Abre o Modo Palco ao vivo e explica passo a passo Telão sem fio, Tela 2 (HDMI), Banda, Pedal e Canto extra', onclick: function () { iniciarTourGuiado('palco'); } }, '🎬 Tour do Modo Palco & Telão'),
-            h('button', { class: 'bt', type: 'button', onclick: function () { abrirBibliotecaManuais('completo'); } }, '📘 Manual Completo'),
-            h('button', { class: 'bt', type: 'button', onclick: function () { abrirBibliotecaManuais('visual'); } }, '🎨 Manual Visual'),
-            h('button', { class: 'bt', type: 'button', onclick: function () { abrirBibliotecaManuais('bolso'); } }, '🗂️ Guia de Bolso'),
-            h('button', { class: 'bt', type: 'button', onclick: function () { abrirBibliotecaManuais('whatsapp'); } }, '💬 Mensagem WhatsApp'),
-            h('button', { class: 'bt', type: 'button', onclick: function () {
-              if (trilhaSel !== 'tudo') { trilhaSel = 'tudo'; desenharGuia(); }
-              setTimeout(imprimirGuiaPassoAPasso, 60);
-            } }, '🖨️ Salvar passo a passo em PDF')))),
-      faqSec,
+      h('div', { class: 'help-hero' },
+        h('div', { class: 'help-hero-txt' },
+          h('span', { class: 'etiqueta help-pill' }, 'Tour Interativo · ' + APP_VERSAO),
+          h('h2', null, 'Aprenda o sistema em 2 minutos'),
+          h('p', { class: 'apagado' }, 'Faça o tour interativo direto na tela ou consulte respostas rápidas e manuais antes da missa.')),
+        h('div', { class: 'help-hero-acoes' },
+          h('button', { class: 'bt primario', type: 'button', onclick: function () { iniciarTourGuiado('completo'); } }, '▶ Iniciar Tour Completo'),
+          h('button', { class: 'bt', type: 'button', title: 'Abre o Modo Palco ao vivo e explica Telão sem fio, HDMI, Banda, Pedal e Canto extra', onclick: function () { iniciarTourGuiado('palco'); } }, '🎬 Tour Modo Palco & Telão'))),
+      h('div', { class: 'help-split' }, faqCol, manCol),
+      h('div', { class: 'help-guia-head' },
+        h('h3', { class: 'help-sec-tit' }, 'Guia Passo a Passo Ilustrado'),
+        h('p', { class: 'apagado' }, 'Filtre por assunto ou clique em qualquer figura para ampliar:')),
       filtrosEl,
       listaEl,
       h('div', { class: 'bloco guia-colinha' }, h('h2', null, 'Colinha de marcações no texto dos slides'),

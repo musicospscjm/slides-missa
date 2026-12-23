@@ -5042,3 +5042,365 @@ body.modo-mobile .barra-fixa {
   border: 1px solid var(--linha);
   border-radius: 10px;
 }
+
+
+/* ============================================================================
+   ATUALIZAÇÃO V1.0 FINAL — SCROLL INDEPENDENTE DA PRÉVIA (.col-telao),
+   BANCO COM BARRA NO TOPO, LITURGIA & COMO USAR NO VISUAL V1.0
+   ============================================================================ */
+
+/* ── 1) Coluna direita (.col-telao): scroll próprio + botões compactos + fita visível ── */
+@media (min-width: 1061px) {
+  .col-telao {
+    position: sticky;
+    top: calc(var(--topo-h, 102px) + 14px);
+    max-height: calc(100vh - var(--topo-h, 102px) - 24px);
+    max-height: calc(100dvh - var(--topo-h, 102px) - 24px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    gap: 8px;
+    padding: 13px 14px;
+  }
+  .col-telao > .fita {
+    flex: none;
+    max-height: 220px;
+    overflow-y: auto;
+    min-height: 92px;
+  }
+}
+.telao-nav {
+  margin-top: 2px;
+  font-size: 13px;
+}
+.telao-nav .bt {
+  min-width: 34px;
+  min-height: 30px;
+  height: 30px;
+  padding: 0 8px;
+  font-size: 1.15rem;
+}
+.telao-acoes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.telao-acoes .bt {
+  width: 100%;
+  min-height: 34px;
+  height: 34px;
+  padding: 4px 8px;
+  font-size: 12.5px;
+}
+.telao-acoes .bt.primario {
+  grid-column: 1 / -1;
+  min-height: 39px;
+  height: 39px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+/* ── 2) Aba Banco: barra de ferramentas full-width (.banco-top) + 2 colunas limpas ── */
+.banco {
+  display: grid;
+  grid-template-columns: minmax(290px, 370px) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 14px 18px;
+  align-items: start;
+}
+.banco-top {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--folha);
+  border: 1px solid var(--linha);
+  border-radius: 10px;
+  box-shadow: var(--sombra-card);
+}
+.banco-top .banco-cats {
+  display: inline-flex;
+  margin-bottom: 0;
+  flex: none;
+  width: auto;
+  border: 0;
+  border-right: 1px solid var(--linha);
+  border-radius: 0;
+  background: transparent;
+  padding: 0 10px 0 0;
+  gap: 3px;
+}
+.banco-top .banco-cat {
+  padding: 6px 10px;
+  border-radius: var(--raio);
+  font-size: 13px;
+}
+.banco-top .banco-cat.sel {
+  background: var(--cor-suave);
+  color: var(--cor);
+  box-shadow: none;
+}
+.banco-top .banco-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  flex: 1 1 320px;
+  gap: 7px;
+  margin-bottom: 0;
+}
+.banco-top .banco-filtros input[type="search"] {
+  flex: 1 1 200px;
+  min-width: 160px;
+  height: 34px;
+  min-height: 34px;
+}
+.banco-top .banco-filtros select {
+  width: auto;
+  max-width: 190px;
+  height: 34px;
+  min-height: 34px;
+  padding: 4px 8px;
+  font-size: 12.5px;
+}
+.banco-bt-novo {
+  margin-left: auto;
+  height: 34px;
+  min-height: 34px;
+  flex: none;
+}
+.banco-lista {
+  padding: 0;
+  overflow: hidden;
+}
+.banco-lista-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 15px;
+  border-bottom: 1px solid var(--linha);
+  font-size: 13.5px;
+}
+.banco-lista .lista {
+  border-top: 0;
+  padding: 0;
+}
+.banco-lista .lista h3 {
+  margin: 0;
+  padding: 8px 14px 6px;
+  background: var(--campo-bg);
+  border-bottom: 1px solid var(--linha);
+  font-size: 11px;
+  letter-spacing: .07em;
+  color: var(--apagado);
+}
+.banco-lista .item {
+  padding: 10px 14px;
+}
+.banco-lista .item:hover {
+  background: var(--campo-bg);
+}
+.banco-lista .item.sel {
+  background: var(--cor-suave);
+  border-left-color: var(--cor);
+}
+.banco-editor {
+  padding: 16px 18px;
+}
+@media (min-width: 981px) and (min-height: 580px) {
+  body.aba-banco .banco {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  body.aba-banco .banco-lista {
+    height: 100%;
+    max-height: none;
+  }
+  body.aba-banco .banco-editor {
+    height: 100%;
+    overflow-y: auto;
+  }
+}
+@media (max-width: 980px) {
+  .banco {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+  }
+  .banco-top .banco-cats {
+    border-right: 0;
+    padding-right: 0;
+    width: 100%;
+    justify-content: space-between;
+  }
+  .banco-top .banco-cat { flex: 1 1 0; }
+  .banco-top .banco-filtros select { flex: 1 1 140px; max-width: none; }
+  .banco-bt-novo { width: 100%; margin-left: 0; }
+  .banco.editando .banco-top { display: none; }
+}
+
+/* ── 3) Aba Liturgia: cabeçalho editorial limpo + 3 colunas + tabela limpa ── */
+.lit-tela {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+.lit-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 18px;
+}
+.lit-head-txt h2 {
+  font: 700 1.65rem/1.15 var(--f-titulo);
+  color: var(--tinta);
+  margin: 0 0 3px;
+}
+.lit-head-txt p {
+  margin: 0;
+  font-size: 13.5px;
+}
+.lit-head-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.lit-tela .lit-grid,
+.lit-tela .lit-lista-momentos {
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 14px;
+}
+.lit-tela .lit-sec-cab h3 {
+  font: 700 1.18rem/1.2 var(--f-titulo);
+  color: var(--tinta);
+}
+.lit-tela .lit-card:not(.alerta) {
+  border-top: 3px solid var(--atencao);
+}
+.lit-tela .lit-tabela th {
+  background: var(--campo-bg);
+}
+
+/* ── 4) Aba Como usar: Hero Card + 2 colunas (FAQ | Manuais) + Passo a Passo ── */
+.ajuda-tela {
+  max-width: 1200px;
+  margin: 0 auto;
+  gap: 22px;
+}
+.help-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 20px;
+  padding: 20px 24px;
+  background: var(--folha);
+  border: 1px solid var(--linha);
+  border-left: 3px solid var(--cor);
+  border-radius: 10px;
+  box-shadow: var(--sombra-card);
+}
+.help-hero-txt {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 62ch;
+}
+.help-pill {
+  align-self: flex-start;
+  background: var(--cor-suave);
+  border-color: var(--linha);
+  color: var(--cor);
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  font-size: 10.5px;
+}
+.help-hero-txt h2 {
+  font: 700 1.6rem/1.18 var(--f-titulo);
+  color: var(--tinta);
+  margin: 2px 0 0;
+}
+.help-hero-txt p {
+  margin: 0;
+  font-size: 13.5px;
+}
+.help-hero-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.help-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(300px, 0.95fr);
+  gap: 20px;
+  align-items: start;
+}
+.help-col-faq,
+.help-col-man {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.help-sec-tit {
+  font: 700 1.2rem/1.2 var(--f-titulo);
+  color: var(--tinta);
+  margin: 0 0 2px;
+}
+.help-col-faq .faq-busca {
+  max-width: none;
+  width: 100%;
+}
+.help-man-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 15px;
+  background: var(--folha);
+  border: 1px solid var(--linha);
+  border-radius: 10px;
+  box-shadow: var(--sombra-card);
+}
+.help-man-card > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.help-man-card strong {
+  font-size: 13.5px;
+  color: var(--tinta);
+}
+.help-man-card span {
+  font-size: 12px;
+  color: var(--apagado);
+  line-height: 1.35;
+}
+.help-guia-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 8px;
+  border-top: 1px solid var(--linha);
+}
+.help-guia-head p { margin: 0; font-size: 13px; }
+.guia-fig,
+.guia-zoom-box,
+.man-fig {
+  background: #F7F6F2;
+  border-color: var(--linha);
+}
+.guia-colinha {
+  background: var(--folha);
+  border: 1px solid var(--linha);
+  border-radius: 10px;
+  padding: 18px 20px;
+  box-shadow: var(--sombra-card);
+}
+@media (max-width: 900px) {
+  .help-split { grid-template-columns: 1fr; }
+}
