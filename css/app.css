@@ -5404,3 +5404,458 @@ body.modo-mobile .barra-fixa {
 @media (max-width: 900px) {
   .help-split { grid-template-columns: 1fr; }
 }
+
+
+/* ============================================================================
+   CORREÇÃO V1.0 — FAIXA DE BUSCA ESTREITA EM COMO USAR, FIM DAS PÁGINAS EM
+   BRANCO NOS PDFS DOS MANUAIS E NOVO GUIA DE BOLSO PROFISSIONAL (2 PÁGS.)
+   ============================================================================ */
+
+/* ── 1) Faixa estreita de busca em Como usar (corrige bug de 260px de altura!) ── */
+.help-search-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  background: var(--folha);
+  border: 1px solid var(--linha);
+  border-radius: 8px;
+  box-shadow: var(--sombra-card);
+}
+.help-search-strip:focus-within {
+  border-color: var(--cor);
+  box-shadow: 0 0 0 2px var(--cor-suave);
+}
+.help-search-ico {
+  font-size: 14px;
+  color: var(--apagado);
+  flex: none;
+}
+.help-search-strip .faq-busca,
+.ajuda-tela .faq-busca {
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  max-width: none !important;
+  height: 30px !important;
+  min-height: 30px !important;
+  padding: 2px 4px !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: 13.5px !important;
+}
+.help-hero {
+  padding: 16px 20px;
+}
+
+/* ── 2) Novo Guia de Bolso Editorial (tela + PDF frente e verso exato em 2 págs.) ── */
+.bolso-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.bolso-face {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px;
+  border: 1.5px solid var(--linha-forte);
+  border-top: 4px solid var(--cor-forte);
+  border-radius: 10px;
+  background: var(--folha);
+  box-shadow: var(--sombra-card);
+}
+.bolso-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1.5px solid var(--linha);
+}
+.bolso-head-slim {
+  padding-bottom: 7px;
+}
+.bolso-brasao {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #FBF9E9;
+  border: 1px solid var(--linha);
+  flex: none;
+}
+.bolso-head-txt {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.bolso-head-txt small {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  color: var(--apagado);
+}
+.bolso-head-txt strong {
+  font: 700 1.08rem/1.15 var(--f-titulo);
+  color: var(--tinta);
+}
+.bolso-head-txt span {
+  font-size: 11.5px;
+  color: var(--apagado);
+}
+.bolso-pag {
+  flex: none;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: var(--cor-suave);
+  border: 1px solid var(--linha);
+  color: var(--cor);
+  white-space: nowrap;
+}
+.bolso-bloco {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 9px 11px;
+  border-radius: 7px;
+  background: var(--campo-bg);
+  border: 1px solid var(--linha);
+  font-size: 12.5px;
+  line-height: 1.42;
+}
+.bolso-bloco h5 {
+  margin: 0 0 2px;
+  font: 700 11px/1.2 var(--f-texto);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--cor);
+}
+.bolso-bloco.bolso-destaque {
+  background: var(--cor-suave);
+  border-color: var(--linha);
+  border-left: 3px solid var(--cor);
+}
+.bolso-bloco.bolso-sos {
+  border-left: 3px solid var(--perigo);
+  background: var(--folha);
+}
+.bolso-bloco.bolso-sos h5 {
+  color: var(--perigo);
+}
+.bolso-check-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--tinta);
+}
+.bolso-cols,
+.bolso-cols-txt {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 10px;
+  align-items: start;
+}
+.bolso-kbd {
+  display: inline-block;
+  padding: 0 5px;
+  border: 1px solid var(--linha-forte);
+  border-radius: 4px;
+  background: var(--folha);
+  font: 600 11px/1.4 var(--f-mono);
+  color: var(--tinta);
+}
+.bolso-nota {
+  margin: 4px 0 0;
+  font-size: 11px;
+  color: var(--apagado);
+  line-height: 1.35;
+}
+.bolso-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--linha);
+  font-size: 11px;
+  color: var(--apagado);
+}
+@media (max-width: 1020px) {
+  .bolso-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .bolso-cols,
+  .bolso-cols-txt,
+  .bolso-check-grid { grid-template-columns: 1fr; }
+}
+
+/* ── 3) CORREÇÃO DEFINITIVA DE PÁGINAS EM BRANCO NA IMPRESSÃO / PDF ── */
+@media print {
+  @page { size: A4; margin: 11mm 12mm 13mm; }
+
+  html, body {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: #FFFFFF !important;
+    color: #1A1916 !important;
+  }
+
+  /* Esconde controles de tela ao imprimir Guias (Passo a Passo e Liturgia) */
+  .nav-mobile,
+  .barra-fixa,
+  body.imprimindo-guia .help-hero-acoes,
+  body.imprimindo-guia .help-search-strip,
+  body.imprimindo-guia .help-split,
+  body.imprimindo-guia .lit-head-acoes {
+    display: none !important;
+  }
+
+  /* Desliga display:flex em containers multi-página (evita bug de páginas em branco no Chrome!) */
+  .imp-man,
+  .imp-man .man-doc,
+  .imp-man .man-bloco,
+  .imp-man .man-bloco ul,
+  .imp-man .man-bloco ol,
+  body.imprimindo-guia .ajuda-tela,
+  body.imprimindo-guia .lit-tela,
+  body.imprimindo-guia .lit-corpo,
+  body.imprimindo-guia .lit-secao,
+  body.imprimindo-guia .guia-lista {
+    display: block !important;
+    overflow: visible !important;
+    max-height: none !important;
+    box-shadow: none !important;
+  }
+
+  /* Manual Completo e Manual Visual: flui logo abaixo do cabeçalho na Página 1, ZERO buraco! */
+  .imp-man .man-doc {
+    border: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #FFFFFF !important;
+  }
+  .imp-man .man-doc-cab {
+    margin-bottom: 10pt;
+    padding-bottom: 8pt;
+    border-bottom: 1.8pt solid var(--imp-cor, #1E6046) !important;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+  .imp-man .man-bloco {
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+    margin: 0 0 9pt !important;
+    padding: 8pt 10pt !important;
+    border: 1px solid #D8D3C5 !important;
+    border-radius: 6pt !important;
+    background: #FFFFFF !important;
+  }
+  .imp-man .man-bloco h4 {
+    margin: 0 0 5pt !important;
+    padding-bottom: 3pt !important;
+    color: var(--imp-cor, #1E6046) !important;
+    font-size: 11.5pt !important;
+    break-after: avoid !important;
+    page-break-after: avoid !important;
+  }
+  .imp-man .man-bloco h5 {
+    margin: 6pt 0 3pt !important;
+    font-size: 9.6pt !important;
+    break-after: avoid !important;
+    page-break-after: avoid !important;
+  }
+  .imp-man .man-bloco p {
+    margin: 0 0 4pt !important;
+    font-size: 9pt !important;
+    line-height: 1.35 !important;
+  }
+  .imp-man .man-bloco li {
+    margin: 0 0 2.5pt !important;
+    font-size: 8.9pt !important;
+    line-height: 1.34 !important;
+  }
+  .imp-man .man-destaque,
+  .imp-man .man-fig,
+  .imp-man .man-tabela tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  .imp-man .man-tab-wrap {
+    margin: 4pt 0 5pt !important;
+    overflow: visible !important;
+  }
+  .imp-man .man-tabela {
+    font-size: 8.4pt !important;
+  }
+  .imp-man .man-tabela th,
+  .imp-man .man-tabela td {
+    padding: 4pt 6pt !important;
+  }
+  .imp-man .man-fig {
+    margin: 5pt 0 !important;
+    max-width: 100% !important;
+  }
+  .imp-man .man-fig svg {
+    max-height: 78mm !important;
+    width: auto !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
+  }
+
+  /* Guia Passo a Passo e Guia de Liturgia: espaçamento contínuo sem páginas em branco */
+  body.imprimindo-guia .help-hero,
+  body.imprimindo-guia .lit-head {
+    margin-bottom: 10pt !important;
+    padding: 8pt 12pt !important;
+    box-shadow: none !important;
+    break-after: avoid !important;
+  }
+  body.imprimindo-guia .guia-passo {
+    display: block !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    margin: 0 0 10pt !important;
+    padding: 10pt 12pt !important;
+    box-shadow: none !important;
+  }
+  body.imprimindo-guia .guia-fig svg {
+    max-height: 76mm !important;
+    width: auto !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
+  }
+  body.imprimindo-guia .lit-secao {
+    margin: 0 0 10pt !important;
+  }
+  body.imprimindo-guia .lit-sec-cab {
+    margin-bottom: 6pt !important;
+    break-after: avoid !important;
+    page-break-after: avoid !important;
+  }
+  body.imprimindo-guia .lit-grid,
+  body.imprimindo-guia .lit-lista-momentos {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 7pt !important;
+  }
+
+  /* Guia de Bolso: EXATAMENTE 2 páginas A4 (Pág. 1 Frente + Pág. 2 Verso), sem sobra! */
+  .imp-bolso .bolso-grid {
+    display: block !important;
+  }
+  .imp-bolso .bolso-face {
+    display: block !important;
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+    border: 1.2pt solid #2B2A25 !important;
+    border-top: 3.5pt solid var(--imp-cor, #1E6046) !important;
+    border-radius: 6pt !important;
+    padding: 8pt 10pt !important;
+    background: #FFFFFF !important;
+    box-shadow: none !important;
+  }
+  .imp-bolso .bolso-face + .bolso-face {
+    break-before: page !important;
+    page-break-before: always !important;
+    margin-top: 0 !important;
+  }
+  .imp-bolso .bolso-head {
+    margin-bottom: 6pt !important;
+    padding-bottom: 5pt !important;
+  }
+  .imp-bolso .bolso-brasao {
+    width: 30pt !important;
+    height: 30pt !important;
+  }
+  .imp-bolso .bolso-head-txt strong { font-size: 11.5pt !important; }
+  .imp-bolso .bolso-head-txt span { font-size: 7.8pt !important; }
+  .imp-bolso .bolso-pag {
+    font-size: 7.5pt !important;
+    color: var(--imp-cor, #1E6046) !important;
+    background: #EEF5F1 !important;
+    border-color: #C4DDD1 !important;
+  }
+  .imp-bolso .bolso-bloco {
+    display: block !important;
+    margin: 0 0 6pt !important;
+    padding: 5.5pt 7.5pt !important;
+    font-size: 8pt !important;
+    line-height: 1.3 !important;
+    background: #FAF9F6 !important;
+    border-color: #DCD7C8 !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  .imp-bolso .bolso-bloco.bolso-destaque {
+    background: #EEF5F1 !important;
+    border-left: 2.5pt solid var(--imp-cor, #1E6046) !important;
+  }
+  .imp-bolso .bolso-bloco.bolso-sos {
+    background: #FFFFFF !important;
+    border-left: 2.5pt solid #A52A2A !important;
+  }
+  .imp-bolso .bolso-bloco h5 {
+    font-size: 7.8pt !important;
+    margin-bottom: 3pt !important;
+    color: var(--imp-cor, #1E6046) !important;
+  }
+  .imp-bolso .bolso-bloco.bolso-sos h5 { color: #A52A2A !important; }
+  .imp-bolso .bolso-cols {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 6pt !important;
+    margin-bottom: 6pt !important;
+  }
+  .imp-bolso .bolso-cols .bolso-bloco { margin-bottom: 0 !important; }
+  .imp-bolso .bolso-cols-txt {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 8pt !important;
+  }
+  .imp-bolso .bolso-check-grid {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 2.5pt 10pt !important;
+    font-size: 7.9pt !important;
+  }
+  .imp-bolso .bolso-bloco ul,
+  .imp-bolso .bolso-bloco ol {
+    margin: 2pt 0 0 !important;
+    padding-left: 12pt !important;
+  }
+  .imp-bolso .bolso-bloco li {
+    margin-bottom: 2pt !important;
+  }
+  .imp-bolso .man-tabela {
+    font-size: 7.6pt !important;
+  }
+  .imp-bolso .man-tabela th,
+  .imp-bolso .man-tabela td {
+    padding: 3pt 5pt !important;
+    line-height: 1.25 !important;
+  }
+  .imp-bolso .man-tabela th {
+    background: #F2F0E8 !important;
+    color: #1A1916 !important;
+  }
+  .imp-bolso .bolso-kbd {
+    font-size: 7.2pt !important;
+    padding: 0 3pt !important;
+  }
+  .imp-bolso .bolso-nota { font-size: 7.2pt !important; margin-top: 3pt !important; }
+  .imp-bolso .bolso-foot {
+    margin-top: 4pt !important;
+    padding-top: 4pt !important;
+    font-size: 7.4pt !important;
+  }
+}

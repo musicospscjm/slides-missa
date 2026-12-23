@@ -8507,60 +8507,123 @@
 
   function criarGuiaBolsoEl() {
     const pq = paroquia();
+    const brasao = $('#brasao');
+    const appNm = pq.appNome || PAROQUIA_PADRAO.appNome;
+    const parNm = pq.nome || PAROQUIA_PADRAO.nome;
+    const parSub = pq.subtitulo || '';
+    const kb = function (t) { return h('kbd', { class: 'bolso-kbd' }, t); };
+
     const faceFrente = h('section', { class: 'bolso-face' },
-      h('div', { class: 'bolso-tag' },
-        h('div', null,
-          h('strong', null, (pq.appNome || PAROQUIA_PADRAO.appNome) + ' · Guia de Bolso (' + APP_VERSAO + ')'),
-          h('div', { style: 'font-size:.82rem;color:var(--apagado)' }, 'App: ' + siteOficialCurto() + '  ·  Salas: ' + resumoSalasTexto())),
-        h('span', null, 'PÁG. 1 · FRENTE')),
-      h('div', { class: 'man-destaque', style: 'font-size:.88rem;padding:8px 11px' },
-        h('strong', null, 'Contas, Preferências & Busca (Ctrl+K): '),
-        'Entre em ', h('strong', null, '👤 Entrar'), ' para editar e projetar. Cada missa pertence a quem criou (use ', h('strong', null, 'Duplicar missa'), '). A opção ', h('strong', null, 'Ocultar fixas'), ' salva na sua conta e ', h('strong', null, 'Ctrl+K'), ' busca músicas/missas de qualquer tela.'),
+      h('header', { class: 'bolso-head' },
+        brasao ? h('img', { class: 'bolso-brasao', src: brasao.src, alt: '' }) : null,
+        h('div', { class: 'bolso-head-txt' },
+          h('small', null, parNm + (parSub ? (' · ' + parSub) : '')),
+          h('strong', null, appNm + ' · Guia de Bolso (' + APP_VERSAO + ')'),
+          h('span', null, 'Site: ' + siteOficialCurto() + '   |   Salas: ' + resumoSalasTexto())),
+        h('span', { class: 'bolso-pag' }, 'PÁG. 1 · FRENTE')),
+
+      h('div', { class: 'bolso-bloco bolso-destaque' },
+        h('h5', null, '✓ Checklist rápido — 5 minutos antes da Missa'),
+        h('div', { class: 'bolso-check-grid' },
+          h('span', null, '☐ Projetor no link da sala (#telao/matriz) + Tela cheia (F)'),
+          h('span', null, '☐ Confirmar "pronto p/ transmitir" e anotar código 4 dígitos'),
+          h('span', null, '☐ Conferir login (👤) e abrir sua missa em Minhas missas'),
+          h('span', null, '☐ Modo Palco → Transmitir Telão → testar 2 slides (· Telão ✓)'),
+          h('span', null, '☐ Deixar em Espera (W) ou Tela preta (B) até começar'),
+          h('span', null, '☐ Ao terminar: fechar Modo Palco para liberar a sala'))),
+
+      h('div', { class: 'bolso-cols' },
+        h('div', { class: 'bolso-bloco' },
+          h('h5', null, '📡 Projeção Sem Fio (TV Box / 2º PC / Celular)'),
+          h('ol', null,
+            h('li', null, 'No projetor: abra ', h('strong', null, '#telao/matriz'), ' e aperte ', kb('F'), ' (Tela cheia).'),
+            h('li', null, 'Cortou bordas? Mexa o mouse e ajuste ', h('strong', null, 'Margem − / +'), '.'),
+            h('li', null, 'No seu aparelho: ', h('strong', null, 'Modo Palco → Transmitir Telão'), '.'),
+            h('li', null, 'Escolha a sala (🟢 Projetor ligado) e digite os ', h('strong', null, '4 dígitos'), '.'))),
+        h('div', { class: 'bolso-bloco' },
+          h('h5', null, '🔌 Projeção por Cabo HDMI (Sem Internet)'),
+          h('ol', null,
+            h('li', null, 'Conecte o cabo HDMI no notebook e aperte ', kb('Win + P'), '.'),
+            h('li', null, 'Escolha ', h('strong', null, 'Estender'), ' (nunca Duplicar).'),
+            h('li', null, 'No Modo Palco, clique em ', h('strong', null, 'Tela 2 (HDMI)'), '.'),
+            h('li', null, 'Arraste a janela preta para o projetor e clique em ', h('strong', null, 'Tela cheia'), '.')))),
+
       h('div', { class: 'bolso-bloco' },
-        h('h5', null, 'Montar uma missa em 5 passos'),
-        h('ol', null,
-          h('li', null, 'Clique em ', h('strong', null, 'Nova missa'), ' (ou ', h('strong', null, 'Duplicar missa'), '), preencha Celebração, Horário, Data e Cor litúrgica. Use ', h('strong', null, 'Ocultar fixas'), ' para focar nos cantos.'),
-          h('li', null, 'Clique em ', h('strong', null, 'Escolher…'), ', filtre por ', h('strong', null, 'Tempo litúrgico'), ' ou ', h('strong', null, 'Com/Sem cifra'), ', veja o selo ', h('strong', null, '⏱'), ' (14d), ouça em ', h('strong', null, '▶ Ouvir'), ' e ajuste o tom em ', h('strong', null, '− / +'), '.'),
-          h('li', null, 'No ', h('strong', null, 'Salmo e Aclamação'), ': cole o texto, clique em ', h('strong', null, '✨ Formatar'), ', escolha uma ', h('strong', null, '♪ Melodia base'), ' e (no Salmo) cole as estrofes em ', h('strong', null, '📄 + Estrofes (só p/ músico)'), '.'),
-          h('li', null, 'Escolha o ', h('strong', null, 'Tempo / Solenidade'), ' (regras de Glória/Aleluia), use ', h('strong', null, '+ Adicionar parte'), ' (ou ', h('strong', null, '+'), ' na linha) para inserir músicas/fixas extras em qualquer lugar e ative ', h('strong', null, 'Avisos'), ' (🖼️ Imagens 16:9).'),
-          h('li', null, 'Clique em ', h('strong', null, '🔗 Compartilhar'), ' para mandar o link único da missa/banda, ou use ', h('strong', null, 'Modo Palco'), ', ', h('strong', null, 'Baixar .pptx'), ', ', h('strong', null, 'Baixar cifras'), ' (Índice/Capo/🎤 Só letra) e ', h('strong', null, 'Resumo p/ ensaio'), '.'))),
+        h('h5', null, '🎼 Montar a Missa sem Retrabalho (Destaques da ' + APP_VERSAO + ')'),
+        h('div', { class: 'bolso-cols-txt' },
+          h('ul', null,
+            h('li', null, h('strong', null, 'Tempo Litúrgico: '), 'selecione Advento, Quaresma, Páscoa… para aplicar cor e regras de Glória/Aleluia em 1 clique.'),
+            h('li', null, h('strong', null, 'Aclamação automática: '), 'escolha o Aleluia (ou deixe o padrão) e digite só a estrofe — o refrão entra antes e depois sozinho.'),
+            h('li', null, h('strong', null, 'Salmo limpo: '), 'cole o refrão (vai ao telão), aplique uma ♪ Melodia e cole as estrofes em ', h('strong', null, '📄 Estrofes (só p/ músico)'), '.')),
+          h('ul', null,
+            h('li', null, h('strong', null, '+ Adicionar parte: '), 'clique no ', h('strong', null, '+'), ' de qualquer linha para inserir música extra ou parte fixa em qualquer posição (↑ ↓ ✎ ×).'),
+            h('li', null, h('strong', null, '🔗 Compartilhar: '), 'gera o link único da missa (', h('strong', null, '#missa/…'), ') e o link direto da banda (', h('strong', null, '/seguir'), ').'),
+            h('li', null, h('strong', null, 'Avisos & Repertório: '), 'insira 🖼️ Imagens 16:9, puxe 📢 Avisos da Semana e veja ', h('strong', null, '📊 Meu repertório'), '.')))),
+
       h('div', { class: 'bolso-bloco' },
-        h('h5', null, 'Telão Multi-Salas, Margem & Banda Sincronizada'),
-        h('ul', null,
-          h('li', null, h('strong', null, 'No projetor, TV Box ou celular: '), 'abra #telao/matriz (salas inválidas são bloqueadas), ative Tela cheia (F), ajuste ', h('strong', null, 'Margem − / +'), ' (86%–100%) e confira "pronto p/ transmitir".'),
-          h('li', null, h('strong', null, 'No aparelho do músico: '), 'Modo Palco → Transmitir Telão (atualiza ao vivo para 🟢 Projetor ligado) → escolha a sala → digite os 4 dígitos. Confirme · Telão ✓.'),
-          h('li', null, h('strong', null, 'Banda sem cadastro & Capotraste: '), 'pelo link ', h('strong', null, '#missa/.../seguir'), ' qualquer músico (mesmo sem login!) liga ', h('strong', null, 'Seguir ao vivo'), ', ativa ', h('strong', null, 'Só cifra (C)'), ' (com quebra automática no celular) e escolhe seu ', h('strong', null, 'Capo 1–7'), '.'),
-          h('li', null, h('strong', null, 'Trava & troca: '), 'só Admin assume sala em uso. Ao fechar o Modo Palco (ou após 60s sem sinal), a sala libera sozinha.'))),
-      h('div', { class: 'bolso-bloco' },
-        h('h5', null, 'Atalhos rápidos (Palco e App)'),
-        elTabelaManual(['Comando', 'Ação'], [
-          ['→ · Espaço · PageDown · Enter', 'Próximo slide (celular: deslize para a esquerda)'],
-          ['← · PageUp · Backspace', 'Slide anterior (Home = início · End = fim)'],
-          ['C | W | B (ou ponto)', 'Só cifra (tela cheia) | Espera (brasão) | Tela preta'],
-          ['R | M (Modo Pedal)', 'Rolar cifra (1x–5x) | Pedal: esq. avança · dir. volta · meio preta'],
-          ['Ctrl+K (no app) | Esc', 'Busca rápida global | Sai do Pedal ou fecha Modo Palco']
+        h('h5', null, '⌨️ Atalhos Essenciais (Modo Palco, Pedal & App)'),
+        elTabelaManual(['Atalho / Gesto', 'Ação imediata'], [
+          ['→  ·  Espaço  ·  Enter  ·  PageDown', 'Próximo slide (no celular/tablet: deslize o dedo para a esquerda na prévia)'],
+          ['←  ·  Backspace  ·  PageUp  ·  Home/End', 'Slide anterior (Home = capa da missa · End = último slide)'],
+          ['C  |  W  |  B (ou ponto .)', 'Só cifra tela cheia  |  Tela de Espera (brasão)  |  Tela preta (leituras/homilia)'],
+          ['R  |  M (Modo Pedal USB / mouse no pé)', 'Auto-rolar cifra (1x–5x)  |  Pedal: esq. avança · dir. volta · meio tela preta'],
+          ['Ctrl + K (no app)  |  Esc', 'Busca rápida em músicas e missas  |  Sai do Pedal ou fecha o Modo Palco']
         ], true)));
 
     const faceVerso = h('section', { class: 'bolso-face' },
-      h('div', { class: 'bolso-tag' },
-        h('strong', null, 'Banco em 3 Abas, Marcas & Papéis'),
-        h('span', null, 'PÁG. 2 · VERSO')),
-      elTabelaManual(['Digite no Banco / Cifra', 'Como funciona'], [
-        ['Linha em branco | _', 'Novo slide | Linha vazia dentro do mesmo slide'],
-        ['*linha (Ctrl+B) | {trecho}', 'Negrito (refrão/povo) | Palavra em destaque'],
-        ['# linha | > linha | ---', 'Título | Fala do padre (itálico) | Slide preto'],
-        ['{{REFRAO}} · {{ESTROFES}}', 'Marcadores opcionais nas Melodias de Salmo/Aclamação'],
-        ['✨ Limpar (na aba Cifra)', 'Remove cabeçalhos, tablaturas e diagramas do CifraClub']
-      ], true),
-      h('div', { class: 'bolso-bloco' },
-        h('h5', null, 'Organização do Banco e Níveis de Acesso'),
-        h('ul', null,
-          h('li', null, h('strong', null, '3 Abas no Banco: '), '🎵 Músicas (com link YouTube) · 🎶 Melodias (Salmo/Aclamação reutilizáveis) · 📜 Fixas (orações sem cifra).'),
-          h('li', null, h('strong', null, 'Visitante (sem login): '), 'abre links únicos de missas, baixa .pptx/cifras e usa Seguir ao vivo no Modo Palco.'),
-          h('li', null, h('strong', null, 'Músico: '), 'edita suas missas, salva preferências pessoais, vê seu relatório 📊 Meu repertório e transmite em salas livres.'),
-          h('li', null, h('strong', null, 'Coordenador / Admin: '), 'edita ★ Oficiais e Ajustes (Lixeira, Verificar duplicadas). Admin aprova contas em Ajustes → 👥 Usuários e assume telão em uso.'),
-          h('li', null, h('strong', null, 'Sem internet? '), 'Não feche a aba: o cache PWA segura a missa aberta.'))),
-      h('p', { class: 'apagado', style: 'font-size:.84rem;margin-top:6px' }, (pq.nome || PAROQUIA_PADRAO.nome) + (pq.subtitulo ? (' · ' + pq.subtitulo) : '')));
+      h('header', { class: 'bolso-head bolso-head-slim' },
+        h('div', { class: 'bolso-head-txt' },
+          h('strong', null, 'Banda, Emergências (SOS), Liturgia & Banco'),
+          h('span', null, 'Guarde plastificado junto à mesa de som, notebook ou pedestal dos músicos')),
+        h('span', { class: 'bolso-pag' }, 'PÁG. 2 · VERSO')),
+
+      h('div', { class: 'bolso-bloco bolso-sos' },
+        h('h5', null, '🚨 SOS no Meio da Missa — Resolva em 5 Segundos'),
+        elTabelaManual(['Situação inesperada', 'O que fazer na hora'], [
+          ['Padre puxou um canto fora do roteiro', 'No Modo Palco, clique em "+ Canto extra" (no painel Roteiro), busque o canto e projete sem sair do ar.'],
+          ['Wi-Fi da igreja caiu ou oscilou', 'NÃO feche a aba! O cache PWA segura a missa e reconecta sozinho (ou conecte o cabo em Tela 2 HDMI).'],
+          ['Sala aparece ocupada por outra equipe', 'Feche o Modo Palco no aparelho anterior, aguarde 60s sem sinal (libera sozinho) ou peça a um Admin assumir.'],
+          ['Texto cortando nas bordas da TV/projetor', 'Mova o mouse na tela do Telão Remoto e reduza "Margem − / +" para 94% ou 92% (fica salvo no aparelho).'],
+          ['iPhone não deixa instalar na tela inicial', 'Abra o endereço direto no Safari (nunca dentro do WhatsApp) → Compartilhar (□↑) → Tela de Início.']
+        ], true)),
+
+      h('div', { class: 'bolso-cols' },
+        h('div', { class: 'bolso-bloco' },
+          h('h5', null, '🎸 Banda sem Cadastro & Caderno A4'),
+          h('ul', null,
+            h('li', null, h('strong', null, 'Seguir ao vivo grátis: '), 'músicos sem login abrem ', h('strong', null, '#missa/…/seguir'), ' e a cifra muda junto com o telão.'),
+            h('li', null, h('strong', null, 'Capo individual: '), 'ative ', kb('C'), ' (Só cifra) e escolha ', h('strong', null, 'Capo 1–7'), ' só no seu celular (quebra inteligente sem cortar linhas!).'),
+            h('li', null, h('strong', null, 'Caderno de Cifras: '), 'exporta PDF A4 com brasão e índice, Word (.docx), .html offline e ', h('strong', null, '🎤 Só letra'), ' para cantores.'))),
+        h('div', { class: 'bolso-bloco' },
+          h('h5', null, '📖 Liturgia Relâmpago (Missal 3ª ed.)'),
+          elTabelaManual(['Tempo', 'Cor', 'Glória', 'Aleluia'], [
+            ['Comum', 'Verde', 'Sim', 'Sim'],
+            ['Advento', 'Roxo', 'Não', 'Sim'],
+            ['Quaresma', 'Roxo', 'Não', 'Não*'],
+            ['Natal / Páscoa', 'Branco', 'Sim', 'Sim']
+          ]),
+          h('p', { class: 'bolso-nota' }, h('strong', null, 'Textos imutáveis: '), 'Santo, Cordeiro, Glória e Salmo seguem o Missal oficial. *Na Quaresma: "Louvor e glória a ti, Senhor".'))),
+
+      h('div', { class: 'bolso-cols' },
+        h('div', { class: 'bolso-bloco' },
+          h('h5', null, '✏️ Marcas Rápidas no Banco'),
+          elTabelaManual(['Digite', 'Resultado no slide / cifra'], [
+            ['Linha vazia  |  _', 'Novo slide  |  Linha em branco no mesmo slide'],
+            ['*linha  |  {trecho}', 'Negrito (refrão/povo)  |  Destaque colorido'],
+            ['# título  |  > padre', 'Título no topo  |  Fala do padre (itálico)'],
+            ['---  |  ✨ Limpar', 'Slide preto (pausa)  |  Limpa cifra do CifraClub']
+          ], true)),
+        h('div', { class: 'bolso-bloco' },
+          h('h5', null, '👥 Banco em 3 Abas & Permissões'),
+          h('ul', null,
+            h('li', null, h('strong', null, '3 Abas: '), '🎵 Músicas · 🎶 Melodias (Salmo/Aclamação) · 📜 Fixas (sem cifra).'),
+            h('li', null, h('strong', null, 'Visitante (sem login): '), 'vê tudo, baixa .pptx/cifras e usa Seguir ao vivo.'),
+            h('li', null, h('strong', null, 'Músico aprovado: '), 'cria suas missas, duplica roteiros e projeta em salas livres.'),
+            h('li', null, h('strong', null, 'Coord. / Admin: '), 'edita ★ Oficiais e Ajustes; Admin aprova contas e assume telão.')))),
+
+      h('footer', { class: 'bolso-foot' },
+        h('span', null, parNm + (parSub ? (' · ' + parSub) : '')),
+        h('span', null, 'Dúvidas? Abra Como usar → Dúvidas rápidas ou Tour Guiado')));
 
     return h('div', { class: 'bolso-grid' }, faceFrente, faceVerso);
   }
@@ -9232,9 +9295,12 @@
     };
     desenharFaq();
 
+    const faqSearchBar = h('div', { class: 'help-search-strip' },
+      h('span', { class: 'help-search-ico', 'aria-hidden': 'true' }, '🔍'),
+      h('input', { type: 'search', class: 'faq-busca', 'aria-label': 'Buscar dúvida rápida', placeholder: 'Buscar dúvida rápida (ex.: HDMI, telão, PIN, capo, Wi-Fi, aclamação, salmo)…', oninput: function (e) { faqBusca = e.target.value; desenharFaq(); } }));
+
     const faqCol = h('section', { class: 'help-col-faq' },
       h('h3', { class: 'help-sec-tit' }, 'Dúvidas rápidas'),
-      h('input', { type: 'search', class: 'faq-busca', placeholder: 'Buscar dúvida (ex.: HDMI, telão, PIN, capo, Wi-Fi, aclamação)…', oninput: function (e) { faqBusca = e.target.value; desenharFaq(); } }),
       faqLista);
 
     const manCol = h('aside', { class: 'help-col-man' },
@@ -9267,6 +9333,7 @@
         h('div', { class: 'help-hero-acoes' },
           h('button', { class: 'bt primario', type: 'button', onclick: function () { iniciarTourGuiado('completo'); } }, '▶ Iniciar Tour Completo'),
           h('button', { class: 'bt', type: 'button', title: 'Abre o Modo Palco ao vivo e explica Telão sem fio, HDMI, Banda, Pedal e Canto extra', onclick: function () { iniciarTourGuiado('palco'); } }, '🎬 Tour Modo Palco & Telão'))),
+      faqSearchBar,
       h('div', { class: 'help-split' }, faqCol, manCol),
       h('div', { class: 'help-guia-head' },
         h('h3', { class: 'help-sec-tit' }, 'Guia Passo a Passo Ilustrado'),

@@ -136,7 +136,11 @@ Sistema web completo (PWA) para **montagem de slides litúrgicos (`.pptx`)**, **
 
 ## 📝 Histórico de Versões
 
-- **v1.0 (Polimento Completo de Lançamento):** **Scroll independente da Prévia + Botão Compartilhar na grade + Caderno `.html` offline editorial + Banco/Liturgia/Como usar v1.0 + todas as 13 ilustrações SVG redesenhadas**:
+- **v1.0 (Ajuste Fino — Como usar, PDFs dos Manuais & Guia de Bolso):**
+  - *Como usar:* corrigido o bug de altura gigante na busca de dúvidas (`flex-basis: 260px` em coluna) e movida a busca para uma **faixa estreita limpa** logo acima de *Dúvidas rápidas* e *Manuais e Materiais*.
+  - *Impressão / PDF sem páginas em branco:* corrigido o motor `@media print` (removendo `display: flex` e `break-inside: avoid` em blocos grandes de `.man-bloco` que empurravam a Seção 1 para a página 2 e geravam folhas em branco no Manual Completo, Manual Visual, Passo a Passo e Liturgia).
+  - *Novo Guia de Bolso (Frente e Verso — 2 páginas A4 exatas):* redesenhado com brasão da paróquia, Checklist de 5 min antes da missa, comparativo Sem Fio vs. Cabo HDMI, destaques da v1.0, tabela de atalhos/pedal, quadro **🚨 SOS de Emergência no Meio da Missa**, Banda sem cadastro + Caderno A4, Liturgia relâmpago (Missal 3ª ed.), Marcas do Banco e Permissões.
+- **v1.0 (Polimento de Lançamento):** **Scroll independente da Prévia + Botão Compartilhar na grade + Caderno `.html` offline editorial + Banco/Liturgia/Como usar v1.0 + todas as 13 ilustrações SVG redesenhadas**:
   - *Prévia da Missa (`.col-telao`):* scroll independente na coluna direita para navegar nas miniaturas dos slides sem depender da rolagem da esquerda, botões compactos e inclusão do 6º botão (`🔗 Compartilhar`) completando a grade 2×3 abaixo de *Modo Palco*.
   - *Caderno de Cifras `.html` offline (`js/core.js`):* folha A4 editorial branca sobre fundo `#F7F6F2`, cabeçalho centralizado com brasão, índice em 2 colunas, botões `6px` e modo escuro grafite.
   - *Banco, Liturgia e Como usar:* Banco com barra superior full-width (`.banco-top`) acima das 2 colunas; Liturgia com cabeçalho editorial limpo; Como usar com Hero Card + grade 2 colunas (*Dúvidas rápidas* à esquerda e *Manuais e Materiais* à direita) e **todas as 13 ilustrações vetoriais (SVGs)** redesenhadas para o visual `v1.0`.
