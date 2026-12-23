@@ -130,12 +130,16 @@ Sistema web completo (PWA) para **montagem de slides litúrgicos (`.pptx`)**, **
 3. Em **Firebase Console → Firestore Database → Regras**, cole o conteúdo de `firestore.rules` e clique em **Publicar**.
 
 ### 3. Backup Automático (opcional)
-- Adicione a secret `FIREBASE_SERVICE_ACCOUNT` (JSON da conta de serviço do Firebase) em **Settings → Secrets and variables → Actions**. O workflow `.github/workflows/backup.yml` salva automaticamente um snapshot JSON das coleções `itens`, `missas`, `config` e `usuarios`.
+- Adicione a secret `FIREBASE_SERVICE_ACCOUNT` (JSON da conta de serviço do Firebase) em **Settings → Secrets and variables → Actions**. O workflow `.github/workflows/backup.yml` exporta semanalmente um snapshot JSON das coleções `itens`, `missas` (sem `pinHash`), `imagens` e `config/geral` (nunca expõe `usuarios` nem `config/seguranca`), salvo como artefato do GitHub Actions por 90 dias.
 
 ---
 
 ## 📝 Histórico de Versões
 
+- **v1.0 (Auditoria Completa — C1–C7, I1–I11 e M1–M9):**
+  - *Segurança & Estabilidade (C1–C7):* fim do PIN do Coordenador e da auto-promoção a Admin (`firestore.rules` + `js/app.js`), Telão com `serverTimestamp()` e medição monotônica de 90s imune a relógio errado, adoção automática de código entre dois telões na mesma sala + economia de leituras (15s), rascunho local de missas com recuperação e alerta ao fechar, navegação com `pushState`/`popstate` (botão Voltar seguro com confirmação ao vivo) e backup completo de imagens + artefato seguro no GitHub Actions.
+  - *Confiabilidade & UX (I1–I11):* resolução de conflitos simultâneos ao editar músicas no Banco (`runTransaction`), remoção do PIN frágil de missa (mantendo leitura de docs antigos), alerta de texto longo estourado em *Montar missa* e *Banco*, correção do filtro de *Missas anteriores*, limpeza de `avisos` em *Usar de base*, separação de último uso vs. missa futura programada (contando só partes ativas), abertura automática na próxima missa agendada, destaque visual do botão *Aplicar* no guia litúrgico, bloqueio antecipado para visitante/pendente, aviso ao apagar música usada em missas futuras e limpeza inteligente de hífens de cifra.
+  - *Polimentos (M1–M9):* retomada de transmissão ao recarregar no Modo Palco, busca rápida `🔍` no celular, focus trap nos modais e suporte a `Enter`/`Espaço` em botões focados no Palco, cache offline de JSZip/Firebase/Fontes no `sw.js`, área de toque ≥44 px no celular em *Montar missa*, remoção de `signInWithRedirect`, lista ampliada de nomes próprios em `nomeBonito`, correção do `README.md` e fórmula completa do Lecionário na Aclamação da Quaresma.
 - **v1.0 (Modo Palco com Roteiro ocultável, barra compacta da cifra, Editor Amplo no Banco e Documentação/Tour 100% sincronizados):**
   - *Modo Palco:* painel **📋 Roteiro** agora começa oculto no desktop (dando largura máxima à cifra) e abre/fecha pelo botão `📋 Roteiro` na barra superior (ou atalho `L`); barra de controles da cifra compactada em 1 linha (`26px`, `A−/A+` agrupado, `C1–C7`, `▶` auto-rolagem, `🎧`, `✎`, `↑`).
   - *Banco de Músicas (Editor Amplo):* `Título`, `Parte`, `★ Oficial`, `Duplicar`, `Apagar` e `Salvar` sobem para uma única barra no topo; abas `Slides | Cifra` integradas às ferramentas na mesma linha; **Tempos litúrgicos, Observações e Link** recolhidos numa faixa resumo (`🏷️ Tempos, obs. e link`) que expande ao clicar — liberando quase toda a altura da tela para editar letra/cifra e prévia lado a lado sem precisar rolar.

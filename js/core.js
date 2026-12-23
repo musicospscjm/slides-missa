@@ -761,7 +761,20 @@
     if (s === s.toLocaleUpperCase('pt-BR')) {
       s = s.toLocaleLowerCase('pt-BR');
       s = s.charAt(0).toLocaleUpperCase('pt-BR') + s.slice(1);
-      const proprios = ['Deus', 'Senhor', 'Jesus', 'Cristo', 'Maria', 'Pai', 'Filho', 'Espírito Santo', 'Igreja', 'Virgem', 'Nossa Senhora', 'José', 'Trindade', 'Cordeiro'];
+      const proprios = [
+        'Sagrados Corações', 'Espírito Santo', 'Nossa Senhora', 'Judas Tadeu', 'João Batista',
+        'Deus', 'Senhor', 'Jesus', 'Cristo', 'Maria', 'Pai', 'Filho', 'Espírito', 'Igreja',
+        'Virgem', 'José', 'Trindade', 'Cordeiro', 'Salvador', 'Redentor', 'Messias', 'Emanuel',
+        'Javé', 'Yahweh', 'Jerusalém', 'Galileia', 'Belém', 'Nazaré', 'Israel', 'Sião', 'Jordão',
+        'Sinai', 'Calvário', 'Gólgota', 'Tabor', 'Emaús', 'Betânia', 'Cafarnaum', 'Judeia',
+        'Samaria', 'Egito', 'Babilônia', 'Roma', 'Páscoa', 'Natal', 'Pentecostes', 'Advento',
+        'Quaresma', 'Eucaristia', 'Evangelho', 'Bíblia', 'Aleluia', 'Hosana', 'Amém',
+        'Pedro', 'Paulo', 'João', 'Tiago', 'Mateus', 'Marcos', 'Lucas', 'Davi', 'Abraão',
+        'Moisés', 'Elias', 'Isaías', 'Gabriel', 'Miguel', 'Rafael', 'Imaculada', 'Aparecida',
+        'Fátima', 'Guadalupe', 'Lourdes', 'Francisco', 'Antônio', 'Teresinha', 'Rita', 'Bento',
+        'Agostinho', 'Expedito', 'Sebastião', 'Jorge', 'Clara', 'Lúcia', 'Mônica', 'Helena',
+        'Ana', 'Joaquim'
+      ];
       proprios.forEach(function (p) {
         s = s.replace(new RegExp('(^|[^\\p{L}])' + p.toLocaleLowerCase('pt-BR') + '(?![\\p{L}])', 'gu'), function (m, a) { return a + p; });
       });
@@ -1228,6 +1241,43 @@
     const textoFinal = limpas.join('\n');
     return { texto: textoFinal, tom: tomDetectado || detectarTom(textoFinal) || '' };
   }
+  /** I11: junta sílabas separadas por hífen + espaço em cifras ("Alelu- ia" → "Aleluia") sem mexer em hífens reais ("dai-nos", "Pai-Nosso") */
+  function limparHifensLetra(txt) {
+    let s = String(txt == null ? '' : txt);
+    let ant = '';
+    let guard = 0;
+    while (s !== ant && guard++ < 8) {
+      ant = s;
+      s = s.replace(/([A-Za-zÀ-ÿ])-(?:\s+)([A-Za-zÀ-ÿ])/g, '$1$2');
+      s = s.replace(/([A-Za-zÀ-ÿ])(?:\s+)-([A-Za-zÀ-ÿ])/g, '$1$2');
+    }
+    return s;
+  }
+
+  /** I11: detecta hífens duvidosos sem espaço (ex.: "ALELU-IA", "PIEDA-A-DE") e devolve sugestões sem alterar palavras válidas do português */
+  function detectarHifensDuvidosos(txt) {
+    const s = String(txt == null ? '' : txt);
+    const reEnclise = /-(?:me|te|se|nos|vos|o|a|os|as|lo|la|los|las|no|na|nos|nas|lhe|lhes)$/i;
+    const reCompostoValido = /^(?:pai-nosso|ave-maria|salve-rainha|bem-vindo|bem-vinda|bem-vindos|bem-vindas|bem-aventurad[oa]s?|bem-estar|todo-poderoso|toda-poderosa|guarda-|porta-|contra-|sobre-|super-|sub-|pr[eé]-|p[oó]s-|ex-|vice-|auto-|semi-|rec[eé]m-|gr[aã]o-|s[aã]o-|santo-|santa-|segunda-feira|ter[çc]a-feira|quarta-feira|quinta-feira|sexta-feira|arco-[ií]ris|beija-flor|dia-a-dia|meio-dia|meia-noite|obra-prima|deus-conosco|p[aã]o-nosso|al[eé]m-|aqu[eé]m-)/i;
+    const vistos = {};
+    const lista = [];
+    const rePal = /\b([A-Za-zÀ-ÿ]+(?:-[A-Za-zÀ-ÿ]+)+)\b/g;
+    let m;
+    while ((m = rePal.exec(s)) !== null) {
+      const orig = m[1];
+      const chave = orig.toLowerCase();
+      if (vistos[chave]) continue;
+      if (reEnclise.test(orig) || reCompostoValido.test(orig)) continue;
+      let sug = orig.replace(/([A-Za-zÀ-ÿ])-(?:\1)-?/gi, '$1');
+      sug = sug.replace(/-/g, '');
+      if (sug && sug.toLowerCase() !== chave) {
+        vistos[chave] = true;
+        lista.push({ original: orig, sugestao: sug });
+      }
+    }
+    return lista;
+  }
+
   function extrairLetraDaCifra(cifra) {
     const limpa = limparCifraCifraClub(cifra).texto || String(cifra || '').replace(/\r\n?/g, '\n');
     const linhas = limpa.split('\n');
@@ -1279,7 +1329,7 @@
         continue;
       }
       let txt = a.tipo === 'inline' ? l.replace(RE_INLINE_AC, '') : l;
-      txt = txt.replace(/\s+/g, ' ').trim();
+      txt = limparHifensLetra(txt).replace(/\s+/g, ' ').trim();
       if (!txt) continue;
       if (!atual) atual = { refrao: emRefrao, linhas: [], porSecao: ultimoTipo === 'secao' };
       atual.linhas.push(txt);
@@ -1482,7 +1532,7 @@
         continue;
       }
       let txt = a.tipo === 'inline' ? l.replace(RE_INLINE_AC, '') : l;
-      txt = txt.replace(/\s+/g, ' ').trim();
+      txt = limparHifensLetra(txt).replace(/\s+/g, ' ').trim();
       if (!txt) continue;
       out.push(txt);
     }
@@ -1859,7 +1909,7 @@
     TOMS_MAIORES: TOMS_MAIORES, TOMS_MENORES: TOMS_MENORES, COR_PRINT: COR_PRINT,
     parseTom: parseTom, canonizarTom: canonizarTom, escalaParaTom: escalaParaTom, semitonsEntre: semitonsEntre,
     deslocarTom: deslocarTom, tonsDoMesmoModo: tonsDoMesmoModo, analisarLinhaCifra: analisarLinhaCifra,
-    limparTextoCifra: limparTextoCifra, limparCifraCifraClub: limparCifraCifraClub, transporCifra: transporCifra, detectarTom: detectarTom, extrairLetraDaCifra: extrairLetraDaCifra,
+    limparTextoCifra: limparTextoCifra, limparCifraCifraClub: limparCifraCifraClub, transporCifra: transporCifra, detectarTom: detectarTom, limparHifensLetra: limparHifensLetra, detectarHifensDuvidosos: detectarHifensDuvidosos, extrairLetraDaCifra: extrairLetraDaCifra,
     quebrarCifraPorLargura: quebrarCifraPorLargura, cifraParaSoLetra: cifraParaSoLetra, gerarTxtCifras: gerarTxtCifras, gerarDocxCifras: gerarDocxCifras, gerarHtmlCifras: gerarHtmlCifras
   };
 });
