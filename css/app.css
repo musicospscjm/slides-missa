@@ -6136,3 +6136,375 @@ body.modo-mobile .barra-fixa {
     border-left-color: var(--imp-cor, #1E6046) !important;
   }
 }
+
+
+/* ============================================================================
+   ATUALIZAÇÃO V1.0 — MODO PALCO EDITORIAL EM 3 COLUNAS (ROTEIRO | CIFRA | TELÃO)
+   - Trava scroll da página de fundo (.palco-aberto): FIM da barra fantasma à direita!
+   - Topo super enxuto (← Sair à esquerda, 4 botões à direita, nunca corta nada)
+   - Roteiro em coluna dedicada de altura total (vê 10–14 cantos de uma vez!)
+   - Controles ao vivo (Espera, Tela preta, Aviso, Pedal) agrupados sob a prévia
+   ============================================================================ */
+
+html.palco-aberto,
+body.palco-aberto {
+  overflow: hidden !important;
+  height: 100% !important;
+  max-height: 100vh !important;
+  max-height: 100dvh !important;
+}
+
+.palco {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--papel);
+  color: var(--tinta);
+}
+
+/* ── 1) Cabeçalho enxuto em 1 linha limpa (nunca corta Sair nem encavala botões) ── */
+.palco-topo {
+  flex: none;
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) 16px 8px;
+  background: var(--folha);
+  border-bottom: 1px solid var(--linha);
+  box-shadow: none;
+}
+.palco-topo::before {
+  height: 2px;
+}
+.palco-tit {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  flex: 1 1 auto;
+  margin-right: 0;
+}
+.palco-tit strong {
+  font: 700 1.15rem/1.15 var(--f-titulo);
+  color: var(--tinta);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: none;
+  min-width: 0;
+}
+.bt-palco-sair {
+  flex: none;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.palco-relogio {
+  flex: none;
+  font: 600 12.5px/1 var(--f-mono);
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: var(--campo-bg);
+  border: 1px solid var(--linha);
+  color: var(--apagado);
+}
+.palco-sala-tag {
+  flex: none;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 4px;
+}
+.palco-ctrl {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  overflow: visible;
+}
+.palco-ctrl .bt {
+  height: 32px;
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 12.5px;
+  border-radius: var(--raio);
+}
+
+/* ── 2) Workspace Desktop em 3 colunas: [Roteiro 262px] | [Cifra 1fr] | [Telão 360px] ── */
+.palco-corpo {
+  flex: 1 1 0%;
+  min-height: 0;
+  height: 0;
+  display: grid;
+  grid-template-columns: 262px minmax(0, 1fr) minmax(320px, 376px);
+  gap: 14px;
+  padding: 12px 14px 12px;
+  overflow: hidden;
+  align-items: stretch;
+}
+
+.palco.so-cifra .palco-corpo {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+.palco.so-cifra .palco-roteiro,
+.palco.so-cifra .palco-dir {
+  display: none !important;
+}
+
+/* Coluna Esquerda: Roteiro em altura total com rolagem própria */
+.palco .palco-roteiro {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--folha);
+  border: 1px solid var(--linha);
+  border-radius: 10px;
+  box-shadow: var(--sombra-card);
+}
+.palco .palco-rot-cab {
+  flex: none;
+  position: static;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 10px 12px;
+  background: var(--folha);
+  border-bottom: 1px solid var(--linha);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  color: var(--apagado);
+}
+.palco-rot-acoes {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.palco-rot-acoes .bt.mini {
+  min-height: 26px;
+  height: 26px;
+  padding: 0 7px;
+  font-size: 11.5px;
+}
+.palco-rot-lista {
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.palco .palco-rot-item {
+  padding: 9px 12px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--linha);
+}
+.palco .palco-rot-txt small {
+  font-size: 10px;
+  letter-spacing: .05em;
+}
+.palco .palco-rot-txt span {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--tinta);
+}
+.palco .palco-rot-tom {
+  border-radius: 4px;
+  font-family: var(--f-mono);
+  font-size: 11px;
+  padding: 1px 6px;
+}
+
+/* Coluna Central: Cifra limpa e espaçosa */
+.palco .palco-cifra {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--folha);
+  border: 1px solid var(--linha);
+  border-radius: 10px;
+  box-shadow: var(--sombra-card);
+}
+.palco .palco-cifra-cab {
+  flex: none;
+  padding: 11px 16px;
+  gap: 8px 12px;
+  background: var(--folha);
+  border-bottom: 1px solid var(--linha);
+}
+.palco .palco-cifra-corpo {
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px 20px 64px;
+}
+
+/* Coluna Direita: Telão NO AR + Controles ao vivo + Próximo slide (sem barra fantasma!) */
+.palco-dir {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.palco .palco-card {
+  padding: 11px 12px;
+  gap: 8px;
+  background: var(--folha);
+  border: 1px solid var(--linha);
+  border-radius: 10px;
+  box-shadow: var(--sombra-card);
+  flex: none;
+}
+.palco .palco-card-cab {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  min-height: 20px;
+}
+.palco .palco-badge-ar {
+  border-radius: 4px;
+  font-size: 10.5px;
+  padding: 2px 7px;
+}
+.palco .palco-slide-atual {
+  width: 100%;
+  flex: none;
+}
+.palco .palco-slide-atual .slide {
+  border: 1px solid #262626;
+  border-radius: var(--raio);
+}
+.palco .palco-nav-bts {
+  display: grid;
+  grid-template-columns: 1fr 1.35fr;
+  gap: 7px;
+}
+.palco .palco-nav-bts .bt {
+  min-height: 38px;
+  height: 38px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+/* Grade limpa 2×2 dos controles de projeção (Espera, Preta, Aviso, Pedal) */
+.palco-vivo-bts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--linha);
+}
+.palco-vivo-bts .bt {
+  width: 100%;
+  min-height: 31px;
+  height: 31px;
+  padding: 0 8px;
+  font-size: 12px;
+  justify-content: center;
+}
+
+.palco .palco-prox-wrap {
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 10px;
+}
+.palco .palco-prox-info {
+  font-size: 12px;
+  line-height: 1.35;
+}
+.palco .palco-prox-info span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.palco .palco-dica {
+  font-size: 11px;
+  color: var(--apagado);
+  line-height: 1.3;
+  text-align: center;
+  padding: 2px 4px;
+}
+
+/* ── 3) Telas médias (760px a 1119px): 2 colunas (Cifra | Telão) + botão 📋 Roteiro ── */
+@media (max-width: 1119px) and (min-width: 760px) {
+  .bt-palco-rot { display: inline-flex !important; }
+  .palco-corpo {
+    grid-template-columns: minmax(0, 1fr) minmax(290px, 340px);
+  }
+  .palco-corpo > .palco-roteiro {
+    display: none !important;
+  }
+}
+
+/* ── 4) Celular (<= 759px): topo compacto + prévia no topo + cifra larga ── */
+@media (max-width: 759px) {
+  .bt-palco-rot { display: inline-flex !important; }
+  .palco-topo {
+    flex-wrap: wrap !important;
+    gap: 6px 8px;
+    padding: calc(6px + env(safe-area-inset-top, 0px)) 10px 7px;
+  }
+  .palco-tit {
+    width: 100%;
+    flex: 1 1 100%;
+  }
+  .palco-ctrl {
+    width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .palco-ctrl::-webkit-scrollbar { display: none; }
+  .palco-ctrl .bt-so-desktop { display: none !important; }
+  .palco-corpo {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 8px;
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+  .palco-corpo > .palco-roteiro,
+  .palco-card-prox,
+  .palco-dica {
+    display: none !important;
+  }
+  .palco-dir {
+    order: -1;
+    height: auto;
+    overflow: visible;
+  }
+  .palco-card-ar {
+    display: grid;
+    grid-template-columns: 104px minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    gap: 6px 8px;
+    padding: 8px 10px;
+  }
+  .palco-card-ar .palco-card-cab { grid-column: 1 / -1; }
+  .palco-card-ar .palco-nav-bts { grid-template-columns: 1fr 1.25fr; align-self: center; }
+  .palco-card-ar .palco-nav-bts .bt { min-height: 44px; height: 44px; }
+  .palco-vivo-bts {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(3, 1fr);
+    padding-top: 6px;
+  }
+  .palco-vivo-bts .bt-so-desktop { display: none !important; }
+}

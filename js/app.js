@@ -2683,6 +2683,8 @@
       window.removeEventListener('resize', aoResizeCaderno);
       document.removeEventListener('keydown', aoTeclaCaderno, true);
       raiz.remove();
+      document.documentElement.classList.remove('palco-aberto');
+      document.body.classList.remove('palco-aberto');
       cadernoAtivo = null;
       if (quemTinhaFoco && quemTinhaFoco.focus && document.contains(quemTinhaFoco)) {
         try { quemTinhaFoco.focus({ preventScroll: true }); } catch (e) { quemTinhaFoco.focus(); }
@@ -2943,6 +2945,8 @@
     document.addEventListener('keydown', aoTeclaCaderno, true);
 
     desenhar();
+    document.documentElement.classList.add('palco-aberto');
+    document.body.classList.add('palco-aberto');
     document.body.appendChild(raiz);
     cadernoAtivo = { fechar: fechar };
   }
@@ -3545,7 +3549,7 @@
     const el = h('div', { class: 'palco', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Modo Palco' });
     const elRelogio = h('span', { class: 'palco-relogio' });
     const elDotTelao = h('span', { class: 'palco-dot' });
-    const btTelao = h('button', { id: 'p-bt-telao', class: 'bt bt-so-desktop', type: 'button', title: 'Abre uma janela limpa no mesmo computador para arrastar ao projetor (Tela 2)', onclick: function (e) { e.currentTarget.blur(); abrirTelao(); } }, elDotTelao, h('span', { id: 'p-telao-txt' }, 'Tela 2 (HDMI)'));
+    const btTelao = h('button', { id: 'p-bt-telao', class: 'bt bt-so-desktop', type: 'button', title: 'Abre uma janela limpa no mesmo computador para arrastar ao projetor (Tela 2 HDMI)', onclick: function (e) { e.currentTarget.blur(); abrirTelao(); } }, elDotTelao, h('span', { id: 'p-telao-txt' }, 'HDMI'));
 
     const podeRemoto = Dados.modo === 'firebase' && !!Dados.fb;
     const elSalaTag = h('span', { class: 'palco-sala-tag' }, 'Local · Ensaio');
@@ -3563,7 +3567,7 @@
     const btEspera = h('button', { id: 'p-bt-espera', class: 'bt', type: 'button', title: 'Exibe o brasão da paróquia no telão antes/depois da missa (atalho: W)', onclick: function (e) { e.currentTarget.blur(); alternarEspera(); } }, 'Espera (W)');
     const btAlerta = h('button', { id: 'p-bt-alerta', class: 'bt', type: 'button', title: 'Envia um aviso discreto no rodapé do telão sem sair do slide atual', onclick: function (e) { e.currentTarget.blur(); abrirModalAlertaPalco(); } }, 'Aviso');
     const btPreto = h('button', { id: 'p-bt-preto', class: 'bt', type: 'button', title: 'Deixa o telão todo preto sem perder o slide atual (atalho: B)', onclick: function (e) { e.currentTarget.blur(); alternarBlackout(); } }, 'Tela preta (B)');
-    const btPe = h('button', { id: 'p-bt-pe', class: 'bt bt-so-desktop', type: 'button', title: 'Ativa o controle pelo pé (mouse ou pedal): clique esquerdo avança, direito volta (atalho: M)', onclick: function (e) { e.currentTarget.blur(); alternarMousePe(); } }, 'Modo Pedal (M)');
+    const btPe = h('button', { id: 'p-bt-pe', class: 'bt bt-so-desktop', type: 'button', title: 'Ativa o controle pelo pé (mouse ou pedal): clique esquerdo avança, direito volta (atalho: M)', onclick: function (e) { e.currentTarget.blur(); alternarMousePe(); } }, 'Pedal (M)');
     const btSoCifra = h('button', { id: 'p-bt-socifra', class: 'bt' + (st.soCifra ? ' ativo' : ''), type: 'button', title: 'Oculta o painel de slides para a banda ver a cifra em tela inteira (atalho: C)', onclick: function (e) { e.currentTarget.blur(); alternarSoCifra(); } }, 'Só cifra');
     const btRotMob = h('button', { id: 'p-bt-rot-mob', class: 'bt bt-palco-rot', type: 'button', title: 'Pular para qualquer música ou parte da missa', onclick: function (e) { e.currentTarget.blur(); abrirRoteiroMobile(); } }, '📋 Roteiro');
     const btTemaPalco = h('button', { class: 'bt', type: 'button', title: 'Alternar entre Modo Claro e Modo Escuro', onclick: function (e) {
@@ -3571,7 +3575,7 @@
       alternarTema();
       btTemaPalco.textContent = temaEfetivo() === 'dark' ? '☀️' : '🌙';
     } }, temaEfetivo() === 'dark' ? '☀️' : '🌙');
-    const btSair = h('button', { class: 'bt quieto', type: 'button', onclick: function () { fechar(); } }, 'Sair (Esc)');
+    const btSair = h('button', { class: 'bt mini bt-palco-sair', type: 'button', title: 'Sair do Modo Palco (atalho: Esc)', onclick: function () { fechar(); } }, '← Sair');
 
     const elAvisoVivo = h('div', { class: 'palco-aviso-vivo oculto' });
     const elCifraCab = h('div', { class: 'palco-cifra-cab' });
@@ -3599,22 +3603,23 @@
     }, { passive: true });
 
     el.appendChild(h('header', { class: 'palco-topo' },
-      h('div', { class: 'palco-tit' }, h('strong', null, m.titulo || 'Missa'), elSalaTag, elRelogio),
-      h('div', { class: 'palco-ctrl' }, btRotMob, btSoCifra, btTx, btLinkTx, btSeguir, btEspera, btAlerta, btPreto, btTelao, btPe, btTemaPalco, btSair)));
+      h('div', { class: 'palco-tit' }, btSair, h('strong', null, m.titulo || 'Missa'), elSalaTag, elRelogio),
+      h('div', { class: 'palco-ctrl' }, btRotMob, btTx, btLinkTx, btSeguir, btTelao, btTemaPalco)));
     el.appendChild(elAvisoVivo);
 
     el.appendChild(h('div', { class: 'palco-corpo' },
+      elRoteiro,
       h('section', { class: 'palco-cifra', 'aria-label': 'Cifra da música atual' }, elCifraCab, elCifraCorpo),
       h('aside', { class: 'palco-dir', 'aria-label': 'Controle dos slides' },
         h('div', { class: 'palco-card palco-card-ar' },
           h('div', { class: 'palco-card-cab' }, elBadgeAr, elContAr),
           elSlideAtualBox,
-          h('div', { class: 'palco-nav-bts' }, btAnt, btProx)),
+          h('div', { class: 'palco-nav-bts' }, btAnt, btProx),
+          h('div', { class: 'palco-vivo-bts' }, btEspera, btPreto, btAlerta, btPe)),
         h('div', { class: 'palco-card palco-card-prox' },
           h('div', { class: 'palco-card-cab' }, h('span', null, 'Próximo slide')),
           elProxSlide),
-        elRoteiro,
-        h('div', { class: 'palco-dica' }, '→ / Espaço / PgDn: Próximo · ← / PgUp: Voltar · B: Tela preta · R: Rolar cifra · M: Modo Pedal'))));
+        h('div', { class: 'palco-dica' }, '← / → ou Espaço: Slides · W: Espera · B: Preta · C: Só cifra · R: Rolar'))));
 
     // Camada de captura para o Modo Pedal
     const capaPe = h('div', { class: 'palco-pe-capa oculto' },
@@ -3652,7 +3657,7 @@
       const aberto = !!(st.winTelao && !st.winTelao.closed);
       elDotTelao.classList.toggle('on', aberto);
       const t = $('#p-telao-txt', btTelao);
-      if (t) t.textContent = aberto ? 'Tela 2 ativa' : 'Tela 2 (HDMI)';
+      if (t) t.textContent = aberto ? 'HDMI ativo' : 'HDMI';
       btTelao.classList.toggle('ativo', aberto);
     };
 
@@ -4334,6 +4339,8 @@
       }
       ferr.appendChild(h('button', { class: 'bt mini', type: 'button', title: 'Diminuir letra da cifra', onclick: function (e) { e.currentTarget.blur(); op.fs = Math.max(11, fsEfetivo - 1); salvarOp(); desenharCifraPalco(false); } }, 'A−'));
       ferr.appendChild(h('button', { class: 'bt mini', type: 'button', title: 'Aumentar letra da cifra', onclick: function (e) { e.currentTarget.blur(); op.fs = Math.min(26, fsEfetivo + 1); salvarOp(); desenharCifraPalco(false); } }, 'A+'));
+      btSoCifra.className = 'bt mini' + (st.soCifra ? ' ativo' : '');
+      ferr.appendChild(btSoCifra);
       if (temCifra) {
         ferr.appendChild(h('button', { class: 'bt mini' + (op.colunas === 2 ? ' ativo' : ''), type: 'button', title: 'Exibir cifra em 2 colunas para caber sem rolar', onclick: function (e) { e.currentTarget.blur(); op.colunas = op.colunas === 2 ? 1 : 2; salvarOp(); desenharCifraPalco(false); } }, op.colunas === 2 ? '1 col' : '2 col'));
         const lblVel = h('span', { class: 'palco-vel', title: 'Velocidade da rolagem (1 a 5)' }, (op.vel || 2) + 'x');
@@ -4537,6 +4544,7 @@
             desenharRoteiroPalco();
           } }, st.soMusicas ? '♪ Só músicas ✓' : '♪ Só músicas'))));
       const cur = montada[st.idx];
+      const listaEl = h('div', { class: 'palco-rot-lista' });
       listaRoteiro.forEach(function (reg) {
         if (st.soMusicas && (reg.k === 'titulo' || reg.k === 'preces' || reg.k === 'avisos' || ehParteFixaSemCifra(reg.k))) return;
         const ativa = cur && cur.parte === reg.k;
@@ -4555,11 +4563,12 @@
           h('div', { class: 'palco-rot-meta' },
             tom ? h('span', { class: 'palco-rot-tom' }, tom) : null,
             h('span', null, reg.count + ' sl')));
-        elRoteiro.appendChild(bt);
+        listaEl.appendChild(bt);
         if (ativa && bt.scrollIntoView) {
           setTimeout(function () { try { bt.scrollIntoView({ block: 'nearest' }); } catch (e) { /* ok */ } }, 0);
         }
       });
+      elRoteiro.appendChild(listaEl);
     };
 
     const atualizarTelaPalco = function () {
@@ -4708,6 +4717,8 @@
       try { if (st.winTelao && !st.winTelao.closed) st.winTelao.close(); } catch (e) { /* ok */ }
       el.remove();
       capaPe.remove();
+      document.documentElement.classList.remove('palco-aberto');
+      document.body.classList.remove('palco-aberto');
       palcoAtivo = null;
       if (S.aba === 'montar') { desenharRoteiro(); selecionarSlide(S.slideSel); }
     };
@@ -4715,6 +4726,8 @@
     const aoResizePalco = adia(function () { if (palcoAtivo) desenharCifraPalco(false); }, 140);
     window.addEventListener('resize', aoResizePalco);
     document.addEventListener('keydown', aoTecla, true);
+    document.documentElement.classList.add('palco-aberto');
+    document.body.classList.add('palco-aberto');
     document.body.appendChild(el);
     document.body.appendChild(capaPe);
     palcoAtivo = { fechar: fechar, irSlide: irSlide, abrirTelao: abrirTelao };

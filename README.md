@@ -136,6 +136,10 @@ Sistema web completo (PWA) para **montagem de slides litúrgicos (`.pptx`)**, **
 
 ## 📝 Histórico de Versões
 
+- **v1.0 (Novo Modo Palco em 3 Colunas):**
+  - *Layout profissional em 3 colunas no desktop (`>= 1120px`):* **Roteiro** ganha coluna própria de altura total à esquerda (mostrando 10–14 cantos de uma vez com `+ Canto extra` e `♪ Só músicas`), **Cifra** fica livre no centro (com `Só cifra` junto aos controles de leitura) e **Telão ao Vivo + Próximo Slide** ficam à direita.
+  - *Cabeçalho enxuto sem corte nem poluição:* `← Sair` fixo à esquerda e apenas os controles de conexão (`Transmitir Telão`, `Seguir ao vivo`, `HDMI`, `🌙`) à direita; os controles de projeção (`Espera W`, `Tela preta B`, `Aviso`, `Pedal M`) passam para uma grade compacta 2×2 logo abaixo da prévia.
+  - *Fim da barra de rolagem fantasma:* trava a rolagem da página de fundo (`.palco-aberto`) enquanto o Modo Palco ou o Caderno Editorial estão abertos.
 - **v1.0 (Guia Litúrgico Completo + Impressão Editorial A4):**
   - *Aba Liturgia e `GUIA_LIT` aprofundados e 100% fiéis à 3ª Edição Típica do Missal Romano (CNBB), IGMR, Sacrosanctum Concilium, Musicam Sacram e Doc. 79 CNBB:* detalhamento das 3 fórmulas do Ato Penitencial + Aspersão, fórmulas exatas da 3ª edição do Glória, Santo e das 3 Aclamações Memoriais, Doxologia/Grande Amém, Pai-Nosso, Rito da Paz e Fração do Pão (Cordeiro), Sequências obrigatórias/facultativas, 4 aclamações quaresmais do Lecionário, Aclamação à Palavra (refrão meditativo), **Hierarquia dos Cantos (1º, 2º e 3º Graus)**, **3 Critérios da CNBB** e tabela completa do **Ano Litúrgico** (com coluna de *Creio*, dias de semana/memórias, Tríduo Pascal e Finados/Exéquias).
   - *Impressão / PDF Editorial A4:* `imprimirGuiaLiturgia()` agora gera um documento editorial dedicado em `#area-impressao` (com brasão, seções numeradas `01`–`05`, grade compacta, tabela com cabeçalho repetível, `print-color-adjust: exact` e tipografia `Alegreya` + `Inter` — eliminando a impressão crua de tela web e polindo também os PDFs dos Manuais).
