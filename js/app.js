@@ -1431,7 +1431,7 @@
     return base;
   }
   function estilo() { return Object.assign({ max: 48, maiusc: true, evitarQuebra: 0, pretoEntre: true, pretoNoFim: false, corNosSlides: true, exigirPareamento: true, transicaoSuave: true, msgEspera: paroquia().nome || 'Paróquia Sagrados Corações de Jesus e Maria' }, Dados.config && Dados.config.estilo); }
-  const APP_VERSAO = 'v9.6';
+  const APP_VERSAO = 'v9.6.1';
   const PAROQUIA_PADRAO = {
     appNome: 'Slides da Missa',
     nome: 'Paróquia Sagrados Corações de Jesus e Maria',
@@ -7682,12 +7682,12 @@
       },
       {
         aba: 'montar', sel: '.col-roteiro > .linha-botoes', secao: 'Montar Missa',
-        titulo: '4. Minhas missas, Duplicar e Ocultar fixas',
-        texto: 'Cada missa pertence a quem criou — ninguém estraga o roteiro de outro ministério por engano.',
+        titulo: '4. Minhas missas, + Adicionar parte e 🔗 Compartilhar',
+        texto: 'Cada missa pertence a quem criou — mas você pode compartilhar o link único dela com toda a equipe:',
         itens: [
-          'Missas anteriores: alterne entre "Minhas missas" e "Todas".',
-          'Duplicar missa: cria sua cópia editável para outro horário em 1 clique.',
-          'Ocultar fixas: esconde orações já preenchidas para focar só nos cantos (salvo na sua conta).'
+          '🔗 Compartilhar: gera o link único desta missa (#missa/...) e o link direto p/ a banda abrir em Seguir ao vivo — funciona mesmo sem cadastro!',
+          '+ Adicionar parte: insere músicas adicionais ou partes fixas em qualquer posição do roteiro (com ↑ ↓ ✎ × só nesta missa).',
+          'Missas anteriores, Duplicar missa e Ocultar fixas (salvo na sua conta).'
         ]
       },
       {
@@ -7697,6 +7697,7 @@
         itens: [
           'Nas músicas: clique em Escolher… (vê selo ⏱ de uso recente), ajuste o tom (− / +) ou clique em ♪ para editar a cifra.',
           'No Salmo e Aclamação: clique em ✨ Formatar, aplique uma ♪ Melodia base e use "📄 + Estrofes (só p/ músico)" para ler no palco sem jogar no telão.',
+          'Precisa de mais uma música ou oração no meio da missa? Clique no "+" à direita de qualquer linha para escolher Música ou Parte fixa naquela posição.',
           'Em Avisos paroquiais: insira 🖼️ Imagens 16:9 (vão pro Telão e .pptx) ou clique em 📢 Puxar da semana.'
         ]
       },
@@ -7708,7 +7709,7 @@
           'Modo Palco: painel ao vivo (vamos abrir ele agora no próximo passo!).',
           'Baixar .pptx: apresentação pronta para PowerPoint ou Google Slides.',
           'Baixar cifras: novo Caderno com Índice, Capotraste, Observações, modo 🎤 Só letra (cantores), PDF, Word (.docx) e .html offline.',
-          'Copiar roteiro (enxuto p/ padre/liturgia) vs Resumo p/ ensaio (tons, obs e links no WhatsApp).'
+          'Copiar roteiro (enxuto p/ padre/liturgia) vs Resumo p/ ensaio (tons, obs, YouTube e já vai com o link único da missa no WhatsApp!).'
         ]
       }
     ];
@@ -7754,9 +7755,9 @@
         titulo: (soPalco ? '4. ' : '10. ') + 'Seguir ao vivo + Só cifra (C) para o resto da banda',
         texto: 'Os outros músicos (violão, teclado, baixo, cantores) não precisam passar slide nenhum:',
         itens: [
-          'Abram a mesma missa → Modo Palco → "Seguir ao vivo" (escolhe a sala).',
-          'Ativem "Só cifra" (atalho C) para esconder os slides e deixar a cifra em tela cheia.',
-          'Cada músico pode escolher seu próprio Capotraste (Capo 1–7) sem mudar o tom da missa dos outros!'
+          'Funciona MESMO SEM CADASTRO: basta abrir o link compartilhado da missa (#missa/.../seguir) ou clicar em "Seguir ao vivo".',
+          'Ativem "Só cifra" (atalho C) para tela cheia — no celular as linhas longas quebram automaticamente sem cortar a letra nem desalinhar acordes!',
+          'Cada músico escolhe seu próprio Capotraste (Capo 1–7) sem mudar o tom da missa dos outros.'
         ],
         dica: 'Conforme o operador avança os slides, a cifra e a estrofe destacada mudam juntas no aparelho de toda a banda.'
       },
@@ -8123,14 +8124,14 @@
         h('div', null,
           h('small', null, (pq.nome || PAROQUIA_PADRAO.nome) + (pq.subtitulo ? (' · ' + pq.subtitulo) : '')),
           h('h3', null, 'Manual Completo de Operação — ' + (pq.appNome || PAROQUIA_PADRAO.appNome) + ' (' + APP_VERSAO + ')'),
-          h('p', null, 'Guia definitivo para músicos, equipes de projeção, coordenadores e administradores: contas, Guia Litúrgico, Banco em 3 abas, Caderno de Cifras profissional (Índice, Capo, Observações, Só letra, Word/PDF/HTML offline), Modo Palco (+ Canto extra), Telão multi-salas (sem fio e HDMI) e solução de problemas.'),
+          h('p', null, 'Guia definitivo para músicos, equipes de projeção, coordenadores e administradores: primeiro acesso guiado, contas, Guia Litúrgico, partes adicionais em qualquer posição, link único por missa, Banco em 3 abas, Caderno de Cifras profissional, Modo Palco (+ Canto extra, quebra inteligente no celular), Telão multi-salas (sem fio e HDMI) e solução de problemas.'),
           h('div', { class: 'man-links' },
             h('span', null, 'Site oficial: ', h('a', { href: siteUrl, target: '_blank', rel: 'noopener' }, siteUrl)),
             h('span', null, 'Telão (' + salaPri + '): ', h('a', { href: linkTelao, target: '_blank', rel: 'noopener' }, linkTelao))))),
 
       h('section', { class: 'man-bloco' },
         h('h4', null, '1. Primeiro acesso, Contas de Usuário e Níveis de Permissão'),
-        h('p', null, 'O sistema funciona direto no navegador e sincroniza o repertório inteiro da paróquia em tempo real. Mesmo sem fazer login (ou abrindo em guia anônima), você já vê todo o banco de músicas e as missas salvas em ', h('strong', null, 'Modo visualização'), ' — podendo conferir slides, baixar ', cd('.pptx'), ', baixar cifras e testar o Modo Palco localmente. Em qualquer tela no PC, pressione ', cd('Ctrl + K'), ' (ou clique na lupa ', h('strong', null, '🔍'), ' no topo) para abrir a ', h('strong', null, 'Busca rápida'), ' de músicas e missas.'),
+        h('p', null, 'O sistema funciona direto no navegador e sincroniza o repertório inteiro da paróquia em tempo real. No ', h('strong', null, 'primeiro acesso'), ', uma tela de boas-vindas convida você para o Tour Guiado (e nunca aparece em links de projetor). Mesmo sem cadastro/login (ou em guia anônima), qualquer músico pode abrir links compartilhados de missas, conferir slides, baixar ', cd('.pptx'), '/cifras e usar ', h('strong', null, 'Modo Palco → Seguir ao vivo'), ' com sua banda! No PC, pressione ', cd('Ctrl + K'), ' (ou clique em ', h('strong', null, '🔍'), ') para abrir a ', h('strong', null, 'Busca rápida'), '.'),
         h('h5', null, 'Como criar sua conta e entrar'),
         h('ol', null,
           h('li', null, 'Clique em ', h('strong', null, '👤 Entrar'), ' no canto superior direito.'),
@@ -8140,23 +8141,24 @@
           h('li', null, h('strong', null, 'Em computadores compartilhados da igreja: '), 'ao terminar de usar, clique no seu nome no topo e clique em ', h('strong', null, 'Sair'), ' para ninguém editar usando a sua conta.')),
         h('h5', null, 'O que cada nível de acesso pode fazer'),
         elTabelaManual(['Nível', 'O que pode fazer', 'Restrições'], [
-          ['Visitante (sem login)', 'Ver todo o banco e todas as missas, baixar .pptx, baixar cifras, copiar roteiro e abrir Modo Palco local.', 'Não cria, não edita, não apaga e não transmite ao vivo para o projetor.'],
+          ['Visitante (sem cadastro)', 'Abrir links únicos de missas, ver todo o banco, baixar .pptx/cifras, copiar roteiro e usar Modo Palco (inclusive Seguir ao vivo com Capotraste!).', 'Não cria, não edita, não apaga e não transmite ao vivo para o projetor.'],
           ['Músico aprovado', 'Cria e edita as próprias missas, duplica missas de outros, cadastra/edita músicas/melodias não-oficiais, salva preferências pessoais e transmite em salas livres.', 'Não altera missas de outros usuários, não altera músicas ★ Oficiais, não vê a aba Ajustes e não assume sala já em uso.'],
           ['Coordenador', 'Tudo do Músico + edita músicas ★ Oficiais, edita qualquer missa, acessa Ajustes (Slides, Roteiro, Telão/Salas, Lixeira, Duplicadas e Backup).', 'Não aprova/desativa usuários e não assume Telão ocupado por outro operador.'],
           ['Administrador', 'Acesso total: aprova/muda papel/desativa contas em Ajustes → Usuários, vincula missas antigas e pode assumir um Telão já em uso.', 'Nenhuma (única conta que gerencia a equipe).']
         ], true),
         h('h5', null, 'As áreas do aplicativo'),
         elTabelaManual(['Aba', 'Para que serve'], [
-          ['Montar missa', 'Tela principal: escolhe cantos, melodias de Salmo/Aclamação, estrofes só para o músico, avisos paroquiais, muda tons, baixa arquivos, gera resumo de ensaio e abre Meu Repertório.'],
+          ['Montar missa', 'Tela principal: escolhe cantos, insere músicas ou partes fixas extras em qualquer posição (+), compartilha link único da missa (🔗), configura Salmo/Avisos, baixa arquivos e abre o Modo Palco.'],
           ['Banco', 'Separado em 3 abas: 🎵 Músicas (com letra, cifra e link YouTube), 🎶 Melodias (cifras reutilizáveis de Salmo/Aclamação) e 📜 Fixas (orações/respostas sem cifra).'],
           ['Importar', 'Lê arquivos .pptx antigos (PowerPoint ou Google Slides) e separa cada canto automaticamente sem redigitar nada.'],
+          ['📖 Liturgia', 'Guia rápido baseado no Missal Romano (3ª ed.) e IGMR: textos imutáveis, momentos da missa, tabela de tempos/cores e boas práticas (com PDF).'],
           ['Ajustes (Coord. / Admin)', 'Aparece apenas para Coordenadores e Administradores, organizada em 6 abas: ⛪ Paróquia (identidade/brasão/tema), Slides, Roteiro, Telão e Salas, Usuários e Backup/Sistema (com Detector de Duplicadas).'],
           ['Como usar', 'Manual Completo, Manual Visual, Guia de Bolso (frente e verso), Guia passo a passo ilustrado, Tour Guiado na tela e mensagens para WhatsApp.']
         ])),
 
       h('section', { class: 'man-bloco' },
         h('h4', null, '2. Uso no Celular (Layout Mobile), Instalação como App e Modo Offline'),
-        h('p', null, 'Quando aberto em smartphone, o site detecta a tela automaticamente e muda para o ', h('strong', null, 'Layout Mobile'), ': cabeçalho enxuto, ', h('strong', null, 'barra de navegação fixa no rodapé'), ' (Missa, Banco, Importar, Ajustes* e Ajuda) e o botão alternador ', h('strong', null, '📋 Roteiro | 📺 Prévia'), ' no topo de Montar missa — assim você não precisa ficar rolando a página inteira para ver os slides.'),
+        h('p', null, 'Quando aberto em smartphone, o site ativa o ', h('strong', null, 'Layout Mobile'), ': cabeçalho enxuto, ', h('strong', null, 'barra inferior fixa'), ' (Missa, Banco, Importar, Liturgia, Ajustes* e Ajuda), alternador ', h('strong', null, '📋 Roteiro | 📺 Prévia'), ' e ', h('strong', null, 'quebra inteligente de cifras'), ' no Modo Palco e no Caderno (mesmo aumentando a letra em A+, as linhas quebram preservando cada acorde sobre a sílaba sem cortar o final das frases).'),
         h('h5', null, 'Como instalar na tela inicial (fica igual aplicativo)'),
         h('ul', null,
           h('li', null, h('strong', null, 'Android (Google Chrome): '), 'abra ', cd(siteUrl), ', toque no menu ', h('strong', null, '⋮'), ' no canto superior direito e escolha ', h('strong', null, 'Adicionar à tela inicial'), ' ou ', h('strong', null, 'Instalar aplicativo'), '.'),
@@ -8174,6 +8176,7 @@
           h('li', null, h('strong', null, 'Minhas missas / Todas da paróquia: '), 'clique em ', h('strong', null, 'Missas anteriores'), ' para alternar entre apenas as suas celebrações e todas as missas da paróquia.'),
           h('li', null, h('strong', null, 'Duplicar missa em 1 clique: '), 'use o botão ', h('strong', null, 'Duplicar missa'), ' direto na barra de Montar missa (ideal quando você toca sábado e domingo e quer trocar só 1 ou 2 cantos) ou ', h('strong', null, 'Duplicar para mim'), ' em missas de outros ministérios.'),
           h('li', null, h('strong', null, 'Troca de equipe entre missas seguidas (ex.: 18h → 19h30): '), 'no final da 1ª missa, quem estava projetando fecha o ', h('strong', null, 'Modo Palco'), ' (ou clica no botão verde ', h('strong', null, 'Ao vivo'), ' para encerrar). O projetor volta sozinho para a Tela de Espera com o brasão e o código de 4 dígitos, já liberado para a equipe seguinte.'),
+          h('li', null, h('strong', null, 'Link único compartilhável por missa (🔗 Compartilhar): '), 'gera o endereço exato da celebração (', cd('#missa/...'), ') e o link direto para a banda abrir já em ', h('strong', null, 'Seguir ao vivo'), ' (', cd('#missa/.../seguir'), '), funcionando inclusive para quem não tem cadastro.'),
           h('li', null, h('strong', null, 'Proteção extra por PIN: '), 'também continua disponível no botão ', h('strong', null, '🔒 Proteger com PIN'), ' caso queira travar uma missa com código de 4 dígitos.'))),
 
       h('section', { class: 'man-bloco' },
@@ -8187,22 +8190,23 @@
           h('li', null, h('strong', null, 'Ajuste o tom: '), 'toda música com cifra mostra o seletor alinhado ', h('strong', null, '− [Tom] +'), ' (★ indica o tom original) e o botão ', h('strong', null, '♪'), ' para abrir ou editar a cifra.'),
           h('li', null, h('strong', null, 'Salmo e Aclamação ao Evangelho (Melodias base + Estrofes): '), 'cole o texto do dia na caixa e clique em ', h('strong', null, '✨ Formatar'), ' para limpar e aplicar negrito no refrão automaticamente. Logo abaixo, escolha uma ', h('strong', null, '♪ Melodia base'), ' reutilizável do banco (ou ', h('strong', null, '+ Cifra avulsa'), ') e ajuste o tom. No ', h('strong', null, 'Salmo'), ', use o botão ', h('strong', null, '📄 + Estrofes do Salmo (só p/ músico)'), ' para colar as estrofes do dia: elas aparecem no Modo Palco e no Caderno de Cifras, enquanto o telão continua exibindo apenas o refrão!'),
           h('li', null, h('strong', null, 'Guia Litúrgico por Tempo / Solenidade: '), 'selecione o tempo (Advento, Quaresma, Natal, Páscoa, Solenidade…) para ver regras de Glória/Aleluia, dicas de repertório, aplicar a cor com 1 clique e filtrar o Banco automaticamente.'),
+          h('li', null, h('strong', null, 'Músicas e partes fixas adicionais em qualquer posição (+): '), 'precisa de um 2º canto de comunhão, ladainha, consagração ou rito especial? Clique em ', h('strong', null, '+ Adicionar parte'), ' (no topo) ou no botão ', h('strong', null, '+'), ' à direita de qualquer linha, escolha ', h('strong', null, '🎵 Música/Canto'), ' ou ', h('strong', null, '📜 Parte fixa/Oração'), ', selecione a posição e escolha do banco ou digite o texto. Depois use ', h('strong', null, '↑ ↓ ✎ ×'), ' para mover, renomear ou remover só naquela missa.'),
           h('li', null, h('strong', null, 'Avisos paroquiais com Imagens e Avisos da Semana: '), 'marque ', h('strong', null, 'Avisos paroquiais'), ' para incluir texto, ', h('strong', null, '🖼️ + Imagem'), ' (cartazes 16:9 no Telão e .pptx) ou ', h('strong', null, '📢 Puxar da semana'), ' (Coordenadores salvam 1 vez para todas as missas).'))),
 
       h('section', { class: 'man-bloco' },
         h('h4', null, '5. Downloads, Resumo de Ensaio e Relatório Meu Repertório'),
         h('h5', null, 'Apresentação (.pptx) e Caderno de Cifras (4 formatos)'),
         h('p', null, h('strong', null, 'Baixar .pptx'), ' gera os slides 16:9 no padrão oficial da paróquia. ', h('strong', null, 'Baixar cifras'), ' reúne todas as músicas (incluindo melodias de Salmo/Aclamação combinadas com o texto e estrofes do dia) já transpostas, com exportação em:'),
-        elTabelaManual(['Formato de saída', 'Quando escolher cada um'], [
-          ['Baixar .docx (Word)', 'Abre no Word ou Google Docs com acordes destacados na cor litúrgica — ótimo para editar anotações ou imprimir.'],
-          ['Imprimir / Salvar PDF', 'Formatação limpa em folha A4 para imprimir direto ou salvar em PDF e enviar no grupo dos músicos.'],
-          ['Baixar .html (tablet/celular)', 'Arquivo único interativo que funciona 100% offline no celular/tablet, com modo escuro, zoom e troca de tom na hora.'],
-          ['Baixar .txt / Copiar texto', 'Texto puro com espaços preservados para colar em blocos de notas ou mensagens.']
+        elTabelaManual(['Formato de saída', 'Quando escolher cada um (todos incluem Índice, Capo, Observações e modo 🎤 Só letra)'], [
+          ['🖨️ Imprimir / Salvar PDF', 'Layout editorial A4 com brasão da paróquia, índice em 2 colunas, 1 ou 2 colunas de cifras, modo 🎤 Só letra para cantores e estrofes protegidas contra quebra.'],
+          ['📄 Baixar .docx (Word)', 'Editável no Word/Google Docs com tabela-índice estilizada, seção contínua para 2 colunas com divisória e rodapé nativo Página X de Y.'],
+          ['📱 Caderno .html (offline)', 'Arquivo único 100% offline para tablet/celular com índice clicável, transposição ±½, Capo 1–7, modo Só letra, auto-rolagem e Tema Escuro.'],
+          ['Baixar .txt / Copiar texto', 'Texto puro numerado com índice, tons e observações para colar rapidamente em mensagens.']
         ], true),
         h('h5', null, 'WhatsApp e histórico pessoal de repertório'),
         h('ul', null,
           h('li', null, h('strong', null, 'Copiar roteiro: '), 'lista limpa com celebração, data, cantos e tons.'),
-          h('li', null, h('strong', null, 'Resumo p/ ensaio: '), 'gera uma mensagem completa para o WhatsApp da equipe com tons, observações (ritmo/capotraste) e links do YouTube de cada música.'),
+          h('li', null, h('strong', null, 'Resumo p/ ensaio: '), 'gera mensagem completa para o WhatsApp da equipe com tons, observações, links do YouTube e já inclui no final o ', h('strong', null, 'link único da missa'), ' e o ', h('strong', null, 'link de Seguir ao vivo'), '.'),
           h('li', null, h('strong', null, '📊 Meu repertório (por usuário): '), 'analisa exclusivamente as missas vinculadas à sua conta e mostra as ', h('strong', null, '🔥 Mais tocadas (últimos 90 dias)'), ' e as ', h('strong', null, '💤 Esquecidas (+60 dias ou nunca tocadas por você)'), ', com filtro por parte da missa.'))),
 
       h('section', { class: 'man-bloco' },
@@ -8238,7 +8242,7 @@
         h('h5', null, 'Ferramentas exclusivas para músicos e banda no Modo Palco'),
         h('ul', null,
           h('li', null, h('strong', null, 'Seletor de Capotraste (Capo 1 a 7): '), 'ao lado do tom na cifra, mostra os acordes no formato fácil de tocar (ex.: ', cd('Soando em A · Capo 2 (formato G)'), ') apenas no seu aparelho, sem alterar o tom salvo da missa para o restante da banda.'),
-          h('li', null, h('strong', null, 'Modo Só cifra (atalho C): '), 'esconde o painel de slides e deixa a cifra em 100% da tela — perfeito para quem entra em ', h('strong', null, 'Seguir ao vivo'), ' no celular ou tablet.'),
+          h('li', null, h('strong', null, 'Seguir ao vivo sem cadastro + Só cifra (C) + Quebra inteligente no celular: '), 'qualquer músico (mesmo sem conta!) pode entrar em ', h('strong', null, 'Seguir ao vivo'), ' (com motor híbrido REST + tempo real) e ativar ', h('strong', null, 'Só cifra'), '. No celular, as linhas longas quebram sozinhas ao ajustar A−/A+ ou girar a tela, mantendo cada acorde sobre sua sílaba.'),
           h('li', null, h('strong', null, 'Filtro ♪ Só músicas no roteiro: '), 'oculta partes fixas/orações na lista lateral do Modo Palco para pular direto de canto em canto durante o ensaio.'),
           h('li', null, h('strong', null, '+ Canto extra (emergência), Fade e Reconexão automática: '), 'no painel do Roteiro do Modo Palco, clique em ', h('strong', null, '+ Canto extra'), ' para buscar e projetar um canto fora do roteiro sem encerrar a transmissão. O Telão conta com fade suave e reconexão automática se o Wi-Fi oscilar.'),
           h('li', null, h('strong', null, 'Espera (W), Aviso, Tela preta (B), ▶ Ouvir e Modo Pedal (M): '), 'exibe o brasão antes da missa, envia aviso no rodapé sem sair do slide, abre o link de áudio do canto e permite trocar slides com pedal/mouse.')),
@@ -8289,7 +8293,10 @@
           ['As bordas do texto estão cortando no projetor ou TV Box', 'Mova o mouse na tela do Telão Remoto e ajuste o controle "Margem − / +" (de 100% para 94% ou 92%). O valor fica salvo automaticamente naquele aparelho.'],
           ['Colei uma cifra do CifraClub e veio cheia de tablatura e acordes no final', 'Clique no botão "✨ Limpar" ao lado do seletor de tom: ele remove cabeçalhos, tablaturas e diagramas de acordes automaticamente.'],
           ['Quero ler as estrofes do Salmo no Modo Palco sem jogar elas no telão', 'Na linha do Salmo em Montar missa, deixe só o refrão na caixa principal e cole as estrofes em "📄 + Estrofes do Salmo (só p/ músico)".'],
-          ['Abri em guia anônima / sem login e os botões de editar estão travados', 'É o comportamento normal (Modo visualização). Você consegue ver, baixar .pptx/cifras e usar Modo Palco local. Para editar ou projetar ao vivo, clique em 👤 Entrar.'],
+          ['Abri em guia anônima / sem login e os botões de editar estão travados', 'É o comportamento normal (Modo visualização). Mesmo sem cadastro você consegue abrir links compartilhados de missas, baixar .pptx/cifras e usar Modo Palco → Seguir ao vivo com a banda! Só precisa de conta aprovada para editar ou transmitir ao projetor.'],
+          ['Preciso colocar uma música extra ou oração adicional no meio da missa', 'Clique em "+ Adicionar parte" no topo de Montar missa ou no botão "+" à direita de qualquer linha. Escolha 🎵 Música ou 📜 Parte fixa, defina a posição e use ↑ ↓ ✎ × para ajustar.'],
+          ['Quero mandar o link exato da missa de domingo no grupo do WhatsApp', 'Clique em "🔗 Compartilhar" em Montar missa (ou no ícone 🔗 em Missas anteriores): o app gera o link único da celebração e o link direto para a banda já entrar em Seguir ao vivo.'],
+          ['No celular a cifra ficava cortada na direita quando aumentava a letra', 'A partir da v9.5.3 o Modo Palco e o Caderno quebram linhas longas automaticamente mantendo cada acorde sobre sua sílaba — recarregue o app até aparecer a versão mais recente no topo.'],
           ['Minha conta ficou "Aguardando aprovação"', 'Todo cadastro novo precisa ser liberado 1 vez por um Administrador em Ajustes → 👥 Usuários. Avise um Admin no grupo.'],
           ['Não aparece botão "Assumir" quando tento transmitir no Telão', 'Outro operador está transmitindo nessa sala agora. Só Administradores podem assumir uma sala em uso; clique em "Acompanhar" (e ative "Só cifra" [C]) para sua cifra seguir os slides.'],
           ['Quem estava projetando ficou sem bateria ou sem internet', 'Aguarde 60 segundos sem sinal daquele aparelho — a sala libera automaticamente e qualquer músico aprovado consegue assumir a projeção.'],
@@ -8319,7 +8326,7 @@
         h('div', null,
           h('small', null, (pq.nome || PAROQUIA_PADRAO.nome) + ' · Guia Ilustrado (' + APP_VERSAO + ')'),
           h('h3', null, 'Como Operar o ' + (pq.appNome || PAROQUIA_PADRAO.appNome)),
-          h('p', null, 'Passo a passo visual com contas de usuário, Guia Litúrgico, Banco em 3 abas, Caderno de Cifras com Índice/Capo/Só letra, Modo Palco e Telão multi-salas (sem fio e HDMI).'),
+          h('p', null, 'Passo a passo visual com boas-vindas guiada, contas, Guia Litúrgico, partes adicionais em qualquer posição, link único por missa, Banco em 3 abas, Caderno de Cifras, Modo Palco (com quebra de cifras no celular) e Telão multi-salas.'),
           h('div', { class: 'man-links' },
             h('span', null, 'Sistema dos músicos: ', h('a', { href: siteUrl, target: '_blank', rel: 'noopener' }, siteUrl)),
             h('span', null, 'Telão (' + salaPri + '): ', h('a', { href: linkTelao, target: '_blank', rel: 'noopener' }, linkTelao))))),
@@ -8333,7 +8340,7 @@
         h('h4', null, '2. Uso no Celular (Layout Mobile) e Acesso por Conta'),
         figBox('Figura 2 — Layout Mobile dedicado com barra inferior fixa', svgMobileLayout(), 'Figura 2 — No celular, o sistema ativa automaticamente a barra inferior fixa e o alternador Roteiro / Prévia.'),
         elTabelaManual(['Situação', 'Como acessar e usar'], [
-          ['Primeiro acesso (músico)', 'Clique em 👤 Entrar, acesse com Google ou e-mail/senha e peça ao Admin para aprovar em Ajustes → 👥 Usuários. Suas preferências (como Ocultar fixas) sincronizam na conta.'],
+          ['Primeiro acesso / Visitante', 'Na 1ª visita aparece uma tela de boas-vindas com Tour Guiado. Mesmo sem cadastro é possível abrir links compartilhados (#missa/...) e usar Seguir ao vivo no Modo Palco! Para editar ou transmitir, clique em 👤 Entrar.'],
           ['Busca rápida no PC', 'Pressione Ctrl+K (ou clique em 🔍 no topo) para abrir qualquer música, melodia ou missa em segundos.'],
           ['PC, TV Box ou celular do projetor', 'Salve nos favoritos o link exato da sala (ex.: #telao/matriz — salas inválidas são bloqueadas). Confira "pronto p/ transmitir" e ajuste Margem − / + se cortar bordas.']
         ], true)),
@@ -8343,8 +8350,8 @@
         elTabelaManual(['Etapa', 'Ação na tela', 'O que conferir'], [
           ['Passo 1', 'Criar ou duplicar missa', 'Clique em Nova missa ou Duplicar missa. Preencha Celebração, Horário/Ministério, Data e Cor litúrgica. Use "Ocultar fixas" para focar só nos cantos.'],
           ['Passo 2', 'Escolher cantos e tons', 'Clique em Escolher…, filtre por Tempo litúrgico ou Com/Sem cifra, confira o selo ⏱ de uso recente, clique em ▶ Ouvir se precisar, cole cifra (+ ✨ Limpar) e ajuste o tom em − / +.'],
-          ['Passo 3', 'Salmo, Aclamação e Avisos', 'Cole o texto do dia, clique em ✨ Formatar e escolha uma ♪ Melodia base reutilizável. No Salmo, cole as estrofes em "📄 + Estrofes (só p/ músico)". Ative "Avisos paroquiais" no fim se houver avisos.'],
-          ['Passo 4', 'Ensaio, repertório e palco', 'Revise na prévia e use Modo Palco, Baixar .pptx, Baixar cifras, Resumo p/ ensaio (WhatsApp com tons e links) ou 📊 Meu repertório (suas mais tocadas e esquecidas).']
+          ['Passo 3', 'Salmo, Partes extras e Avisos', 'Formate o Salmo (✨ Formatar + ♪ Melodia + 📄 Estrofes só p/ músico). Precisa de mais uma música ou oração em qualquer lugar? Clique em "+ Adicionar parte" ou no "+" da linha (↑ ↓ ✎ ×). Ative Avisos com 🖼️ Imagens 16:9 se houver.'],
+          ['Passo 4', 'Compartilhar, ensaio e palco', 'Use 🔗 Compartilhar para mandar o link único da missa (ou link direto p/ banda seguir ao vivo sem cadastro), baixe .pptx / Caderno de Cifras (com 🎤 Só letra) ou abra o Modo Palco.']
         ])),
 
       h('section', { class: 'man-bloco' },
@@ -8376,7 +8383,7 @@
             ['Conferir avisos, Salmo e tons: ', 'verificar se nenhuma parte ativa ficou vazia, se as estrofes do Salmo (só p/ músico) e os tons/melodias estão certos.'],
             ['Conectar ao Telão: ', 'abrir Modo Palco → Transmitir Telão → escolher a sala → digitar os 4 dígitos e testar 2 slides (confirmar · Telão ✓).'],
             ['Deixar pronto para iniciar: ', 'ativar Espera (W) com o brasão da paróquia ou Tela preta (B) até começar a celebração.'],
-            ['Demais músicos da banda: ', 'abrir Modo Palco → Seguir ao vivo na mesma sala, ativar Só cifra (C) e ajustar seu Capotraste se quiser.'],
+            ['Demais músicos da banda: ', 'abrir o link compartilhado (#missa/.../seguir — funciona mesmo sem cadastro!), ativar Só cifra (C) e ajustar seu Capotraste (quebra automática de linhas no celular!).'],
             ['Ao encerrar a missa: ', 'fechar o Modo Palco para liberar a sala automaticamente para a equipe da missa seguinte.']
           ].map(function (it) {
             return h('li', null, h('label', null, h('input', { type: 'checkbox' }), h('span', null, h('strong', null, it[0]), it[1])));
@@ -8400,14 +8407,14 @@
           h('li', null, 'Clique em ', h('strong', null, 'Nova missa'), ' (ou ', h('strong', null, 'Duplicar missa'), '), preencha Celebração, Horário, Data e Cor litúrgica. Use ', h('strong', null, 'Ocultar fixas'), ' para focar nos cantos.'),
           h('li', null, 'Clique em ', h('strong', null, 'Escolher…'), ', filtre por ', h('strong', null, 'Tempo litúrgico'), ' ou ', h('strong', null, 'Com/Sem cifra'), ', veja o selo ', h('strong', null, '⏱'), ' (14d), ouça em ', h('strong', null, '▶ Ouvir'), ' e ajuste o tom em ', h('strong', null, '− / +'), '.'),
           h('li', null, 'No ', h('strong', null, 'Salmo e Aclamação'), ': cole o texto, clique em ', h('strong', null, '✨ Formatar'), ', escolha uma ', h('strong', null, '♪ Melodia base'), ' e (no Salmo) cole as estrofes em ', h('strong', null, '📄 + Estrofes (só p/ músico)'), '.'),
-          h('li', null, 'Escolha o ', h('strong', null, 'Tempo / Solenidade'), ' para ver regras de Glória/Aleluia, e ative ', h('strong', null, 'Avisos paroquiais'), ' para texto, 🖼️ Imagens 16:9 ou 📢 Avisos da Semana.'),
-          h('li', null, 'Use ', h('strong', null, 'Modo Palco'), ', ', h('strong', null, 'Baixar .pptx'), ', ', h('strong', null, 'Baixar cifras'), ', ', h('strong', null, 'Resumo p/ ensaio'), ' (WhatsApp com tons/links) ou ', h('strong', null, '📊 Meu repertório'), '.'))),
+          h('li', null, 'Escolha o ', h('strong', null, 'Tempo / Solenidade'), ' (regras de Glória/Aleluia), use ', h('strong', null, '+ Adicionar parte'), ' (ou ', h('strong', null, '+'), ' na linha) para inserir músicas/fixas extras em qualquer lugar e ative ', h('strong', null, 'Avisos'), ' (🖼️ Imagens 16:9).'),
+          h('li', null, 'Clique em ', h('strong', null, '🔗 Compartilhar'), ' para mandar o link único da missa/banda, ou use ', h('strong', null, 'Modo Palco'), ', ', h('strong', null, 'Baixar .pptx'), ', ', h('strong', null, 'Baixar cifras'), ' (Índice/Capo/🎤 Só letra) e ', h('strong', null, 'Resumo p/ ensaio'), '.'))),
       h('div', { class: 'bolso-bloco' },
         h('h5', null, 'Telão Multi-Salas, Margem & Banda Sincronizada'),
         h('ul', null,
           h('li', null, h('strong', null, 'No projetor, TV Box ou celular: '), 'abra #telao/matriz (salas inválidas são bloqueadas), ative Tela cheia (F), ajuste ', h('strong', null, 'Margem − / +'), ' (86%–100%) e confira "pronto p/ transmitir".'),
           h('li', null, h('strong', null, 'No aparelho do músico: '), 'Modo Palco → Transmitir Telão (atualiza ao vivo para 🟢 Projetor ligado) → escolha a sala → digite os 4 dígitos. Confirme · Telão ✓.'),
-          h('li', null, h('strong', null, 'Banda & Capotraste: '), 'outros músicos ligam ', h('strong', null, 'Seguir ao vivo'), ', ativam ', h('strong', null, 'Só cifra (C)'), ' e escolhem seu ', h('strong', null, 'Capo 1–7'), ' sem mudar o tom da missa.'),
+          h('li', null, h('strong', null, 'Banda sem cadastro & Capotraste: '), 'pelo link ', h('strong', null, '#missa/.../seguir'), ' qualquer músico (mesmo sem login!) liga ', h('strong', null, 'Seguir ao vivo'), ', ativa ', h('strong', null, 'Só cifra (C)'), ' (com quebra automática no celular) e escolhe seu ', h('strong', null, 'Capo 1–7'), '.'),
           h('li', null, h('strong', null, 'Trava & troca: '), 'só Admin assume sala em uso. Ao fechar o Modo Palco (ou após 60s sem sinal), a sala libera sozinha.'))),
       h('div', { class: 'bolso-bloco' },
         h('h5', null, 'Atalhos rápidos (Palco e App)'),
@@ -8434,7 +8441,7 @@
         h('h5', null, 'Organização do Banco e Níveis de Acesso'),
         h('ul', null,
           h('li', null, h('strong', null, '3 Abas no Banco: '), '🎵 Músicas (com link YouTube) · 🎶 Melodias (Salmo/Aclamação reutilizáveis) · 📜 Fixas (orações sem cifra).'),
-          h('li', null, h('strong', null, 'Visitante: '), 'vê tudo, baixa .pptx/cifras e testa Palco local.'),
+          h('li', null, h('strong', null, 'Visitante (sem login): '), 'abre links únicos de missas, baixa .pptx/cifras e usa Seguir ao vivo no Modo Palco.'),
           h('li', null, h('strong', null, 'Músico: '), 'edita suas missas, salva preferências pessoais, vê seu relatório 📊 Meu repertório e transmite em salas livres.'),
           h('li', null, h('strong', null, 'Coordenador / Admin: '), 'edita ★ Oficiais e Ajustes (Lixeira, Verificar duplicadas). Admin aprova contas em Ajustes → 👥 Usuários e assume telão em uso.'),
           h('li', null, h('strong', null, 'Sem internet? '), 'Não feche a aba: o cache PWA segura a missa aberta.'))),
@@ -8477,7 +8484,7 @@
         '2. Confira cor litúrgica, Salmo (refrão + estrofes só p/ músico), Aclamação e os tons das cifras.',
         '3. No projetor, confira se o link *#telao/matriz* está em *Tela cheia (F)* e veja o *código de 4 dígitos* no canto.',
         '4. No seu aparelho, abra *Modo Palco → Transmitir Telão*, escolha a sala, digite os 4 dígitos e teste 2 slides (*· Telão ✓*).',
-        '5. Demais músicos da banda: liguem *Seguir ao vivo*, ativem *Só cifra (C)* para tela cheia e ajustem seu *Capo* se precisarem!',
+        '5. Demais músicos da banda (mesmo sem cadastro!): abram o link da missa (*🔗 Compartilhar*), liguem *Seguir ao vivo*, ativem *Só cifra (C)* e ajustem seu *Capo*!',
         '6. Ao terminar a missa, feche o *Modo Palco* para liberar o projetor para a equipe seguinte.',
         '',
         '💡 Dúvidas? Abra a aba *Como usar* (Manual Completo, Guia de Bolso e *Tour guiado*!).'
@@ -8490,19 +8497,20 @@
       '🔗 Site oficial: ' + siteUrl,
       '📺 Telão (' + salaPri + '): ' + linkTelao,
       '',
-      '👤 *1. Conta individual e preferências:*',
-      '• Entre em *👤 Entrar* (Google ou E-mail/senha). Contas novas aguardam aprovação 1 vez do Admin.',
-      '• Cada missa fica vinculada a quem criou (use *Duplicar missa* para outro horário).',
-      '• Botão *Ocultar fixas* salvo na sua conta + *📊 Meu repertório* (suas músicas mais tocadas e esquecidas) + Busca rápida (*Ctrl+K*).',
+      '👤 *1. Acesso fácil, Link único e Montagem flexível:*',
+      '• Na 1ª visita o site já abre boas-vindas com *Tour Guiado*! Mesmo sem cadastro, qualquer músico abre o link único da missa (*🔗 Compartilhar*), baixa cifras e acompanha em *Seguir ao vivo*.',
+      '• Para editar missas e projetar, entre em *👤 Entrar* (Google ou e-mail — aprovação única pelo Admin).',
+      '• Novo *+ Adicionar parte* (e botão *+* em cada linha): insira músicas adicionais ou partes fixas em qualquer posição da missa!',
       '',
-      '🎵 *2. Banco organizado + Ensaio mais fácil:*',
-      '• Banco dividido em *🎵 Músicas*, *🎶 Melodias* (reutilize a mesma cifra no Salmo e Aclamação!) e *📜 Fixas*.',
-      '• No Salmo, cole as *Estrofes só p/ músico* (aparece no Modo Palco sem poluir o telão!).',
-      '• Botão *✨ Limpar* para cifras do CifraClub, link *▶ Ouvir* (YouTube) e *Resumo p/ ensaio* pronto para o WhatsApp.',
+      '🎵 *2. Guia Litúrgico, Banco em 3 abas e Novo Caderno de Cifras:*',
+      '• Aba *📖 Liturgia* + alerta automático de Glória/Aleluia/cor por Tempo Litúrgico.',
+      '• Banco em *🎵 Músicas*, *🎶 Melodias* (Salmo/Aclamação) e *📜 Fixas*, com *✨ Limpar* CifraClub e *Estrofes só p/ músico*.',
+      '• Novo *Caderno de Cifras*: Índice no topo, Capotraste individual, Observações e modo *🎤 Só letra* para cantores (PDF, Word .docx e .html offline).',
       '',
-      '📺 *3. Modo Palco e Telão multi-salas:*',
-      '• No projetor/TV Box/celular: abra a sala cadastrada (*#telao/matriz*, *#telao/capela*) — links errados são bloqueados, a presença é detectada em tempo real no *Transmitir Telão* e há *Fade* + reconexão automática se o Wi-Fi oscilar.',
-      '• No *Modo Palco*: *Transmitir Telão* (cód. 4 dígitos), *+ Canto extra* no roteiro sem sair do ar, *Capotraste (Capo 1–7)*, *Só cifra (C)* e *♪ Só músicas*.',
+      '📺 *3. Modo Palco mobile e Telão multi-salas (Sem Fio ou HDMI):*',
+      '• Cifras com *quebra inteligente no celular* (não corta frases ao aumentar a letra em A+!).',
+      '• No projetor/TV Box/celular: motor híbrido REST + Tempo Real detecta na hora e reconecta sozinho se o Wi-Fi oscilar.',
+      '• No *Modo Palco*: *Transmitir Telão* (4 dígitos), *Tela 2 (HDMI)* sem internet, *+ Canto extra* no ar, *Capo 1–7*, *Só cifra (C)* e *Modo Pedal (M)*.',
       '',
       '📚 *Dúvidas?* Abra a aba *Como usar* do próprio site — tem passo a passo com imagens, *Tour guiado* na tela, *Manual Completo* e *Guia de Bolso* em PDF!'
     ].join('\n');
@@ -8852,7 +8860,7 @@
         resumo: 'Layout dedicado para smartphone com barra inferior fixa, alternador Roteiro/Prévia e cache offline.',
         img: svgMobileLayout, legenda: 'Interface mobile automática com barra inferior fixa e alternador Roteiro / Prévia',
         etapas: [
-          [bol(1), h('span', null, 'Em ', tecla('Montar missa'), ', use o alternador ', tecla('📋 Roteiro | 📺 Prévia'), ' no topo para ir direto aos slides sem rolar a página inteira (deslize o dedo para avançar/voltar).')],
+          [bol(1), h('span', null, 'Em ', tecla('Montar missa'), ', use o alternador ', tecla('📋 Roteiro | 📺 Prévia'), ' (deslize o dedo para passar slides). No ', tecla('Modo Palco'), ' e no ', tecla('Caderno'), ', cifras longas quebram automaticamente sem cortar a linha na lateral do celular!')],
           [bol(2), h('span', null, 'Use a ', tecla('barra inferior fixa'), ' para alternar entre Missa, Banco, Importar, Ajustes* e Ajuda com o polegar.')],
           [bol(3), h('span', null, 'Instale como aplicativo: no ', tecla('Android (Chrome)'), ' toque em ⋮ → Adicionar à tela inicial; no ', tecla('iPhone (Safari, fora do WhatsApp)'), ' toque em Compartilhar (□↑) → Adicionar à Tela de Início.')]
         ],
@@ -8867,7 +8875,7 @@
           [bol(1), h('span', null, 'Digite o nome em ', tecla('Celebração'), ' (ex.: "2º Domingo do Advento") — vira o 1º slide! Preencha Horário/Ministério e Data.')],
           [bol(2), h('span', null, 'Escolha o ', tecla('Tempo / Solenidade'), ' para ver as regras de Glória/Aleluia, dicas de repertório e aplicar a ', tecla('Cor litúrgica'), ' com 1 clique (o Banco também pré-filtra pelo tempo escolhido).')],
           [bol(3), h('span', null, 'Use ', tecla('Duplicar missa'), ' para repetir um roteiro em outro horário, ', tecla('Ocultar fixas'), ' (salvo na sua conta!) para focar só nos cantos, e ', tecla('Missas anteriores'), ' para ver ', tecla('Minhas missas'), ' ou ', tecla('Todas'), '.')],
-          [bol(4), h('span', null, 'Se quiser uma trava numérica extra, use ', tecla('🔒 Proteger com PIN'), '.')]
+          [bol(4), h('span', null, 'Clique em ', tecla('🔗 Compartilhar'), ' para gerar o link único da missa (', tecla('#missa/...'), ') ou o link direto p/ a banda seguir ao vivo — funciona mesmo sem cadastro! (Se quiser trava extra, use ', tecla('🔒 Proteger com PIN'), '.)')]
         ],
         dica: 'O salvamento na nuvem é automático após 1 segundo — não precisa procurar botão Salvar na missa.'
       },
@@ -8893,7 +8901,7 @@
           [bol(1), h('span', null, 'Não vai ter Glória (Quaresma/Advento) ou Pós-comunhão? ', tecla('Desmarque a caixinha'), ' à esquerda e a parte não entra nos slides.')],
           [bol(2), h('span', null, 'No ', tecla('Salmo'), ' e ', tecla('Aclamação'), ': cole o texto, clique em ', tecla('✨ Formatar'), ' e escolha uma ', tecla('♪ Melodia base'), ' reutilizável. No Salmo, use ', tecla('📄 + Estrofes (só p/ músico)'), ' para ler as estrofes no Modo Palco sem jogar no telão!')],
           [bol(3), h('span', null, 'Toda música com cifra ganha o seletor ', tecla('−  G ★  +'), ' (★ indica o tom original). Todos os acordes são transpostos mantendo o alinhamento.')],
-          [bol(4), h('span', null, 'Quer ajustar a cifra de uma música já escolhida? Clique no botão ', tecla('♪'), ' ao lado do tom.')]
+          [bol(4), h('span', null, 'Precisa de uma música extra ou parte fixa no meio da missa? Clique em ', tecla('+ Adicionar parte'), ' (ou no ', tecla('+'), ' à direita de qualquer linha), escolha Música ou Parte fixa e mova com ', tecla('↑ ↓ ✎ ×'), '.')]
         ],
         dica: 'As partes fixas entram no automático (esconda com Ocultar fixas). Em Avisos paroquiais (antes do Canto final), você pode inserir 🖼️ + Imagem 16:9 e puxar/salvar 📢 Avisos da Semana.'
       },
@@ -8932,7 +8940,7 @@
         etapas: [
           [bol(1), h('span', null, 'SEM FIO POR SALA (PC, TV BOX OU CELULAR): abra uma sala cadastrada (ex.: ', tecla('#telao/matriz'), ' — links errados abrem o seletor). Assim que aparecer ', tecla('pronto p/ transmitir'), ', o painel ', tecla('Transmitir Telão'), ' detecta em tempo real (🟢) para digitar o ', tecla('código de 4 dígitos'), '.')],
           [bol(2), h('span', null, 'ESPERA E AVISO NO RODAPÉ: aperte ', tecla('W'), ' (', tecla('Espera'), ') para exibir o brasão antes da missa; clique em ', tecla('Aviso'), ' para disparar um comunicado no rodapé sem sair do slide atual.')],
-          [bol(3), h('span', null, 'BANDA, CAPOTRASTE, SÓ CIFRA & PEDAL: outros músicos ligam ', tecla('Seguir ao vivo'), ', ativam ', tecla('Só cifra (C)'), ' (tela cheia) e escolhem seu ', tecla('Capo 1–7'), ' individual. Use ', tecla('♪ Só músicas'), ' no roteiro de ensaio e ', tecla('Margem − / +'), ' no projetor se cortar bordas.')],
+          [bol(3), h('span', null, 'BANDA SEM CADASTRO, CAPOTRASTE & SÓ CIFRA: qualquer músico (mesmo sem login!) abre o link ', tecla('#missa/.../seguir'), ' ou clica em ', tecla('Seguir ao vivo'), ', ativa ', tecla('Só cifra (C)'), ' (quebra automática no celular!) e escolhe seu ', tecla('Capo 1–7'), ' individual.')],
           [bol(4), h('span', null, 'CANTO EXTRA, FADE E RECONEXÃO: surgiu um canto fora do roteiro? Clique em ', tecla('+ Canto extra'), ' no painel do Roteiro para projetar na hora sem sair do ar. O Telão usa transição suave (fade) e reconecta sozinho se o Wi-Fi oscilar.')]
         ],
         alerta: 'CABO HDMI (SEM INTERNET): conecte o cabo no notebook, aperte Win + P → Estender, clique em Tela 2 (HDMI), arraste a janela limpa para o projetor e clique em Tela cheia.',

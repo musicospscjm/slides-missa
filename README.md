@@ -136,6 +136,7 @@ Sistema web completo (PWA) para **montagem de slides litúrgicos (`.pptx`)**, **
 
 ## 📝 Histórico de Versões
 
+- **v9.6.1:** Sincronização completa de toda a documentação interna do app (**Tour Interativo**, **Manual Completo**, **Manual Visual**, **Guia de Bolso**, **Mensagens prontas de WhatsApp** e **Guia Passo a Passo** em *Como usar*) cobrindo todas as novidades até a v9.6: boas-vindas no primeiro acesso, quebra inteligente de cifras no celular, `+ Adicionar parte` / `+` em qualquer posição, `🔗 Compartilhar` link único por missa e **Seguir ao vivo sem cadastro**.
 - **v9.6:** **Partes e músicas adicionais em qualquer posição da missa + Link único compartilhável + Seguir ao vivo blindado para visitantes**:
   - *Montar missa flexível:* botões `+ Adicionar parte` e `+` em cada linha permitem inserir **🎵 Música/Canto** (já prevista no banco ou adicional) ou **📜 Parte fixa/Oração** em qualquer ponto da celebração (com sugestões rápidas, escolha no banco ou texto livre, e controles `↑`/`↓`/`✎`/`×` por missa — integrados ao `.pptx`, Caderno de Cifras, Modo Palco e Roteiro/WhatsApp).
   - *Link único por missa:* botão `🔗 Compartilhar` gera `#missa/<id>` (roteiro/cifras/slides) e `#missa/<id>/seguir` (link direto para a banda já abrir seguindo ao vivo), além de envio pronto no WhatsApp e inclusão no *Resumo p/ ensaio*.
