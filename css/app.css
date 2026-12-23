@@ -7731,3 +7731,68 @@ body.modo-mobile .montar .cores .cor {
   min-width: 44px !important;
   min-height: 44px !important;
 }
+
+
+/* ============================================================================
+   V1.1 — Calendário litúrgico, Salmo do dia, montagem automática e conferência
+   ============================================================================ */
+.guia-lit-dia { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: .92rem; }
+.guia-lit-dia.vespera strong { color: var(--cor); }
+.guia-lit-acao { flex-wrap: wrap; gap: 6px; }
+.guia-lit-acao .bt { white-space: normal; text-align: left; }
+.montar-destaque { margin: 0 0 8px; }
+.lit-faixa { display: flex; flex-direction: column; gap: 3px; margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--linha-forte); border-radius: var(--raio); font-size: .92rem; line-height: 1.45; }
+.lit-faixa.destaque { background: var(--cor-suave); border-color: var(--cor-borda); }
+.lit-faixa.certo { border-color: var(--certo); color: var(--certo); }
+.lit-faixa.erro { display: block; border-color: var(--perigo); color: var(--perigo); }
+.lit-nota { font-weight: 600; }
+.lit-check { display: flex; align-items: center; gap: 8px; margin: 8px 0; min-height: 32px; font-size: .92rem; }
+.lit-check input { width: 20px; height: 20px; flex: none; }
+.salmo-passos { margin: 0 0 12px; padding-left: 22px; display: flex; flex-direction: column; gap: 12px; }
+.salmo-passos p { margin: 6px 0 0; }
+.salmo-colar-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.salmo-janela textarea { width: 100%; }
+.salmo-iguais { margin: 0 0 14px; display: flex; flex-direction: column; gap: 6px; }
+.salmo-igual { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border: 1px solid var(--linha); border-radius: var(--raio); font-size: .92rem; }
+.salmo-igual .bt { flex: none; }
+.salmo-previa { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0 0 10px; }
+.salmo-previa > div { border: 1px solid var(--linha); border-radius: var(--raio); padding: 8px 12px; }
+.salmo-previa small { color: var(--apagado); font-weight: 600; }
+.salmo-previa p { margin: 6px 0 0; white-space: pre-line; }
+.salmo-refrao { font-weight: 700; }
+.salmo-estrofes { max-height: 180px; overflow-y: auto; font-size: .92rem; }
+.auto-lista { display: flex; flex-direction: column; margin: 0 0 12px; }
+.auto-linha { display: grid; grid-template-columns: 180px minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--linha); }
+.auto-linha.fora .auto-esc { opacity: .4; }
+.auto-parte { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.auto-parte input { width: 20px; height: 20px; flex: none; }
+.auto-esc { min-width: 0; }
+.auto-esc select { width: 100%; }
+.auto-motivo { display: block; margin-top: 3px; color: var(--apagado); }
+.pronto-topo { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; margin: 0 0 14px; border-radius: var(--raio); border: 1px solid var(--certo); }
+.pronto-topo strong { font: 700 1.25rem/1.25 var(--f-titulo); color: var(--certo); }
+.pronto-topo.nv-erro { border-color: var(--perigo); }
+.pronto-topo.nv-erro strong { color: var(--perigo); }
+.pronto-bloco { margin: 14px 0; }
+.pronto-bloco h3 { margin: 0 0 2px; font-size: 1rem; }
+.pronto-item { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--linha); }
+.pronto-ponto { width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--atencao); }
+.pronto-bloco.nv-erro .pronto-ponto { background: var(--perigo); }
+.pronto-txt { flex: 1; min-width: 0; line-height: 1.4; }
+.pronto-item .bt { flex: none; }
+.parte.parte-foco { outline: 3px solid var(--cor); outline-offset: 2px; }
+.palco-musica-bts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.palco-musica-bts .bt { min-height: 38px; padding: 0 6px; font-size: 13px; font-weight: 600; justify-content: center; }
+@media (max-width: 960px) {
+  .palco-card-ar .palco-musica-bts { grid-column: 1 / -1; }
+  .palco-musica-bts .bt { min-height: 42px; }
+}
+@media (max-width: 640px) {
+  .montar-destaque { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .montar-destaque .bt { padding: 0 6px; min-height: 44px; }
+  .salmo-previa { grid-template-columns: 1fr; }
+  .auto-linha { grid-template-columns: minmax(0, 1fr) auto; }
+  .auto-parte { grid-column: 1 / -1; }
+}
+.pronto-topo:focus { outline: none; }
+.auto-intro:focus { outline: none; }

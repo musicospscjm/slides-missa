@@ -1,4 +1,4 @@
-const CACHE = 'slides-missa-v1-0-15';
+const CACHE = 'slides-missa-v1-1-0';
 const ATIVOS = [
   './',
   './index.html',
@@ -8,6 +8,7 @@ const ATIVOS = [
   './css/app.css',
   './js/assets.js',
   './js/core.js',
+  './js/liturgia.js',
   './js/app.js'
 ];
 const ATIVOS_EXTERNOS = [

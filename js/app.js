@@ -1293,7 +1293,7 @@
     return base;
   }
   function estilo() { return Object.assign({ max: 48, maiusc: true, evitarQuebra: 0, pretoEntre: true, pretoNoFim: false, corNosSlides: true, exigirPareamento: true, transicaoSuave: true, msgEspera: paroquia().nome || 'Paróquia Sagrados Corações de Jesus e Maria' }, Dados.config && Dados.config.estilo); }
-  const APP_VERSAO = 'v1.0';
+  const APP_VERSAO = 'v1.1.0';
   const PAROQUIA_PADRAO = {
     appNome: 'Slides da Missa',
     nome: 'Paróquia Sagrados Corações de Jesus e Maria',
@@ -1655,7 +1655,7 @@
     if (p && p.padrao) {
       const pad = Dados.itens.get(p.padrao);
       if (pad) {
-        const ehQuar = m && m.tempo === 'quaresma';
+        const ehQuar = missaSemAleluia(m);
         const normPad = C.normalizar((pad.titulo || '') + ' ' + C.textoPuro(pad.texto || '') + ' ' + (pad.cifra || ''));
         if (!(ehQuar && normPad.indexOf('ALELUIA') >= 0)) return pad;
       }
@@ -1682,7 +1682,7 @@
         }
       }
     }
-    const padraoTxt = (m && m.tempo === 'quaresma')
+    const padraoTxt = missaSemAleluia(m)
       ? '*Louvor e glória a ti, Senhor, Cristo, Palavra de Deus!'
       : '*Aleluia, aleluia, aleluia!';
     return { template: '', refrao: padraoTxt, mel: mel, origem: 'padrao' };
@@ -3704,6 +3704,9 @@
     const elContAr = h('span', null);
     const btAnt = h('button', { class: 'bt', type: 'button', onclick: function (e) { e.currentTarget.blur(); voltarOuRolar(); } }, '‹ Anterior');
     const btProx = h('button', { class: 'bt primario', type: 'button', onclick: function (e) { e.currentTarget.blur(); avancarOuRolar(); } }, 'Próximo ›');
+    const btIni = h('button', { class: 'bt', id: 'p-bt-inicio', type: 'button', title: 'Volta ao começo da música atual (atalho: I)', onclick: function (e) { e.currentTarget.blur(); inicioDaMusica(); } }, '⏮ Início');
+    const btRef = h('button', { class: 'bt', id: 'p-bt-refrao', type: 'button', title: 'Vai para o refrão (atalho: F)', onclick: function (e) { e.currentTarget.blur(); irRefrao(); } }, 'Refrão');
+    const btEst = h('button', { class: 'bt', id: 'p-bt-estrofe', type: 'button', title: 'Vai para a próxima estrofe que ainda não foi cantada (atalho: E)', onclick: function (e) { e.currentTarget.blur(); irEstrofe(); } }, 'Estrofe ›');
     const elProxSlide = h('div', { class: 'palco-prox-wrap' });
     const elRoteiro = h('div', { class: 'palco-roteiro' });
 
@@ -3734,11 +3737,12 @@
           h('div', { class: 'palco-card-cab' }, elBadgeAr, elContAr),
           elSlideAtualBox,
           h('div', { class: 'palco-nav-bts' }, btAnt, btProx),
+          h('div', { class: 'palco-musica-bts' }, btIni, btRef, btEst),
           h('div', { class: 'palco-vivo-bts' }, btEspera, btPreto, btAlerta, btPe)),
         h('div', { class: 'palco-card palco-card-prox' },
           h('div', { class: 'palco-card-cab' }, h('span', null, 'Próximo slide')),
           elProxSlide),
-        h('div', { class: 'palco-dica' }, '← / →: Slides · L: Roteiro · W: Espera · B: Preta · C: Só cifra · R: Rolar'))));
+        h('div', { class: 'palco-dica' }, '← / →: Slides · I: Início da música · F: Refrão · E: Estrofe · L: Roteiro · W: Espera · B: Preta · C: Só cifra · R: Rolar'))));
 
     // Camada de captura para o Modo Pedal
     const capaPe = h('div', { class: 'palco-pe-capa oculto' },
@@ -4731,6 +4735,7 @@
       limpa(elSlideAtualBox).appendChild(elSlide(desAtual));
       btAnt.disabled = st.idx <= 0;
       btProx.disabled = st.idx >= montada.length - 1;
+      atualizarBotoesMusica();
 
       btPreto.classList.toggle('alerta', st.blackout);
       btPreto.textContent = st.blackout ? 'Voltar telão (B)' : 'Tela preta (B)';
@@ -4761,6 +4766,50 @@
       }
       desenharRoteiroPalco();
       empurrarTelao();
+    };
+
+    /** Slides da música atual, separados em refrão (tudo em negrito) e estrofe */
+    const mapaDaMusica = function () {
+      const cur = montada[st.idx], r = { ini: -1, ref: [], est: [] };
+      if (!cur) return r;
+      montada.forEach(function (x, i) {
+        if (x.parte !== cur.parte || x.separador || !x.desenho || x.desenho.branco) return;
+        if (r.ini < 0) r.ini = i;
+        let tem = false, tudo = true;
+        (x.desenho.formas || []).forEach(function (f) {
+          if (f.tipo !== 'texto' || f.papel !== 'corpo') return;
+          (f.paras || []).forEach(function (p) { (p.runs || []).forEach(function (u) { if (String(u.t).trim()) { tem = true; if (!u.b) tudo = false; } }); });
+        });
+        if (tem) (tudo ? r.ref : r.est).push(i);
+      });
+      if (!r.ref.length || !r.est.length) { r.ref = []; r.est = []; }
+      return r;
+    };
+    const atualizarBotoesMusica = function () {
+      const mp = mapaDaMusica(), cur = montada[st.idx];
+      if (cur && st.musicaDe !== cur.parte) { st.musicaDe = cur.parte; st.ultEstrofe = -1; }
+      if (mp.est.indexOf(st.idx) >= 0) st.ultEstrofe = st.idx;
+      btIni.disabled = mp.ini < 0;
+      btRef.disabled = !mp.ref.length;
+      btEst.disabled = !mp.est.some(function (i) { return i > st.ultEstrofe; });
+    };
+    const inicioDaMusica = function () {
+      const mp = mapaDaMusica(); if (mp.ini < 0) return;
+      st.ultEstrofe = -1;
+      irSlide(mp.ini);
+      atualizarBotoesMusica();
+      try { elCifraCorpo.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { elCifraCorpo.scrollTop = 0; }
+    };
+    const irRefrao = function () {
+      const mp = mapaDaMusica(); if (!mp.ref.length) return;
+      // depois da estrofe, o refrão seguinte; se ele não estiver repetido na letra, volta ao primeiro
+      let alvo = mp.ref.find(function (i) { return i > st.idx; });
+      if (alvo === undefined) alvo = mp.ref[0];
+      irSlide(alvo);
+    };
+    const irEstrofe = function () {
+      const alvo = mapaDaMusica().est.find(function (i) { return i > st.ultEstrofe; });
+      if (alvo !== undefined) irSlide(alvo);
     };
 
     const irSlide = function (novo) {
@@ -4850,6 +4899,9 @@
       else if (k === 'w' || k === 'W') { e.preventDefault(); alternarEspera(); }
       else if (k === 'r' || k === 'R') { e.preventDefault(); alternarRolagem(); }
       else if (k === 'm' || k === 'M') { e.preventDefault(); alternarMousePe(); }
+      else if (k === 'i' || k === 'I') { e.preventDefault(); inicioDaMusica(); }
+      else if (k === 'f' || k === 'F') { if (e.ctrlKey || e.metaKey) return; e.preventDefault(); irRefrao(); }
+      else if (k === 'e' || k === 'E') { e.preventDefault(); irEstrofe(); }
       else if (k === 'c' || k === 'C') { e.preventDefault(); alternarSoCifra(); }
       else if (k === 'l' || k === 'L') { e.preventDefault(); if (window.innerWidth >= 1020 && !st.soCifra) alternarRoteiroDesktop(); else abrirRoteiroMobile(); }
       else if (k === 'Escape') {
@@ -4902,6 +4954,307 @@
 
 
   /* ───────────── aba: Montar missa ───────────── */
+  /* ───────────── Liturgia do dia, Salmo, montagem automática e conferência final ───────────── */
+  const LIT = (typeof LiturgiaBR !== 'undefined') ? LiturgiaBR : null;
+  const URL_LITURGIA = 'https://liturgiadiaria.edicoescnbb.com.br/';
+  function litDaMissa(m) { return (LIT && m && m.data) ? LIT.liturgiaDaMissa(m.data, m.ministerio, m.celebra) : null; }
+  /** Sem Aleluia: Quaresma e também as solenidades que caem dentro dela (São José, por exemplo) */
+  function missaSemAleluia(m) {
+    if (!m) return false;
+    if (m.tempo === 'quaresma') return true;
+    const c = litDaMissa(m);
+    return !!(c && c.aleluia === false && c.tempo === m.tempo);
+  }
+  function nomeCorLit(k) { return (CORES.find(function (c) { return c.k === k; }) || { nome: k }).nome.split(' · ')[0].toLowerCase(); }
+  function tituloSemCopia(t) { return String(t || '').replace(/(?:\s*\(cópia\))+$/i, '').trim(); }
+  /** O título foi posto pelo próprio app? Então pode ser trocado quando a data muda. */
+  function tituloEhAutomatico(m) { const t = tituloSemCopia(m.titulo); return !t || (!!m.tituloAuto && t === m.tituloAuto); }
+  function diferencasLit(m, c) {
+    const r = [];
+    if (!c) return r;
+    if (tituloEhAutomatico(m) && tituloSemCopia(m.titulo) !== c.titulo) r.push({ k: 'titulo', txt: 'título' });
+    if (m.tempo !== c.tempo) r.push({ k: 'tempo', txt: 'tempo litúrgico' });
+    if (m.cor !== c.cor && !(c.cor === 'rosa' && m.cor === 'roxo')) r.push({ k: 'cor', txt: 'cor ' + nomeCorLit(c.cor) });
+    [['gloria', 'Glória'], ['creio', 'Creio']].forEach(function (x) {
+      if (!parteDoRoteiro(x[0])) return;
+      if (parteEstaAtivaNaMissa(m, x[0]) !== !!c[x[0]]) r.push({ k: x[0], txt: (c[x[0]] ? 'ligar ' : 'desligar ') + x[1] });
+    });
+    return r;
+  }
+  function aplicarLit(m, c, so) {
+    const quer = function (k) { return !so || so.indexOf(k) >= 0; };
+    if (quer('titulo') && tituloEhAutomatico(m)) { m.titulo = c.titulo; m.tituloAuto = c.titulo; }
+    if (quer('tempo')) m.tempo = c.tempo;
+    if (quer('cor') && !(c.cor === 'rosa' && m.cor === 'roxo')) m.cor = c.cor;
+    m.ativos = m.ativos || {};
+    ['gloria', 'creio'].forEach(function (k) { if (quer(k) && parteDoRoteiro(k)) m.ativos[k] = !!c[k]; });
+    aplicarCor(); missaMudou();
+  }
+  /** Atualiza os campos já abertos na tela, sem perder a rolagem nem o foco */
+  function refletirCabecalhoMissa(m) {
+    const t = $('#m-titulo'); if (t && t.value !== m.titulo) t.value = m.titulo || '';
+    const tp = $('#m-tempo'); if (tp) tp.value = m.tempo || '';
+    document.querySelectorAll('.cab-missa .cor').forEach(function (b) { b.setAttribute('aria-checked', b.classList.contains('cor-' + m.cor) ? 'true' : 'false'); });
+    const n = $('#cor-nome'); if (n) n.textContent = (CORES.find(function (c) { return c.k === (m.cor || 'verde'); }) || CORES[0]).nome;
+  }
+  function textoDiaLit(c) {
+    if (c.vespera) return (c.sabado ? 'Sábado à noite já usa a liturgia de ' : 'Missa de véspera: usa a liturgia de ') + LIT.porExtenso(c.iso);
+    return LIT.porExtenso(c.iso).replace(/^./, function (x) { return x.toUpperCase(); });
+  }
+
+  function abrirSalmoDoDia() {
+    const m = S.missa; if (!m) return;
+    if (!podeEditarMissa(m)) { aviso('Esta missa é só para visualização. Duplique para editar.', 'erro'); return; }
+    const c = litDaMissa(m);
+    if (!c) { aviso('Escolha primeiro a data da missa.', 'erro'); return; }
+    const est = { qual: 0, qualA: 0, forcar: false };
+    const dia = +c.iso.slice(8);
+
+    const colocar = function (sal, acl, origem) {
+      const antS = m.escolhas.salmo && m.escolhas.salmo.m === 'texto' ? m.escolhas.salmo : {};
+      const s = { m: 'texto', t: sal.t };
+      if (sal.estrofes) s.estrofes = sal.estrofes;
+      ['c', 'tom', 'melodiaId'].forEach(function (k) { const v = antS[k] || sal[k]; if (v) s[k] = v; });
+      m.escolhas.salmo = s; m.salmoDe = c.iso; m.salmoId = c.id;
+      m.ativos = m.ativos || {}; m.ativos.salmo = true;
+      if (acl) {
+        const antA = m.escolhas.aclamacao && m.escolhas.aclamacao.m === 'texto' ? m.escolhas.aclamacao : {};
+        m.escolhas.aclamacao = Object.assign({}, antA, { m: 'texto', t: acl });
+        m.ativos.aclamacao = true;
+      }
+      missaMudou(); fecharJanela(); desenharRoteiro(); desenharTelao(); redesenharGuiaLit();
+      aviso(origem || 'Salmo colocado: refrão no telão e estrofes só para o músico.');
+    };
+    const temTexto = function () { const e = m.escolhas.salmo; return !!(e && ((e.m === 'texto' && String(e.t || '').trim()) || e.m === 'item')); };
+    const colocarComCuidado = async function (sal, acl, origem) {
+      if (temTexto() && !(await confirmar('Trocar o Salmo?', 'Esta missa já tem um Salmo. Trocar pelo de ' + LIT.porExtenso(c.iso) + '?', 'Trocar'))) return;
+      colocar(sal, acl, origem);
+    };
+
+    // Outras missas da mesma liturgia (a de domingo cedo aproveita o que foi feito no sábado, e vice-versa)
+    const iguais = [];
+    Dados.missas.forEach(function (o) {
+      if (o.id === m.id || o.apagado) return;
+      const e = o.escolhas && o.escolhas.salmo;
+      if (!e || e.m !== 'texto' || !String(e.t || '').trim()) return;
+      const co = litDaMissa(o);
+      if (!co || co.id !== c.id || (o.salmoId && o.salmoId !== c.id)) return;
+      if (c.variosSalmos && o.data !== m.data) return;
+      iguais.push(o);
+    });
+    iguais.sort(function (a, b) { return a.data < b.data ? 1 : -1; });
+
+    const ta = h('textarea', { id: 'salmo-colar', rows: '6', 'data-foco': true, 'aria-label': 'Texto da liturgia', placeholder: 'Cole aqui a página inteira da liturgia, ou só o Salmo. O app separa sozinho.' });
+    const res = h('div', { id: 'salmo-res', 'aria-live': 'polite' });
+    const chkA = h('input', { type: 'checkbox', checked: true, id: 'salmo-acl' });
+    const btUsar = h('button', { class: 'bt primario', id: 'salmo-usar', type: 'button', disabled: true }, 'Usar nesta missa');
+    let lido = null;
+    const ler = function () {
+      lido = LIT.lerLiturgia(ta.value);
+      limpa(res); btUsar.disabled = true;
+      if (!ta.value.trim()) return;
+      if (!lido.salmos.length) { res.appendChild(h('p', { class: 'lit-faixa erro' }, 'Não encontrei o Salmo neste texto. Copie desde “Salmo responsorial” até antes da próxima leitura.')); return; }
+      if (est.qual >= lido.salmos.length) est.qual = 0;
+      if (est.qualA >= lido.aclamacoes.length) est.qualA = 0;
+      const conf = LIT.conferirDia(ta.value, c.iso);
+      if (conf.r === 'errado') {
+        res.appendChild(h('div', { class: 'lit-faixa erro', role: 'alert', id: 'salmo-dia-errado' },
+          h('strong', null, '✋ Este Salmo é de outro dia. '),
+          'O texto é de ' + (conf.data ? LIT.porExtenso(conf.data) : String(conf.dia || '').toLowerCase()) + ', mas esta missa usa a liturgia de ' + LIT.porExtenso(c.iso) + '.' + (c.vespera && c.sabado ? ' Missa de sábado à noite usa o Salmo de domingo.' : ''),
+          h('label', { class: 'lit-check' }, h('input', { type: 'checkbox', checked: est.forcar, onchange: function (e) { est.forcar = e.target.checked; btUsar.disabled = !est.forcar; } }), ' Usar mesmo assim')));
+      } else if (conf.r === 'certo') res.appendChild(h('p', { class: 'lit-faixa certo', id: 'salmo-dia-certo' }, '✓ Dia conferido: ' + LIT.porExtenso(c.iso) + '.'));
+      else res.appendChild(h('p', { class: 'lit-faixa', id: 'salmo-sem-data' }, 'O texto colado não traz a data. Confira se é o Salmo de ' + LIT.porExtenso(c.iso) + '.'));
+      const s = lido.salmos[est.qual];
+      if (lido.salmos.length > 1) res.appendChild(h('label', { class: 'campo' }, h('span', null, 'Este dia tem ' + lido.salmos.length + ' Salmos. Qual será cantado?'),
+        h('select', { onchange: function (e) { est.qual = +e.target.value; ler(); } }, lido.salmos.map(function (x, i) { return h('option', { value: String(i), selected: i === est.qual }, (x.ref ? x.ref + ' · ' : '') + x.refrao.split('\n')[0]); }))));
+      res.appendChild(h('div', { class: 'salmo-previa' },
+        h('div', null, h('small', null, 'No telão (refrão)'), h('p', { class: 'salmo-refrao' }, s.refrao)),
+        h('div', null, h('small', null, 'Só para o músico (' + plural(s.nEstrofes, 'estrofe', 'estrofes') + ')'), h('p', { class: 'salmo-estrofes' }, s.estrofes || 'Nenhuma estrofe no texto colado.'))));
+      if (lido.aclamacoes.length) {
+        if (lido.aclamacoes.length > 1) res.appendChild(h('label', { class: 'campo' }, h('span', null, 'Aclamação ao Evangelho'),
+          h('select', { onchange: function (e) { est.qualA = +e.target.value; } }, lido.aclamacoes.map(function (x, i) { return h('option', { value: String(i), selected: i === est.qualA }, x.split('\n')[0]); }))));
+        res.appendChild(h('label', { class: 'lit-check' }, chkA, ' Preencher também a Aclamação ao Evangelho' + (lido.aclamacoes.length === 1 ? ': “' + lido.aclamacoes[0].split('\n')[0] + '…”' : '')));
+      }
+      btUsar.disabled = conf.r === 'errado' && !est.forcar;
+    };
+    ta.addEventListener('input', function () { est.forcar = false; est.qual = 0; est.qualA = 0; ler(); });
+    btUsar.addEventListener('click', function () {
+      if (!lido || !lido.salmos.length) return;
+      const s = lido.salmos[est.qual];
+      const refrao = s.refrao.split('\n').map(function (l) { return '*' + l; }).join('\n');
+      colocarComCuidado({ t: refrao, estrofes: s.estrofes }, (chkA.checked && lido.aclamacoes.length) ? lido.aclamacoes[est.qualA] : '');
+    });
+
+    const cont = h('div', { class: 'salmo-janela' },
+      h('div', { class: 'lit-faixa destaque', id: 'salmo-dia' }, h('strong', null, c.titulo + (c.domingo || c.solene ? ' · Ano ' + c.ano : '')), h('span', null, textoDiaLit(c) + '.'),
+        c.vigiliaPropria ? h('span', { class: 'lit-nota' }, 'Atenção: esta celebração tem Missa da Vigília com leituras próprias. O Salmo pode ser diferente do da missa do dia. Confirme com o padre.') : null,
+        c.confirmar ? h('span', { class: 'lit-nota' }, 'Duas celebrações se encontram nesta noite. Confirme com o padre qual será rezada.') : null),
+      iguais.length ? h('div', { class: 'salmo-iguais' }, h('strong', null, 'Já preparado em outra missa desta mesma liturgia'),
+        iguais.slice(0, 3).map(function (o) {
+          const e = o.escolhas.salmo, a = o.escolhas.aclamacao;
+          return h('div', { class: 'salmo-igual' }, h('span', null, dataCurta(o.data) + (o.ministerio ? ' · ' + o.ministerio : '') + ': “' + C.textoPuro(e.t).split('\n')[0] + '”'),
+            h('button', { class: 'bt mini primario', type: 'button', onclick: function () { colocarComCuidado(e, a && a.m === 'texto' ? a.t : '', 'Salmo aproveitado da missa de ' + dataCurta(o.data) + '.'); } }, 'Usar este'));
+        })) : null,
+      h('ol', { class: 'salmo-passos' },
+        h('li', null, h('a', { class: 'bt', href: URL_LITURGIA, target: '_blank', rel: 'noopener noreferrer' }, '📖 Abrir a Liturgia Diária da CNBB'),
+          h('p', null, 'O site abre no dia de hoje. No calendário dele, toque no dia ', h('strong', null, String(dia)), ' (' + LIT.porExtenso(c.iso) + ').')),
+        h('li', null, 'Copie a página inteira ou só do “Salmo responsorial” para baixo.'),
+        h('li', null, h('div', { class: 'salmo-colar-cab' }, h('span', null, 'Cole aqui:'),
+          (navigator.clipboard && navigator.clipboard.readText) ? h('button', { class: 'bt mini', type: 'button', onclick: async function () {
+            try { const t = await navigator.clipboard.readText(); if (t.trim()) { ta.value = t; ta.dispatchEvent(new Event('input')); } else aviso('Não há texto copiado.', 'erro'); }
+            catch (e) { aviso('O navegador não deixou colar sozinho. Toque na caixa e escolha Colar.', 'erro'); ta.focus(); }
+          } }, '📋 Colar') : null), ta)),
+      res,
+      h('div', { class: 'linha-botoes fim' }, h('button', { class: 'bt', type: 'button', onclick: function () { fecharJanela(); } }, 'Cancelar'), btUsar));
+    abrirJanela('Salmo do dia', cont, { larga: true });
+  }
+
+  const PARTES_REPETEM = { ato_penitencial: 1, gloria: 1, santo: 1, cordeiro: 1, palavra: 1 };
+  /** Músicas da parte em ordem de preferência, com o motivo em palavras simples */
+  function sugestoesDaParte(p, m, uso) {
+    const semAleluia = missaSemAleluia(m), ref = m.data || hojeISO();
+    const dias = function (a, b) { return Math.round((Date.parse(b) - Date.parse(a)) / 86400000); };
+    return itensDaParte(p.k).map(function (it) {
+      const tempos = normalizarTempos(it.tempos), mot = []; let n = 0;
+      if (semAleluia && /\bALELUIA/.test(C.normalizar(C.textoPuro(it.texto || '')))) return null;
+      if (m.tempo && tempos.indexOf(m.tempo) >= 0) { n += 50; mot.push('própria para ' + TEMPOS_MAP[m.tempo].nome); }
+      else if (tempos.length && m.tempo) return null;
+      else if (!tempos.length) mot.push('serve para qualquer tempo');
+      if (!String(it.texto || '').trim()) return null;
+      if (it.cifra && it.cifra.trim()) { n += 15; mot.push('com cifra'); } else mot.push('sem cifra');
+      if (it.oficial) n += 4;
+      const u = uso.get(it.id), peso = PARTES_REPETEM[p.k] ? 0.15 : 1;
+      let desde = 9999;
+      if (u && u.ultimo) { desde = dias(u.ultimo, ref); n -= (desde < 15 ? 45 : desde < 36 ? 25 : desde < 70 ? 8 : 0) * peso; mot.push('tocada em ' + dataCurta(u.ultimo)); }
+      if (u && u.proximo) { const f = dias(ref, u.proximo); n -= (f < 15 ? 30 : 0) * peso; mot.push('já marcada para ' + dataCurta(u.proximo)); }
+      if (!u) mot.push('ainda não usada');
+      return { it: it, n: n, desde: desde, motivo: mot.join(' · ') };
+    }).filter(Boolean).sort(function (a, b) { return b.n - a.n || b.desde - a.desde || compara(a.it.titulo || '', b.it.titulo || ''); });
+  }
+  function abrirMontagemAutomatica() {
+    const m = S.missa; if (!m) return;
+    if (!podeEditarMissa(m)) { aviso('Esta missa é só para visualização. Duplique para editar.', 'erro'); return; }
+    const c = litDaMissa(m);
+    if (c && diferencasLit(m, c).length && tituloEhAutomatico(m)) { aplicarLit(m, c); refletirCabecalhoMissa(m); desenharRoteiro(); desenharTelao(); redesenharGuiaLit(); }
+    const uso = usoDetalhadoDosItens(m.data || hojeISO()), simples = usoDosItens(), linhas = [], semOpcao = [], jaUsadas = {};
+    roteiroDaMissa(m).forEach(function (p) { const r = resolver(p, m, simples); if (r.tipo === 'item') jaUsadas[r.item.id] = true; });
+    roteiroDaMissa(m).forEach(function (p) {
+      if (p.fixo || p.extra || p.modo === 'texto') return;
+      const r = resolver(p, m, simples);
+      if (!r.ativo || r.tipo !== 'vazio') return;
+      const ops = sugestoesDaParte(p, m, uso).filter(function (o) { return !jaUsadas[o.it.id]; });
+      if (!ops.length) { semOpcao.push(p.nome); return; }
+      linhas.push({ p: p, ops: ops, i: 0, usar: true });
+    });
+    const btUsar = h('button', { class: 'bt primario', type: 'button', id: 'auto-usar' });
+    const rotulo = function () { const n = linhas.filter(function (l) { return l.usar; }).length; btUsar.textContent = 'Colocar ' + plural(n, 'música', 'músicas'); btUsar.disabled = !n; };
+    const lista = h('div', { class: 'auto-lista' }, linhas.map(function (l) {
+      const mot = h('small', { class: 'auto-motivo' });
+      const sel = h('select', { 'aria-label': 'Música para ' + l.p.nome, onchange: function (e) { l.i = +e.target.value; mostrar(); } }, l.ops.map(function (o, i) { return h('option', { value: String(i) }, o.it.titulo || 'Sem nome'); }));
+      const mostrar = function () { sel.value = String(l.i); mot.textContent = l.ops[l.i].motivo; };
+      const lin = h('div', { class: 'auto-linha', 'data-k': l.p.k },
+        h('label', { class: 'auto-parte' }, h('input', { type: 'checkbox', checked: true, onchange: function (e) { l.usar = e.target.checked; lin.classList.toggle('fora', !l.usar); rotulo(); } }), h('span', null, l.p.nome)),
+        h('div', { class: 'auto-esc' }, sel, mot),
+        h('button', { class: 'bt mini', type: 'button', disabled: l.ops.length < 2, title: 'Mostrar outra sugestão', onclick: function () { l.i = (l.i + 1) % l.ops.length; mostrar(); } }, 'Trocar'));
+      mostrar(); return lin;
+    }));
+    btUsar.addEventListener('click', function () {
+      m.ativos = m.ativos || {}; let n = 0;
+      linhas.forEach(function (l) {
+        if (!l.usar) return;
+        m.escolhas[l.p.k] = { m: 'item', id: l.ops[l.i].it.id }; m.ativos[l.p.k] = true; n++;
+        if (m.tons) delete m.tons[l.p.k];
+      });
+      missaMudou(); fecharJanela(); desenharRoteiro(); desenharTelao();
+      aviso(plural(n, 'música colocada', 'músicas colocadas') + '. Troque qualquer uma tocando nela.');
+    });
+    rotulo();
+    abrirJanela('Montar automático', h('div', { class: 'auto-janela' },
+      h('p', { class: 'apagado auto-intro', tabindex: '-1', 'data-foco': true }, linhas.length
+        ? ('Sugestões' + (c ? ' para ' + c.titulo : '') + '. Só preenche o que está vazio: nada do que você já escolheu será trocado.')
+        : (Dados.itens.size ? 'Não há música vazia para preencher com o que existe no banco.' : 'O banco de músicas ainda está vazio.')),
+      lista,
+      semOpcao.length ? h('p', { class: 'lit-faixa' }, 'Sem música adequada no banco para: ' + semOpcao.join(', ') + '.') : null,
+      h('div', { class: 'linha-botoes fim' }, h('button', { class: 'bt', type: 'button', onclick: function () { fecharJanela(); } }, linhas.length ? 'Cancelar' : 'Fechar'), linhas.length ? btUsar : null)), { larga: true });
+  }
+
+  /** Lista de conferência. nivel: 'erro' (resolver antes), 'atencao' (olhar) */
+  function conferirMissa(m) {
+    const out = [], uso = usoDosItens(), c = litDaMissa(m), rot = roteiroDaMissa(m), edita = podeEditarMissa(m);
+    const add = function (nivel, txt, rotulo, fn, soVer) { out.push({ nivel: nivel, txt: txt, rotulo: (edita || soVer) ? rotulo : '', fn: fn }); };
+    const irParaParte = function (k) {
+      return function () {
+        fecharJanela();
+        if (S.mobileMontarVista === 'previa') { S.mobileMontarVista = 'roteiro'; mostrarAba(); }
+        setTimeout(function () {
+          const l = document.querySelector('.parte[data-k="' + k + '"]'); if (!l) return;
+          l.scrollIntoView({ block: 'center' }); l.classList.add('parte-foco'); setTimeout(function () { l.classList.remove('parte-foco'); }, 2500);
+          const t = l.querySelector('textarea:not([disabled])'); if (t) t.focus();
+        }, 120);
+      };
+    };
+    if (!m.data) add('erro', 'A missa está sem data.', 'Escolher data', function () { fecharJanela(); setTimeout(function () { const d = $('#m-data'); if (d) d.focus(); }, 80); });
+    if (c) {
+      if (c.confirmar) add('atencao', 'Duas celebrações se encontram nesta noite: ' + c.titulo + ' e ' + c.outra.titulo + '. Confirme com o padre qual será rezada.');
+      const dMin = /\b(dom|seg|ter|qua|qui|sex|s[áa]b)(?:ingo|unda|ça|rta|nta|ta|ado)?\b/i.exec(m.ministerio || '');
+      if (dMin) {
+        const ab = C.normalizar(dMin[1]).slice(0, 3), real = C.normalizar(LIT.porExtenso(m.data)).slice(0, 3);
+        if (ab !== real) add('erro', 'O horário diz “' + dMin[0] + '”, mas ' + dataCurta(m.data) + ' é ' + LIT.porExtenso(m.data).split(',')[0] + '.', 'Ver data', function () { fecharJanela(); setTimeout(function () { const d = $('#m-data'); if (d) d.focus(); }, 80); });
+      }
+      const dif = diferencasLit(m, c).filter(function (x) { return x.k !== 'titulo'; });
+      if (dif.length) add('erro', 'Diferente do calendário (' + c.titulo + '): ' + dif.map(function (x) { return x.txt; }).join(', ') + '.', 'Corrigir', function () { aplicarLit(m, c); refletirCabecalhoMissa(m); desenharRoteiro(); desenharTelao(); redesenharGuiaLit(); abrirProntoParaMissa(); });
+      if (m.salmoDe && m.salmoDe !== c.iso && parteEstaAtivaNaMissa(m, 'salmo')) add('erro', 'O Salmo é de ' + LIT.porExtenso(m.salmoDe) + ', mas esta missa usa a liturgia de ' + LIT.porExtenso(c.iso) + '.', 'Trocar Salmo', abrirSalmoDoDia);
+    }
+    if (!tituloSemCopia(m.titulo)) add('atencao', 'A missa está sem título.', 'Escrever', function () { fecharJanela(); setTimeout(function () { const t = $('#m-titulo'); if (t) t.focus(); }, 80); });
+    else if (/\(cópia\)\s*$/i.test(m.titulo)) add('atencao', 'O título ainda tem “(cópia)” e vai aparecer assim no telão.', 'Tirar', function () { m.titulo = tituloSemCopia(m.titulo); missaMudou(); refletirCabecalhoMissa(m); desenharTelao(); abrirProntoParaMissa(); });
+
+    let vaziasAuto = 0; const semCifra = [], hif = [], aleluia = [];
+    rot.forEach(function (p) {
+      const r = resolver(p, m, uso);
+      if (!r.ativo) return;
+      if (r.sumiu) { add('erro', p.nome + ': a música escolhida foi apagada do banco.', 'Escolher outra', function () { abrirEscolha(p); }); return; }
+      const txt = String(textoSlidesDaParte(p, m, r) || '');
+      if (!txt.trim()) {
+        if (!p.fixo && !p.extra && p.modo !== 'texto') vaziasAuto++;
+        add('erro', p.nome + ': está vazia.', p.k === 'salmo' && c ? 'Salmo do dia' : 'Preencher', p.k === 'salmo' && c ? abrirSalmoDoDia : (p.modo === 'texto' ? irParaParte(p.k) : function () { abrirEscolha(p); }));
+        return;
+      }
+      if (missaSemAleluia(m) && /\bALELUIA/.test(C.normalizar(C.textoPuro(txt)))) aleluia.push(p);
+      if (r.tipo === 'item' && !p.fixo && !(r.item.cifra && r.item.cifra.trim()) && !ehParteFixaSemCifra(p.k, m)) semCifra.push({ p: p, it: r.item });
+      const hd = C.detectarHifensDuvidosos(C.textoPuro(txt));
+      if (hd.length) hif.push({ p: p, it: r.tipo === 'item' ? r.item : null, ex: hd[0].original });
+      if (p.k === 'salmo' && r.tipo === 'texto' && !String(r.estrofes || '').trim()) add('atencao', 'O Salmo está sem as estrofes para o músico.', 'Pôr estrofes', function () { abrirEstrofesDaParte(p); });
+    });
+    aleluia.forEach(function (p) { add('erro', p.nome + ': tem “Aleluia”, que não se canta na Quaresma.', 'Ver', irParaParte(p.k)); });
+    hif.forEach(function (x) { add('atencao', x.p.nome + ': palavra partida na letra (“' + x.ex + '”).', x.it && podeEditarItem(x.it) ? 'Abrir letra' : 'Ver', x.it && podeEditarItem(x.it) ? function () { fecharJanela(); setTimeout(function () { editarItemNoBanco(x.it.id, 'slides'); }, 120); } : irParaParte(x.p.k)); });
+    semCifra.forEach(function (x) { add('atencao', x.p.nome + ' (' + (x.it.titulo || 'sem nome') + '): sem cifra para a banda.', podeEditarItem(x.it) ? 'Pôr cifra' : '', function () { abrirCifraDoItem(x.it); }); });
+
+    const slides = C.montarMissa(m.titulo, partesDaMissa(m), estiloDaMissa()), apert = [];
+    slides.forEach(function (x, i) { if (x.desenho && !x.desenho.branco && x.desenho.estourou) apert.push({ i: i, k: x.parte, nome: x.nome || 'Título' }); });
+    if (apert.length) add('erro', plural(apert.length, 'slide com texto', 'slides com texto') + ' demais, que pode cortar no telão: ' + apert.slice(0, 4).map(function (x) { return (x.i + 1) + ' (' + x.nome + ')'; }).join(', ') + '.', 'Ver', irParaParte(apert[0].k), true);
+    if (navigator.onLine === false) add('atencao', 'Este aparelho está sem internet. O telão em outro aparelho não vai receber os slides.');
+    if (S.missaSuja) add('atencao', 'As últimas mudanças ainda não foram salvas.', 'Salvar agora', function () { salvarMissaDepois.agora(); setTimeout(abrirProntoParaMissa, 900); });
+    return { itens: out, vazias: vaziasAuto, slides: slides.length };
+  }
+  function abrirProntoParaMissa() {
+    const m = S.missa; if (!m) return;
+    const r = conferirMissa(m), c = litDaMissa(m);
+    const erros = r.itens.filter(function (x) { return x.nivel === 'erro'; }), ats = r.itens.filter(function (x) { return x.nivel === 'atencao'; });
+    const bloco = function (tit, lst, cls) {
+      return lst.length ? h('section', { class: 'pronto-bloco nv-' + cls }, h('h3', null, tit), lst.map(function (x) {
+        return h('div', { class: 'pronto-item' }, h('span', { class: 'pronto-ponto', 'aria-hidden': 'true' }), h('span', { class: 'pronto-txt' }, x.txt), x.rotulo ? h('button', { class: 'bt mini', type: 'button', onclick: x.fn }, x.rotulo) : null);
+      })) : null;
+    };
+    abrirJanela('Pronto para a missa?', h('div', { class: 'pronto' },
+      h('div', { class: 'pronto-topo nv-' + (erros.length ? 'erro' : 'certo'), id: 'pronto-topo', tabindex: '-1', 'data-foco': true },
+        h('strong', null, erros.length ? (erros.length === 1 ? 'Falta resolver 1 coisa' : 'Falta resolver ' + erros.length + ' coisas') : (ats.length ? 'Pronta para a missa, com ' + plural(ats.length, 'ponto', 'pontos') + ' para olhar' : 'Tudo pronto para a missa')),
+        h('span', null, (c ? c.titulo + ' · ' + textoDiaLit(c) + ' · ' : '') + plural(r.slides, 'slide', 'slides'))),
+      (r.vazias > 1 && podeEditarMissa(m)) ? h('button', { class: 'bt', type: 'button', onclick: abrirMontagemAutomatica }, '✨ Preencher ' + r.vazias + ' músicas vazias automaticamente') : null,
+      bloco('Resolver antes', erros, 'erro'), bloco('Vale olhar', ats, 'atencao'),
+      h('p', { class: 'apagado' }, 'Na igreja, falta só abrir o telão e passar dois ou três slides para conferir o projetor.'),
+      h('div', { class: 'linha-botoes fim' }, h('button', { class: 'bt', type: 'button', onclick: abrirProntoParaMissa }, 'Conferir de novo'), h('button', { class: 'bt primario', type: 'button', onclick: function () { fecharJanela(); } }, 'Fechar'))), { larga: true });
+  }
+  let redesenharGuiaLit = function () {};
   function telaMontar() {
     const m = S.missa;
     const vistaMob = S.mobileMontarVista === 'previa' ? 'previa' : 'roteiro';
@@ -4936,6 +5289,14 @@
       } }, '📺 Prévia'));
     raiz.appendChild(mobTabs);
 
+    /** Mudou a data ou o horário: se o título ainda é o automático, preenche tudo; senão, só oferece */
+    const aoMudarDia = function () {
+      const c = litDaMissa(m);
+      if (c && !travada && tituloEhAutomatico(m) && diferencasLit(m, c).length) {
+        aplicarLit(m, c); refletirCabecalhoMissa(m); desenharRoteiro(); desenharTelao();
+      }
+      desenharGuiaLit();
+    };
     const esquerda = h('div', { class: 'col-roteiro' },
       avisoAcesso,
       vazioBanco ? h('div', { class: 'chamada' },
@@ -4949,12 +5310,12 @@
           h('button', { class: 'bt primario mini', type: 'button', onclick: function () { duplicarMissaParaMim(m); } }, 'Duplicar para mim'))) : null,
       h('div', { class: 'cab-missa' },
         h('label', { class: 'campo cresce', for: 'm-titulo' }, h('span', null, 'Celebração'),
-          h('input', { id: 'm-titulo', type: 'text', value: m.titulo, disabled: travada, placeholder: '16º Domingo do Tempo Comum', autocomplete: 'off', oninput: function (e) { m.titulo = e.target.value; missaMudou(); telaoDepois(); } })),
+          h('input', { id: 'm-titulo', type: 'text', value: m.titulo, disabled: travada, placeholder: '16º Domingo do Tempo Comum', autocomplete: 'off', oninput: function (e) { m.titulo = e.target.value; delete m.tituloAuto; missaMudou(); telaoDepois(); } })),
         h('label', { class: 'campo', for: 'm-min', style: 'flex: 1 1 200px' }, h('span', null, 'Horário / Ministério'),
-          h('input', { id: 'm-min', type: 'text', value: m.ministerio || '', disabled: travada, placeholder: 'Dom 19h · Min. Música', autocomplete: 'off', oninput: function (e) { m.ministerio = e.target.value; missaMudou(); } })),
+          h('input', { id: 'm-min', type: 'text', value: m.ministerio || '', disabled: travada, placeholder: 'Dom 19h · Min. Música', autocomplete: 'off', oninput: function (e) { m.ministerio = e.target.value; missaMudou(); }, onchange: function () { aoMudarDia(); } })),
         h('label', { class: 'campo campo-data', for: 'm-data' }, h('span', null, 'Data'),
           h('div', { class: 'data-wrap' },
-            h('input', { id: 'm-data', type: 'date', value: m.data || '', disabled: travada, onchange: function (e) { m.data = e.target.value; missaMudou(); } }))),
+            h('input', { id: 'm-data', type: 'date', value: m.data || '', disabled: travada, onchange: function (e) { m.data = e.target.value; m.celebra = ''; missaMudou(); aoMudarDia(); } }))),
         h('label', { class: 'campo', for: 'm-tempo', style: 'flex: 1 1 180px' }, h('span', null, 'Tempo / Solenidade'),
           h('select', { id: 'm-tempo', disabled: travada, onchange: function (e) { m.tempo = e.target.value || ''; missaMudou(); desenharGuiaLit(); desenharRoteiro(); desenharTelao(); } },
             h('option', { value: '', selected: !m.tempo }, 'Não definido'),
@@ -4971,6 +5332,9 @@
               } });
           }), h('span', { class: 'cor-nome', id: 'cor-nome', 'aria-live': 'polite' }, (CORES.filter(function (c) { return c.k === (m.cor || 'verde'); })[0] || CORES[0]).nome)))),
       h('div', { id: 'guia-lit-box' }),
+      h('div', { class: 'linha-botoes montar-destaque' },
+        !travada ? h('button', { class: 'bt', id: 'bt-auto', type: 'button', title: 'Sugere músicas do banco para as partes vazias, pelo tempo litúrgico e pelo que faz tempo que não se toca', onclick: abrirMontagemAutomatica }, '✨ Montar automático') : null,
+        h('button', { class: 'bt', id: 'bt-pronto', type: 'button', title: 'Confere a missa inteira e mostra o que falta', onclick: abrirProntoParaMissa }, '✅ Pronto para a missa?')),
       h('div', { class: 'linha-botoes montar-acoes' },
         (Dados.modo !== 'firebase' || ehUsuarioAprovado())
           ? h('button', { class: 'bt', type: 'button', onclick: acaoNovaMissa }, 'Nova missa')
@@ -5030,42 +5394,36 @@
       const box = $('#guia-lit-box', raiz);
       if (!box) return;
       limpa(box);
-      const g = m.tempo && GUIA_LIT[m.tempo];
-      if (!g) return;
-      const tInfo = TEMPOS_MAP[m.tempo];
-      const gloriaAtivo = !(m.ativos && m.ativos.gloria === false);
-      const precisaCor = g.cor && m.cor !== g.cor && !(m.cor === 'rosa' && (m.tempo === 'advento' || m.tempo === 'quaresma')) && !(m.cor === 'vermelho' && m.tempo === 'solenidades');
-      const precisaGloria = (g.gloria === false && gloriaAtivo) || (g.gloria === true && !gloriaAtivo);
-      const rotAplicar = [];
-      if (precisaCor) rotAplicar.push('cor ' + (CORES.find(function (c) { return c.k === g.cor; }) || { nome: g.cor }).nome.toLowerCase());
-      if (precisaGloria) rotAplicar.push(g.gloria ? 'ativar Glória' : 'ocultar Glória');
-
-      const temPendLit = !travada && rotAplicar.length > 0;
-      box.appendChild(h('div', { class: 'guia-lit' + (temPendLit ? ' guia-lit-pendente' : '') },
+      const c = litDaMissa(m);
+      if (!c) { box.appendChild(h('p', { class: 'lit-faixa' }, 'Escolha a data da missa para ver a celebração do dia.')); return; }
+      const g = GUIA_LIT[c.tempo];
+      const dif = travada ? [] : diferencasLit(m, c);
+      const trocar = function (modo) {
+        m.celebra = modo; missaMudou(); aoMudarDia();
+      };
+      const tag = function (tem, nome) { return h('span', { class: 'guia-tag ' + (tem ? 'ok' : 'alerta') }, (tem ? '✓ Com ' : '✗ Sem ') + nome); };
+      box.appendChild(h('div', { class: 'guia-lit' + (dif.length ? ' guia-lit-pendente' : '') },
         h('div', { class: 'guia-lit-topo' },
-          h('strong', null, '📖 ' + (tInfo ? tInfo.nome : m.tempo)),
+          h('strong', { id: 'lit-celebracao' }, '📅 ' + c.titulo + (c.domingo || c.solene ? ' · Ano ' + c.ano : '')),
           h('div', { class: 'guia-lit-tags' },
-            h('span', { class: 'guia-tag' }, 'Cor: ' + g.corTxt),
-            h('span', { class: 'guia-tag ' + (g.gloria ? 'ok' : 'alerta') }, g.gloria ? '✓ Com Glória' : '✗ Sem Glória'),
-            h('span', { class: 'guia-tag ' + (g.aleluia ? 'ok' : 'alerta') }, g.aleluia ? '✓ Com Aleluia' : '✗ Sem Aleluia'))),
-        h('p', { class: 'guia-lit-dica' }, g.dica),
+            h('span', { class: 'guia-tag' }, 'Cor: ' + nomeCorLit(c.cor) + (c.cor === 'rosa' ? ' ou roxo' : '')),
+            tag(c.gloria, 'Glória'), tag(c.creio, 'Creio'), tag(c.aleluia, 'Aleluia'))),
+        h('p', { class: 'guia-lit-dia' + (c.vespera ? ' vespera' : ''), id: 'lit-dia' }, c.vespera ? h('strong', null, '🌙 ' + textoDiaLit(c) + '.') : textoDiaLit(c) + '.',
+          (c.podeVespera && !travada) ? h('button', { class: 'bt mini', id: 'lit-trocar', type: 'button', onclick: function () { trocar(c.vespera ? 'dia' : 'seguinte'); } },
+            c.vespera ? ('Não: usar a de ' + LIT.porExtenso(c.outra.iso).split(',')[0]) : ('É missa da noite? Usar a de ' + LIT.porExtenso(c.outra.iso).split(',')[0])) : null),
+        (c.vespera && c.semHora) ? h('p', { class: 'guia-lit-dica' }, 'Sem horário escrito, o app considera missa da noite. Escreva o horário (ex.: Sáb 19h) para ele decidir certo.') : null,
+        c.vigiliaPropria ? h('p', { class: 'guia-lit-dica' }, 'Esta celebração tem Missa da Vigília própria: as leituras e o Salmo podem ser diferentes. Confirme com o padre.') : null,
+        c.confirmar ? h('p', { class: 'guia-lit-dica' }, 'Nesta noite se encontram ' + c.titulo + ' e ' + c.outra.titulo + '. Confirme com o padre qual será rezada.') : null,
+        g ? h('p', { class: 'guia-lit-dica' }, g.dica) : null,
         h('div', { class: 'guia-lit-acao' },
-          h('button', { class: 'bt mini quieto', type: 'button', onclick: function () { irPara('liturgia'); } }, '📖 Guia de Liturgia completo'),
-          temPendLit ?
-          h('button', { class: 'bt mini primario guia-bt-aplicar', type: 'button', onclick: function () {
-            if (precisaCor) {
-              m.cor = g.cor; aplicarCor();
-              raiz.querySelectorAll('.cor').forEach(function (b) { b.setAttribute('aria-checked', b.classList.contains('cor-' + g.cor) ? 'true' : 'false'); });
-              const n = $('#cor-nome'); if (n) n.textContent = (CORES.find(function (c) { return c.k === g.cor; }) || CORES[0]).nome;
-            }
-            if (precisaGloria) {
-              m.ativos = m.ativos || {};
-              m.ativos.gloria = !!g.gloria;
-            }
-            missaMudou(); desenharRoteiro(); desenharTelao(); desenharGuiaLit();
-            aviso('Ajustes do tempo litúrgico aplicados!');
-          } }, 'Aplicar ' + rotAplicar.join(' e ')) : null)));
+          h('button', { class: 'bt mini quieto', type: 'button', onclick: function () { irPara('liturgia'); } }, 'Guia de Liturgia'),
+          !travada ? h('button', { class: 'bt mini', id: 'bt-salmo-dia', type: 'button', onclick: abrirSalmoDoDia }, '📖 Salmo do dia') : null,
+          dif.length ? h('button', { class: 'bt mini primario guia-bt-aplicar', id: 'lit-aplicar', type: 'button', onclick: function () {
+            aplicarLit(m, c); refletirCabecalhoMissa(m); desenharRoteiro(); desenharTelao(); desenharGuiaLit();
+            aviso('Missa ajustada para ' + c.titulo + '.');
+          } }, 'Ajustar: ' + dif.map(function (x) { return x.txt; }).join(', ')) : null)));
     };
+    redesenharGuiaLit = desenharGuiaLit;
     setTimeout(function () { desenharGuiaLit(); desenharRoteiro(); desenharTelao(); }, 0);
     return raiz;
   }
@@ -5353,7 +5711,7 @@
     if (r.tipo === 'texto') {
       const ehAclam = p.k === 'aclamacao';
       const placeholderTxt = ehAclam
-        ? (m.tempo === 'quaresma'
+        ? (missaSemAleluia(m)
           ? 'Digite só a estrofe do dia… ("Louvor e glória a ti, Senhor, Cristo, Palavra de Deus!" entra antes e depois sozinho)'
           : 'Digite só a estrofe / versículo do dia… (o "Aleluia" entra antes e depois automaticamente)')
         : (p.negrito ? (ehMel ? 'Cole ou digite o refrão do Salmo…' : 'Digite a resposta do povo') : 'Digite o texto desta missa (linha em branco = novo slide)');
@@ -5418,7 +5776,7 @@
             onclick: function () { abrirCifraDaParte(p); } }, '♪'));
         } else {
           const rotPadrao = ehAclam
-            ? (m.tempo === 'quaresma' ? '♪ Refrão: Louvor e glória (padrão · trocar…)' : '♪ Aleluia padrão (automático · trocar…)')
+            ? (missaSemAleluia(m) ? '♪ Refrão: Louvor e glória (padrão · trocar…)' : '♪ Aleluia padrão (automático · trocar…)')
             : '♪ Escolher melodia base…';
           linhaMel.appendChild(h('button', { class: 'escolher' + (ehAclam ? '' : ' vazio') + ' melodia-btn', type: 'button', disabled: !r.ativo || trav,
             title: ehAclam ? 'Clique para escolher um Aleluia/melodia cadastrado no banco' : 'Escolher uma melodia/cifra reutilizável do banco de Melodias',
