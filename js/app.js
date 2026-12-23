@@ -2693,7 +2693,11 @@
 
     const desenhar = function () {
       const bodyAnt = $('.caderno-body', raiz);
+      const sideAnt = $('.caderno-sidebar', raiz);
+      const mainAnt = $('.caderno-main', raiz);
       const scBody = bodyAnt ? bodyAnt.scrollTop : 0;
+      const scSide = sideAnt ? sideAnt.scrollTop : 0;
+      const scMain = mainAnt ? mainAnt.scrollTop : 0;
 
       limpa(raiz);
       const cad = montarCaderno();
@@ -2732,7 +2736,16 @@
         prepararImpressaoCifras(cad, op);
         const titOrig = document.title;
         document.title = nomeSeguro(prefArq + (m.titulo || 'Missa') + (m.data ? ' - ' + m.data : ''));
-        const restaurar = function () { document.title = titOrig; window.removeEventListener('afterprint', restaurar); };
+        document.documentElement.classList.remove('palco-aberto');
+        document.body.classList.remove('palco-aberto');
+        const restaurar = function () {
+          document.title = titOrig;
+          if (cadernoAtivo || palcoAtivo) {
+            document.documentElement.classList.add('palco-aberto');
+            document.body.classList.add('palco-aberto');
+          }
+          window.removeEventListener('afterprint', restaurar);
+        };
         window.addEventListener('afterprint', restaurar);
         window.print();
       };
@@ -2921,6 +2934,8 @@
         h('div', { class: 'caderno-layout' }, sidebar, mainCol));
       raiz.appendChild(body);
       if (scBody) body.scrollTop = scBody;
+      if (scSide) sidebar.scrollTop = scSide;
+      if (scMain) mainCol.scrollTop = scMain;
     };
 
     const aoTeclaCaderno = function (e) {

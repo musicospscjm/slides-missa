@@ -136,6 +136,10 @@ Sistema web completo (PWA) para **montagem de slides litúrgicos (`.pptx`)**, **
 
 ## 📝 Histórico de Versões
 
+- **v1.0 (Correção crítica — Banco, Scroll do Caderno e PDF multi-página):**
+  - *Banco de Músicas (`#banco`):* corrigida a sobreposição da barra `Salvar / Duplicar / Oficial / Apagar` sobre o campo de texto (`#ed-texto` e `#ed-cifra` voltam a fluir em altura normal dentro do editor rolável, com `.ed-acoes` fixada limpa no rodapé).
+  - *Caderno de Cifras:* sidebar esquerda (`.caderno-sidebar`) e folha A4 direita (`.caderno-main`) agora têm rolagem 100% independente no desktop, preservando a posição de rolagem ao trocar Capotraste ou opções.
+  - *PDF do Caderno de Cifras multi-página:* removida a trava `.palco-aberto` (`max-height: 100dvh; overflow: hidden`) durante a impressão (tanto no JS quanto em `@media print`), garantindo a geração de todas as páginas do caderno.
 - **v1.0 (Barra de ações limpa em Montar missa):**
   - Removido o botão duplicado `🔗 Compartilhar` da barra acima do roteiro (mantido em destaque abaixo da prévia à direita) e compactada a classe `.montar-acoes` (`32px`, `12.5px`, `gap: 6px`) para que todos os botões (`Nova missa`, `Missas anteriores`, `Duplicar missa`, `+ Adicionar parte`, `Ocultar fixas`, `🔓 Protegida (PIN)`) fiquem alinhados em uma única linha limpa no desktop.
 - **v1.0 (Polimento Final — Cabeçalho 1 linha, Telão Remoto e Modais):**

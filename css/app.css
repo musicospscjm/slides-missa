@@ -7107,3 +7107,142 @@ body.palco-aberto {
   font-size: 12px;
   white-space: nowrap;
 }
+
+
+/* ============================================================================
+   CORREÇÃO V1.0 — BANCO SEM SOBREPOSIÇÃO, SCROLL INDEPENDENTE NO CADERNO DE
+   CIFRAS E PDF MULTI-PÁGINA GARANTIDO (FIM DO CORTE NA PÁGINA 1)
+   ============================================================================ */
+
+/* ── 1) Banco de Músicas: fim da sobreposição entre #ed-texto e .ed-acoes ── */
+@media (min-width: 981px) and (min-height: 580px) {
+  body.aba-banco .banco-lista {
+    display: flex !important;
+    flex-direction: column !important;
+    height: 100% !important;
+    max-height: 100% !important;
+    overflow: hidden !important;
+  }
+  body.aba-banco .banco-lista .lista {
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+  }
+  body.aba-banco .banco-editor {
+    display: flex !important;
+    flex-direction: column !important;
+    height: 100% !important;
+    max-height: 100% !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    gap: 12px !important;
+    padding: 16px 18px 0 !important;
+  }
+  body.aba-banco .banco-editor > * {
+    flex: none !important;
+  }
+  body.aba-banco .ed-corpo {
+    flex: none !important;
+    height: auto !important;
+    min-height: auto !important;
+    align-items: start !important;
+    gap: 18px !important;
+  }
+  body.aba-banco .ed-texto {
+    flex: none !important;
+    height: auto !important;
+    min-height: auto !important;
+    gap: 9px !important;
+  }
+  body.aba-banco #ed-texto,
+  body.aba-banco #ed-cifra {
+    flex: none !important;
+    height: auto !important;
+    min-height: 220px !important;
+    resize: vertical !important;
+  }
+  body.aba-banco .ed-previa,
+  body.aba-banco .cifra-previa-box {
+    height: auto !important;
+    max-height: 460px !important;
+    min-height: 120px !important;
+    overflow-y: auto !important;
+  }
+  body.aba-banco .ed-acoes {
+    position: sticky !important;
+    bottom: 0 !important;
+    z-index: 4;
+    flex: none !important;
+    margin: 4px -18px 0 !important;
+    padding: 11px 18px !important;
+    background: var(--folha) !important;
+    border-top: 1px solid var(--linha) !important;
+    box-shadow: 0 -4px 12px rgba(26, 25, 22, .05);
+  }
+}
+
+/* ── 2) Caderno de Cifras: rolagem independente na esquerda (sidebar) e na direita (A4) ── */
+@media (min-width: 961px) {
+  .caderno-body {
+    overflow: hidden !important;
+    padding: 0 !important;
+    display: flex;
+    flex-direction: column;
+  }
+  .caderno-layout {
+    flex: 1 1 0%;
+    min-height: 0;
+    height: 100%;
+    width: 100%;
+    max-width: 1260px;
+    margin: 0 auto;
+    padding: 16px clamp(12px, 2.2vw, 24px);
+    grid-template-columns: 292px minmax(0, 1fr);
+    gap: 20px;
+    align-items: stretch;
+    overflow: hidden;
+  }
+  .caderno-sidebar {
+    position: static !important;
+    height: 100% !important;
+    max-height: 100% !important;
+    min-height: 0;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+  }
+  .caderno-ord-lista {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  .caderno-main {
+    height: 100% !important;
+    max-height: 100% !important;
+    min-height: 0;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    padding: 0 4px 36px 0;
+  }
+}
+
+/* ── 3) Impressão / PDF: garante 100% das páginas (nunca corta na página 1!) ── */
+@media print {
+  html,
+  body,
+  html.palco-aberto,
+  body.palco-aberto,
+  body.aba-banco {
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    position: static !important;
+  }
+  #area-impressao {
+    display: block !important;
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
+  }
+}
