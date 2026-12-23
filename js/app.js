@@ -1140,7 +1140,7 @@
             mostrarAba();
           } catch (e) {
             if (e && e.code === 'permission-denied') {
-              aviso('Sem permissão no Firestore. Publique o arquivo firestore.rules atualizado (v7) no Firebase Console e tente novamente.', 'erro');
+              aviso('Sem permissão no Firestore. Publique o arquivo firestore.rules atualizado no Firebase Console e tente novamente.', 'erro');
             } else {
               aviso(mensagemErro(e), 'erro');
             }
@@ -2585,17 +2585,21 @@
     area.appendChild(h('footer', { class: 'imp-rod' }, (caderno.paroquiaNome || paroquia().nome) + ' · ' + (caderno.titulo || 'Missa') + ' · ' + (caderno.appNome || paroquia().appNome)));
   }
 
+  let cadernoAtivo = null;
   function abrirCadernoCifras() {
     const m = S.missa; if (!m) return;
+    if (cadernoAtivo) cadernoAtivo.fechar();
+    fecharJanela();
     const op = S.cifrasOp;
-    if (!op.vista) op.vista = 'split';
+    if (!op.vista || (op.vista !== 'a4' && op.vista !== 'split')) op.vista = 'a4';
     if (typeof op.indice !== 'boolean') op.indice = true;
     if (typeof op.mostrarObs !== 'boolean') op.mostrarObs = true;
     if (typeof op.soLetra !== 'boolean') op.soLetra = false;
     const salvarOp = function () { gravarLocal('cifrasOp', op); };
     const capos = Object.assign({}, lerLocal('palcoCapos_' + m.id, {}) || {});
     const salvarCapos = function () { gravarLocal('palcoCapos_' + m.id, capos); };
-    const cont = h('div', { class: 'caderno' });
+    const quemTinhaFoco = document.activeElement;
+    const raiz = h('div', { class: 'caderno-overlay', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Caderno de Cifras' });
     let selParte = '';
 
     const montarCaderno = function () {
@@ -2618,13 +2622,13 @@
       };
     };
 
-    const criarControlesMusica = function (x) {
+    const criarControlesMusica = function (x, compacto) {
       const ctrl = h('div', { class: 'caderno-musica-ctrl' });
       if (!x.semCifra && !op.soLetra) {
         const fonte = x.item || { titulo: x.titulo, tom: x.tomOrig, cifra: x.cifraBase };
         const ct = controleTomParte(x.parte, m, fonte, false, function () { desenhar(); desenharRoteiro(); });
         if (ct) ctrl.appendChild(ct);
-        if (x.tomAtual) {
+        if (!compacto && x.tomAtual) {
           const capoAt = Number(capos[x.parte.k] || 0);
           ctrl.appendChild(h('select', {
             class: 'sel-capo' + (capoAt ? ' ativo' : ''),
@@ -2637,7 +2641,7 @@
               desenhar();
             }
           }, [0, 1, 2, 3, 4, 5, 6, 7].map(function (n) {
-            return h('option', { value: String(n), selected: n === capoAt }, n === 0 ? 'Capo' : ('Capo ' + n));
+            return h('option', { value: String(n), selected: n === capoAt }, n === 0 ? 'Sem capo' : ('Capo ' + n));
           })));
         }
         if (x.tomOrig && x.tomAtual && x.tomAtual !== x.tomOrig) {
@@ -2652,27 +2656,18 @@
         ctrl.appendChild(h('a', { class: 'bt quieto mini', href: x.link, target: '_blank', rel: 'noopener noreferrer', title: 'Ouvir referência em nova aba' }, '▶ Ouvir'));
       }
       ctrl.appendChild(h('button', { class: 'bt quieto mini', type: 'button', onclick: function () {
-        if (x.item) abrirCifraDoItem(x.item, function () { abrirCadernoCifras(); });
-        else abrirCifraDaParte(x.parte, function () { abrirCadernoCifras(); });
-      } }, x.semCifra ? 'Adicionar cifra' : 'Editar'));
+        const aoSalvar = function () { desenhar(); desenharRoteiro(); };
+        if (x.item) abrirCifraDoItem(x.item, aoSalvar);
+        else abrirCifraDaParte(x.parte, aoSalvar);
+      } }, x.semCifra ? '+ Cifra' : 'Editar'));
       return ctrl;
     };
 
     const medirMaxColsCaderno = function () {
       const vw = window.innerWidth || 1024;
       const fsPx = op.tam === 'pequena' ? 11.5 : (op.tam === 'grande' ? 15.5 : 13.5);
-      const wJanela = Math.min(vw - 24, 1140);
-      let wDisp = wJanela - 64;
-      if (op.vista === 'completo') {
-        const duasCol = op.colunas === 2 && vw > 820;
-        wDisp = duasCol ? ((wJanela - 76) / 2) : (wJanela - 58);
-      } else if (vw > 820) {
-        wDisp = Math.max(260, wJanela - 370);
-      } else {
-        wDisp = Math.max(200, vw - 52);
-      }
-      const charW = fsPx * 0.61;
-      return Math.max(22, Math.floor(Math.max(160, wDisp) / charW));
+      const wDisp = Math.max(180, vw - 64);
+      return Math.max(22, Math.floor(wDisp / (fsPx * 0.61)));
     };
 
     const textoExibicaoMusica = function (x) {
@@ -2684,11 +2679,21 @@
       return base;
     };
 
-    const desenhar = function () {
-      const navAnt = $('.caderno-nav', cont), lerAnt = $('.caderno-leitura .caderno-musica-corpo', cont), lstAnt = $('.caderno-lista', cont);
-      const scNav = navAnt ? navAnt.scrollTop : 0, scLer = lerAnt ? lerAnt.scrollTop : 0, scLst = lstAnt ? lstAnt.scrollTop : 0;
+    const fechar = function () {
+      window.removeEventListener('resize', aoResizeCaderno);
+      document.removeEventListener('keydown', aoTeclaCaderno, true);
+      raiz.remove();
+      cadernoAtivo = null;
+      if (quemTinhaFoco && quemTinhaFoco.focus && document.contains(quemTinhaFoco)) {
+        try { quemTinhaFoco.focus({ preventScroll: true }); } catch (e) { quemTinhaFoco.focus(); }
+      }
+    };
 
-      limpa(cont);
+    const desenhar = function () {
+      const bodyAnt = $('.caderno-body', raiz);
+      const scBody = bodyAnt ? bodyAnt.scrollTop : 0;
+
+      limpa(raiz);
       const cad = montarCaderno();
       const temAlgo = cad.musicas.length > 0;
       if (temAlgo && !cad.musicas.some(function (x) { return x.parte.k === selParte; })) selParte = cad.musicas[0].parte.k;
@@ -2736,105 +2741,190 @@
         catch (e) { aviso('Não foi possível copiar automaticamente. Use Baixar .txt.', 'erro'); }
       };
 
-      const metaResumo = [cad.dataBR, cad.ministerio, cad.tempoNome, plural(cad.musicas.length, 'canto', 'cantos')].filter(Boolean).join(' · ');
-      const temCapoAtivo = Object.keys(capos).length > 0;
-      cont.appendChild(h('div', { class: 'caderno-resumo' },
-        cad.brasao ? h('img', { class: 'caderno-resumo-brasao', src: cad.brasao, alt: '' }) : null,
-        h('div', { class: 'caderno-resumo-txt' },
-          h('small', null, cad.paroquiaNome),
-          h('strong', null, cad.titulo),
-          h('span', null, metaResumo + (temCapoAtivo && !op.soLetra ? ' · Capotraste ativo' : '')))));
+      const topBar = h('header', { class: 'caderno-top' },
+        h('div', { class: 'caderno-top-l' },
+          h('button', { class: 'bt mini', type: 'button', onclick: fechar }, '← Voltar'),
+          h('strong', { class: 'caderno-top-tit' }, (op.soLetra ? 'Caderno de Letras' : 'Caderno de Cifras') + ' · ' + cad.titulo)),
+        h('div', { class: 'caderno-top-r' },
+          temAlgo ? h('div', { class: 'caderno-modo', role: 'tablist', 'aria-label': 'Modo de visualização' },
+            h('button', { type: 'button', class: op.vista !== 'split' ? 'sel' : '', onclick: function () { op.vista = 'a4'; salvarOp(); desenhar(); } }, 'Folha A4'),
+            h('button', { type: 'button', class: op.vista === 'split' ? 'sel' : '', onclick: function () { op.vista = 'split'; salvarOp(); desenhar(); } }, 'Por música')) : null,
+          h('button', { class: 'bt primario mini', type: 'button', disabled: !temAlgo, onclick: imprimirPdf }, '🖨️ Imprimir / PDF'),
+          h('button', { class: 'bt mini', type: 'button', disabled: !temAlgo, onclick: baixarDocx }, '📄 .docx'),
+          h('button', { class: 'bt mini', type: 'button', disabled: !temAlgo, title: 'Arquivo único offline com transposição, Capo, Só letra e auto-rolagem no tablet/celular', onclick: baixarHtml }, '📱 .html offline'),
+          h('button', { class: 'bt mini', type: 'button', disabled: !temAlgo, onclick: baixarTxt }, '.txt'),
+          h('button', { class: 'bt quieto mini', type: 'button', disabled: !temAlgo, onclick: copiarTudo }, 'Copiar')));
+      raiz.appendChild(topBar);
 
-      cont.appendChild(h('div', { class: 'caderno-acoes' },
-        h('button', { class: 'bt primario', type: 'button', disabled: !temAlgo, onclick: imprimirPdf }, '🖨️ Imprimir / PDF'),
-        h('button', { class: 'bt', type: 'button', disabled: !temAlgo, onclick: baixarDocx }, '📄 Baixar .docx (Word)'),
-        h('button', { class: 'bt', type: 'button', disabled: !temAlgo, title: 'Arquivo único offline com transposição, Capo, Só letra e auto-rolagem no tablet/celular', onclick: baixarHtml }, '📱 Caderno .html (offline)'),
-        h('button', { class: 'bt', type: 'button', disabled: !temAlgo, onclick: baixarTxt }, 'Baixar .txt'),
-        h('button', { class: 'bt quieto', type: 'button', disabled: !temAlgo, onclick: copiarTudo }, 'Copiar texto')));
+      const sidebar = h('aside', { class: 'caderno-sidebar' },
+        h('div', { class: 'caderno-side-sec' },
+          h('span', { class: 'caderno-side-tit' }, 'Configurações do Caderno'),
+          h('label', { class: 'caderno-chk', title: 'Inclui uma tabela compacta no início com a ordem dos cantos e tons' },
+            h('input', { type: 'checkbox', checked: op.indice !== false, onchange: function (e) { op.indice = e.target.checked; salvarOp(); desenhar(); } }),
+            h('span', null, 'Índice no topo')),
+          h('label', { class: 'caderno-chk', title: 'Exibe as observações da música cadastradas no Banco logo abaixo do título' },
+            h('input', { type: 'checkbox', checked: op.mostrarObs !== false, onchange: function (e) { op.mostrarObs = e.target.checked; salvarOp(); desenhar(); } }),
+            h('span', null, 'Mostrar observações')),
+          h('label', { class: 'caderno-chk', title: 'Remove os acordes e gera um caderno limpo só com as letras para cantores e salmistas' },
+            h('input', { type: 'checkbox', checked: !!op.soLetra, onchange: function (e) { op.soLetra = e.target.checked; salvarOp(); desenhar(); } }),
+            h('span', null, '🎤 Modo Só letra (cantores)')),
+          h('label', { class: 'caderno-chk' },
+            h('input', { type: 'checkbox', checked: !!op.quebra, onchange: function (e) { op.quebra = e.target.checked; salvarOp(); } }),
+            h('span', null, '1 música por página (PDF/Word)')),
+          cad.faltando.length ? h('label', { class: 'caderno-chk' },
+            h('input', { type: 'checkbox', checked: !!op.incluirSemCifra, onchange: function (e) { op.incluirSemCifra = e.target.checked; salvarOp(); desenhar(); } }),
+            h('span', null, 'Incluir músicas sem cifra (' + cad.faltando.length + ')')) : null,
+          h('div', { class: 'caderno-side-selects' },
+            h('label', { class: 'campo' }, h('span', null, 'Tamanho da letra'),
+              h('select', { onchange: function (e) { op.tam = e.target.value; salvarOp(); desenhar(); } },
+                h('option', { value: 'pequena', selected: op.tam === 'pequena' }, 'Pequena (9 pt)'),
+                h('option', { value: 'normal', selected: op.tam === 'normal' }, 'Normal (10,5 pt)'),
+                h('option', { value: 'grande', selected: op.tam === 'grande' }, 'Grande (12 pt)'))),
+            h('label', { class: 'campo' }, h('span', null, 'Layout'),
+              h('select', { onchange: function (e) { op.colunas = +e.target.value; salvarOp(); desenhar(); } },
+                h('option', { value: '1', selected: op.colunas !== 2 }, '1 coluna'),
+                h('option', { value: '2', selected: op.colunas === 2 }, '2 colunas'))))));
 
-      cont.appendChild(h('div', { class: 'caderno-opcoes' },
-        h('label', null, 'Letra:',
-          h('select', { onchange: function (e) { op.tam = e.target.value; salvarOp(); desenhar(); } },
-            h('option', { value: 'pequena', selected: op.tam === 'pequena' }, 'Pequena (9 pt)'),
-            h('option', { value: 'normal', selected: op.tam === 'normal' }, 'Normal (10,5 pt)'),
-            h('option', { value: 'grande', selected: op.tam === 'grande' }, 'Grande (12 pt)'))),
-        h('label', null, 'Layout:',
-          h('select', { onchange: function (e) { op.colunas = +e.target.value; salvarOp(); desenhar(); } },
-            h('option', { value: '1', selected: op.colunas !== 2 }, '1 coluna'),
-            h('option', { value: '2', selected: op.colunas === 2 }, '2 colunas'))),
-        h('label', { title: 'Inclui uma tabela compacta no início com a ordem dos cantos e tons' },
-          h('input', { type: 'checkbox', checked: op.indice !== false, onchange: function (e) { op.indice = e.target.checked; salvarOp(); } }), 'Índice no topo'),
-        h('label', { title: 'Exibe as observações da música cadastradas no Banco logo abaixo do título' },
-          h('input', { type: 'checkbox', checked: op.mostrarObs !== false, onchange: function (e) { op.mostrarObs = e.target.checked; salvarOp(); desenhar(); } }), 'Observações'),
-        h('label', null, h('input', { type: 'checkbox', checked: !!op.quebra, onchange: function (e) { op.quebra = e.target.checked; salvarOp(); } }), '1 música/pág.'),
-        h('label', { title: 'Remove os acordes e gera um caderno limpo só com as letras para cantores e salmistas' },
-          h('input', { type: 'checkbox', checked: !!op.soLetra, onchange: function (e) { op.soLetra = e.target.checked; salvarOp(); desenhar(); } }), '🎤 Só letra'),
-        cad.faltando.length ? h('label', null, h('input', { type: 'checkbox', checked: !!op.incluirSemCifra, onchange: function (e) { op.incluirSemCifra = e.target.checked; salvarOp(); desenhar(); } }), 'Incluir sem cifra') : null,
-        temAlgo ? h('div', { class: 'caderno-modo', role: 'tablist', 'aria-label': 'Modo de visualização' },
-          h('button', { type: 'button', class: op.vista !== 'completo' ? 'sel' : '', onclick: function () { op.vista = 'split'; salvarOp(); desenhar(); } }, 'Por música'),
-          h('button', { type: 'button', class: op.vista === 'completo' ? 'sel' : '', onclick: function () { op.vista = 'completo'; salvarOp(); desenhar(); } }, 'Todas juntas')) : null));
+      const comTom = cad.musicas.filter(function (x) { return !x.semCifra && x.tomAtual; });
+      if (comTom.length && !op.soLetra) {
+        const boxCapo = h('div', { class: 'caderno-side-sec' },
+          h('span', { class: 'caderno-side-tit' }, 'Capotraste por música'));
+        comTom.forEach(function (x) {
+          const capoAt = Number(capos[x.parte.k] || 0);
+          boxCapo.appendChild(h('div', { class: 'caderno-capo-row' },
+            h('span', { title: x.parteNome + ' — ' + x.titulo }, x.parte.curto || x.parteNome),
+            h('select', {
+              class: capoAt ? 'ativo' : '',
+              'aria-label': 'Capotraste de ' + x.parteNome,
+              onchange: function (e) {
+                const v = Number(e.target.value) || 0;
+                if (v) capos[x.parte.k] = v; else delete capos[x.parte.k];
+                salvarCapos();
+                desenhar();
+              }
+            }, [0, 1, 2, 3, 4, 5, 6, 7].map(function (n) {
+              const fm = n > 0 ? C.deslocarTom(x.tomAtual, -n) : '';
+              return h('option', { value: String(n), selected: n === capoAt }, n === 0 ? 'Sem capo' : ('Capo ' + n + (fm ? ' (' + fm + ')' : '')));
+            }))));
+        });
+        sidebar.appendChild(boxCapo);
+      }
 
-      if (!temAlgo) {
-        cont.appendChild(h('div', { class: 'ed-vazio' },
-          h('h2', null, 'Nenhuma cifra cadastrada para as músicas desta missa'),
-          h('p', null, 'Abra uma música no Banco, clique na aba Cifra, cole a cifra no tom em que você tiver e salve. Depois você pode trocar o tom de cada música aqui e baixar tudo transposto.')));
-      } else if (op.vista === 'completo') {
-        const lista = h('div', { class: 'caderno-wrap caderno-lista tam-' + op.tam + (op.colunas === 2 ? ' duas-col' : '') + (op.soLetra ? ' so-letra' : '') });
+      if (temAlgo) {
+        const boxOrd = h('div', { class: 'caderno-side-sec' },
+          h('span', { class: 'caderno-side-tit' }, 'Ordem dos cantos (' + cad.musicas.length + ')'));
+        const navOrd = h('div', { class: 'caderno-ord-lista' });
         cad.musicas.forEach(function (x, idx) {
           const num = String(idx + 1).padStart(2, '0');
-          lista.appendChild(h('article', { class: 'caderno-musica' },
-            h('div', { class: 'caderno-musica-cab' },
-              h('div', { class: 'caderno-musica-tit' },
-                h('small', null, num + ' · ' + x.parteNome + (x.capo && x.tomForma && !op.soLetra ? (' · Soando em ' + x.tomAtual + ' · Capo ' + x.capo + ' (formato ' + x.tomForma + ')') : '')),
-                h('strong', null, x.titulo)),
-              criarControlesMusica(x)),
-            (op.mostrarObs && x.obs) ? h('div', { class: 'caderno-obs' }, '↳ ' + x.obs) : null,
-            h('div', { class: 'caderno-musica-corpo' }, elCifraPre(textoExibicaoMusica(x)))));
+          const ativa = op.vista === 'split' && x.parte.k === selParte;
+          const tomTag = x.semCifra ? 'letra' : (x.capo && x.tomForma && !op.soLetra ? (x.tomAtual + ' · C' + x.capo) : x.tomAtual);
+          navOrd.appendChild(h('button', {
+            type: 'button',
+            class: 'caderno-ord-item' + (ativa ? ' sel' : ''),
+            onclick: function () {
+              selParte = x.parte.k;
+              if (op.vista === 'split') {
+                desenhar();
+              } else {
+                const alvo = $('#cad-song-' + x.parte.k, raiz);
+                if (alvo && alvo.scrollIntoView) alvo.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }
+            }
+          },
+            h('span', { class: 'caderno-ord-txt' }, h('b', null, num), ' · ' + (x.parte.curto || x.parteNome) + ' — ' + x.titulo),
+            (!op.soLetra && tomTag) ? h('span', { class: 'caderno-ord-tom' }, tomTag) : null));
         });
-        cont.appendChild(lista);
-        if (scLst) lista.scrollTop = scLst;
-      } else {
+        boxOrd.appendChild(navOrd);
+        sidebar.appendChild(boxOrd);
+      }
+
+      const mainCol = h('div', { class: 'caderno-main' });
+      const metaSub = [cad.dataBR, cad.ministerio, cad.tempoNome, op.soLetra ? 'Caderno de Letras' : 'Caderno de Cifras'].filter(Boolean).join(' · ');
+
+      if (!temAlgo) {
+        mainCol.appendChild(h('div', { class: 'caderno-a4' },
+          h('div', { class: 'ed-vazio', style: 'margin:0 auto' },
+            h('h2', null, 'Nenhuma cifra cadastrada para as músicas desta missa'),
+            h('p', null, 'Abra uma música no Banco, clique na aba Cifra, cole a cifra no tom em que você tiver e salve. Depois você pode trocar o tom de cada música aqui e baixar tudo transposto.'))));
+      } else if (op.vista === 'split') {
         const idxAtual = Math.max(0, cad.musicas.findIndex(function (x) { return x.parte.k === selParte; }));
         const atual = cad.musicas[idxAtual] || cad.musicas[0];
         const numAtual = String(idxAtual + 1).padStart(2, '0');
-        const nav = h('div', { class: 'caderno-nav', role: 'listbox', 'aria-label': 'Músicas da missa' });
-        cad.musicas.forEach(function (x, idx) {
-          const ativa = x.parte.k === atual.parte.k;
-          const transp = !x.semCifra && x.tomOrig && x.tomAtual && x.tomAtual !== x.tomOrig;
-          const num = String(idx + 1).padStart(2, '0');
-          const tomTag = x.semCifra ? 'letra' : (x.capo && x.tomForma && !op.soLetra ? (x.tomAtual + ' · C' + x.capo) : x.tomAtual);
-          nav.appendChild(h('button', { type: 'button', class: 'caderno-nav-item' + (ativa ? ' sel' : ''), role: 'option', 'aria-selected': ativa ? 'true' : 'false',
-            onclick: function () { selParte = x.parte.k; desenhar(); } },
-            h('div', { class: 'caderno-nav-txt' }, h('small', null, num + ' · ' + x.parteNome), h('strong', null, x.titulo)),
-            (!op.soLetra && tomTag) ? h('span', { class: 'caderno-nav-tom' + (transp || x.capo ? ' transp' : ''), title: x.capo && x.tomForma ? ('Soando em ' + x.tomAtual + ' · Capo ' + x.capo + ' (formato ' + x.tomForma + ')') : (transp ? ('Transposta de ' + x.tomOrig + ' para ' + x.tomAtual) : ('Tom original: ' + x.tomAtual)) }, tomTag) : null));
-        });
-        const corpoLeitura = h('div', { class: 'caderno-musica-corpo' }, elCifraPre(textoExibicaoMusica(atual)));
-        const leitura = h('article', { class: 'caderno-leitura' },
-          h('div', { class: 'caderno-musica-cab' },
+        mainCol.appendChild(h('article', { class: 'caderno-a4 caderno-wrap tam-' + op.tam + (op.soLetra ? ' so-letra' : '') },
+          h('div', { class: 'caderno-single-cab' },
             h('div', { class: 'caderno-musica-tit' },
               h('small', null, numAtual + ' · ' + atual.parteNome + (atual.capo && atual.tomForma && !op.soLetra ? (' · Soando em ' + atual.tomAtual + ' · Capo ' + atual.capo + ' (formato ' + atual.tomForma + ')') : '')),
               h('strong', null, atual.titulo)),
-            criarControlesMusica(atual)),
+            criarControlesMusica(atual, false)),
           (op.mostrarObs && atual.obs) ? h('div', { class: 'caderno-obs' }, '↳ ' + atual.obs) : null,
-          corpoLeitura);
-        cont.appendChild(h('div', { class: 'caderno-wrap caderno-split tam-' + op.tam + (op.soLetra ? ' so-letra' : '') }, nav, leitura));
-        if (scNav) nav.scrollTop = scNav;
-        if (scLer) corpoLeitura.scrollTop = scLer;
+          h('div', { class: 'caderno-musica-corpo' }, elCifraPre(textoExibicaoMusica(atual))),
+          cad.musicas.length > 1 ? h('div', { class: 'caderno-single-nav' },
+            h('button', { class: 'bt mini', type: 'button', disabled: idxAtual <= 0, onclick: function () { selParte = cad.musicas[idxAtual - 1].parte.k; desenhar(); } }, '‹ Música anterior'),
+            h('span', { class: 'apagado' }, (idxAtual + 1) + ' de ' + cad.musicas.length),
+            h('button', { class: 'bt mini', type: 'button', disabled: idxAtual >= cad.musicas.length - 1, onclick: function () { selParte = cad.musicas[idxAtual + 1].parte.k; desenhar(); } }, 'Próxima música ›')) : null));
+      } else {
+        const sheet = h('article', { class: 'caderno-a4 caderno-wrap tam-' + op.tam + (op.soLetra ? ' so-letra' : '') });
+        sheet.appendChild(h('header', { class: 'caderno-a4-head' },
+          cad.brasao ? h('img', { class: 'caderno-a4-brasao', src: cad.brasao, alt: '' }) : null,
+          h('small', null, cad.paroquiaNome + (cad.paroquiaSub ? (' · ' + cad.paroquiaSub) : '')),
+          h('h2', null, cad.titulo),
+          h('p', null, metaSub)));
+
+        if (op.indice !== false) {
+          sheet.appendChild(h('section', { class: 'caderno-a4-idx' },
+            h('div', { class: 'caderno-a4-idx-tit' }, 'Índice dos Cantos'),
+            h('div', { class: 'caderno-a4-idx-grid' }, cad.musicas.map(function (x, idx) {
+              const num = String(idx + 1).padStart(2, '0');
+              const tm = (!op.soLetra && !x.semCifra && x.tomAtual) ? (' (Tom ' + x.tomAtual + (x.capo ? ' · Capo ' + x.capo : '') + ')') : '';
+              return h('div', { class: 'caderno-a4-idx-item' },
+                h('strong', null, num), ' · ' + (x.parte.curto || x.parteNome) + ' — ' + x.titulo,
+                tm ? h('span', null, tm) : null);
+            }))));
+        }
+
+        const songsWrap = h('div', { class: 'caderno-a4-songs' + (op.colunas === 2 ? ' cols-2' : '') });
+        cad.musicas.forEach(function (x, idx) {
+          const num = String(idx + 1).padStart(2, '0');
+          const tomLabel = (!op.soLetra && !x.semCifra && x.tomAtual)
+            ? (' · Tom ' + x.tomAtual + (x.capo && x.tomForma ? (' · Capo ' + x.capo + ' (' + x.tomForma + ')') : ''))
+            : '';
+          songsWrap.appendChild(h('section', { class: 'caderno-a4-song', id: 'cad-song-' + x.parte.k },
+            h('div', { class: 'caderno-a4-song-head' },
+              h('h4', null, num + ' · ' + x.parteNome + ' — ' + x.titulo, tomLabel ? h('span', { class: 'caderno-a4-tom' }, tomLabel) : null),
+              criarControlesMusica(x, true)),
+            (op.mostrarObs && x.obs) ? h('div', { class: 'caderno-a4-obs' }, '↳ ' + x.obs) : null,
+            h('div', { class: 'caderno-a4-prewrap' }, elCifraPre(textoExibicaoMusica(x)))));
+        });
+        sheet.appendChild(songsWrap);
+        sheet.appendChild(h('footer', { class: 'caderno-a4-foot' },
+          h('span', null, cad.paroquiaNome + ' · ' + cad.titulo),
+          h('span', null, plural(cad.musicas.length, 'canto', 'cantos'))));
+        mainCol.appendChild(sheet);
       }
 
       if (cad.faltando.length && !op.incluirSemCifra) {
-        cont.appendChild(h('div', { class: 'caderno-sem-cifra' },
+        mainCol.appendChild(h('div', { class: 'caderno-sem-cifra' },
           h('strong', null, plural(cad.faltando.length, 'música desta missa ainda está sem cifra:', 'músicas desta missa ainda estão sem cifra:')),
           cad.faltando.map(function (f) {
             return h('div', { class: 'caderno-sem-cifra-item' },
               h('span', null, f.parteNome + ' — ', h('strong', null, f.titulo)),
-              h('button', { class: 'bt mini', type: 'button', onclick: function () { if (f.item) abrirCifraDoItem(f.item, function () { abrirCadernoCifras(); }); else abrirCifraDaParte(f.parte, function () { abrirCadernoCifras(); }); } }, 'Adicionar cifra'));
+              h('button', { class: 'bt mini', type: 'button', onclick: function () {
+                const aoSalvar = function () { desenhar(); desenharRoteiro(); };
+                if (f.item) abrirCifraDoItem(f.item, aoSalvar); else abrirCifraDaParte(f.parte, aoSalvar);
+              } }, '+ Adicionar cifra'));
           })));
       }
+
+      const body = h('div', { class: 'caderno-body' },
+        h('div', { class: 'caderno-layout' }, sidebar, mainCol));
+      raiz.appendChild(body);
+      if (scBody) body.scrollTop = scBody;
     };
 
     const aoTeclaCaderno = function (e) {
-      if (op.vista === 'completo') return;
+      if (janelaAtual || tourAtivo) return;
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fechar(); return; }
+      if (op.vista !== 'split') return;
       if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
       if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
       const cad = montarCaderno();
@@ -2848,18 +2938,13 @@
         desenhar();
       }
     };
-    const aoResizeCaderno = adia(function () { if (janelaAtual) desenhar(); }, 150);
+    const aoResizeCaderno = adia(function () { if (cadernoAtivo) desenhar(); }, 150);
     window.addEventListener('resize', aoResizeCaderno);
-    document.addEventListener('keydown', aoTeclaCaderno);
+    document.addEventListener('keydown', aoTeclaCaderno, true);
 
     desenhar();
-    abrirJanela('Caderno de Cifras', cont, {
-      extra: true,
-      onCleanup: function () {
-        window.removeEventListener('resize', aoResizeCaderno);
-        document.removeEventListener('keydown', aoTeclaCaderno);
-      }
-    });
+    document.body.appendChild(raiz);
+    cadernoAtivo = { fechar: fechar };
   }
 
   function editarItemNoBanco(id, modo) {
@@ -2993,6 +3078,7 @@
   }
 
   function abrirTelaoRemoto(sala) {
+    if (cadernoAtivo) cadernoAtivo.fechar();
     if (palcoAtivo) palcoAtivo.fechar();
     if (remotoAtivo) remotoAtivo.fechar();
     if (Dados.modo !== 'firebase' || !Dados.fb) {
@@ -3358,6 +3444,7 @@
   function abrirModoPalco(opcoesPalco) {
     opcoesPalco = (opcoesPalco && typeof opcoesPalco === 'object' && !('target' in opcoesPalco)) ? opcoesPalco : {};
     if (remotoAtivo) { remotoAtivo.fechar(); }
+    if (cadernoAtivo) { cadernoAtivo.fechar(); }
     if (palcoAtivo) { palcoAtivo.fechar(); }
     let m = S.missa; if (!m) return;
     if (S.missaSuja && !opcoesPalco.demoTour) salvarMissaDepois.agora();
@@ -7817,6 +7904,7 @@
   function iniciarTourGuiado(modoTour) {
     marcarBoasVindasVisto();
     const soPalco = modoTour === 'palco';
+    if (cadernoAtivo) cadernoAtivo.fechar();
     if (tourAtivo) tourAtivo.fechar();
     if (palcoAtivo) palcoAtivo.fechar();
     if (remotoAtivo) remotoAtivo.fechar();
@@ -8489,7 +8577,7 @@
           ['Abri em guia anônima / sem login e os botões de editar estão travados', 'É o comportamento normal (Modo visualização). Mesmo sem cadastro você consegue abrir links compartilhados de missas, baixar .pptx/cifras e usar Modo Palco → Seguir ao vivo com a banda! Só precisa de conta aprovada para editar ou transmitir ao projetor.'],
           ['Preciso colocar uma música extra ou oração adicional no meio da missa', 'Clique em "+ Adicionar parte" no topo de Montar missa ou no botão "+" à direita de qualquer linha. Escolha 🎵 Música ou 📜 Parte fixa, defina a posição e use ↑ ↓ ✎ × para ajustar.'],
           ['Quero mandar o link exato da missa de domingo no grupo do WhatsApp', 'Clique em "🔗 Compartilhar" em Montar missa (ou no ícone 🔗 em Missas anteriores): o app gera o link único da celebração e o link direto para a banda já entrar em Seguir ao vivo.'],
-          ['No celular a cifra ficava cortada na direita quando aumentava a letra', 'A partir da v9.5.3 o Modo Palco e o Caderno quebram linhas longas automaticamente mantendo cada acorde sobre sua sílaba — recarregue o app até aparecer a versão mais recente no topo.'],
+          ['No celular a cifra ficava cortada na direita quando aumentava a letra', 'O Modo Palco e o Caderno de Cifras quebram linhas longas automaticamente conforme a largura da tela, mantendo cada acorde sobre sua sílaba — recarregue o app se ainda estiver em cache antigo.'],
           ['Minha conta ficou "Aguardando aprovação"', 'Todo cadastro novo precisa ser liberado 1 vez por um Administrador em Ajustes → 👥 Usuários. Avise um Admin no grupo.'],
           ['Não aparece botão "Assumir" quando tento transmitir no Telão', 'Outro operador está transmitindo nessa sala agora. Só Administradores podem assumir uma sala em uso; clique em "Acompanhar" (e ative "Só cifra" [C]) para sua cifra seguir os slides.'],
           ['Quem estava projetando ficou sem bateria ou sem internet', 'Aguarde 60 segundos sem sinal daquele aparelho — a sala libera automaticamente e qualquer músico aprovado consegue assumir a projeção.'],
@@ -8728,7 +8816,7 @@
         acoes.appendChild(h('button', { class: 'bt primario mini', type: 'button', onclick: function () { imprimirManualAtualizado(cfgImp.tit, cfgImp.cls, cfgImp.fn()); } }, cfgImp.lbl));
         const el = cfgImp.fn();
         corpoEl = h('div', { class: 'man-corpo' },
-          aba === 'bolso' ? h('p', { class: 'apagado', style: 'font-size:.88rem' }, 'Atualizado (v9) com Guia Litúrgico por Tempo/Solenidade, Canto extra no Modo Palco, Imagens nos avisos, Avisos da Semana, Fade e Reconexão automática, aba ⛪ Paróquia, Banco em 3 abas, Melodias/Estrofes do Salmo, Capotraste, Só Cifra, Overscan, Meu Repertório e atalhos. Ao imprimir/salvar PDF, Frente e Verso saem em 2 páginas.') : null,
+          aba === 'bolso' ? h('p', { class: 'apagado', style: 'font-size:.88rem' }, 'Atualizado (' + APP_VERSAO + ') com Guia Litúrgico, Aclamação com Aleluia automático, partes adicionais, link único por missa, Caderno Editorial (Índice/Capo/Só letra), Canto extra, Avisos com Imagem, aba ⛪ Paróquia, Banco em 3 abas e Telão multi-salas. Ao imprimir/salvar PDF, Frente e Verso saem em 2 páginas.') : null,
           el);
       } else {
         const ta = h('textarea', { class: 'wpp-box', spellcheck: 'true', 'aria-label': 'Texto da mensagem para WhatsApp' });
@@ -9035,8 +9123,8 @@
       {
         n: 1, trilha: ['missa'], secao: 'Visão geral',
         titulo: 'Entendendo a barra superior em 10 segundos',
-        resumo: 'No computador o cabeçalho fica sempre em 1 linha limpa; no celular o menu vai automaticamente para a barra inferior fixa.',
-        img: svgMapaApp, legenda: 'Mapa da barra superior redesenhada (v9)',
+        resumo: 'No computador o cabeçalho fica em 2 faixas limpas (marca/ações em cima e abas centralizadas abaixo); no celular o menu vai automaticamente para a barra inferior fixa.',
+        img: svgMapaApp, legenda: 'Mapa da barra superior (' + APP_VERSAO + ')',
         etapas: [
           [bol(1), h('span', null, tecla('Montar missa'), ' — Tela principal. Escolhe cantos, muda tons, revisa a prévia e baixa ou projeta.')],
           [bol(2), h('span', null, tecla('Banco'), ' — Dividido em 3 abas: ', tecla('🎵 Músicas'), ', ', tecla('🎶 Melodias'), ' (Salmo/Aclamação) e ', tecla('📜 Fixas'), ' (orações sem cifra).')],
@@ -9451,6 +9539,7 @@
     medirTopo();
   }
   async function irPara(k) {
+    if (cadernoAtivo) cadernoAtivo.fechar();
     if (k === 'ajustes' && Dados.modo === 'firebase' && !ehCoordenador()) {
       aviso('Ajustes é restrito a Coordenadores e Administradores.', 'erro');
       k = 'montar';

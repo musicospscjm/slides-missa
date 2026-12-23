@@ -136,7 +136,10 @@ Sistema web completo (PWA) para **montagem de slides litúrgicos (`.pptx`)**, **
 
 ## 📝 Histórico de Versões
 
-- **v1.0 (Lançamento Oficial):** **Rebranding Editorial Sóbrio (Desktop 2 faixas + Roteiro sem pontilhado + Mobile corrigido)**:
+- **v1.0 (Checkup Final de Lançamento):** **Novo Caderno de Cifras Editorial em tela cheia + unificação completa de todas as abas e modais**:
+  - *Caderno de Cifras Editorial:* sai o modal pequeno antigo e entra o layout em tela cheia idêntico ao protótipo — barra superior limpa com exportações (`PDF`, `.docx`, `.html offline`, `.txt`, `Copiar`), barra lateral fixa com configurações, **Capotraste por música** e lista clicável da ordem dos cantos, e prévia viva em **Folha A4 Editorial** (com brasão, índice em 2 colunas reativo, 1/2 colunas, modo `🎤 Só letra` e alternador `Folha A4 | Por música`). O `.html` offline exportado também recebeu a paleta v1.0.
+  - *Checkup completo do app:* corrigido o seletor de cabeçalho dos modais (`.janela-cab`), `Modo Palco` em largura total no topo de `.telao-acoes`, aba **Ajustes** em layout 2 colunas (menu lateral + conteúdo) no desktop, **Liturgia** e **Importar** em cards brancos limpos, **Banco** e **Como usar** unificados na paleta sóbria v1.0 e limpeza das últimas referências antigas de versão (`v7`/`v9`) nos textos internos.
+- **v1.0 (Base do Rebranding):** **Rebranding Editorial Sóbrio (Desktop 2 faixas + Roteiro sem pontilhado + Mobile corrigido)**:
   - Cabeçalho em 2 faixas no desktop (marca + ações no topo; abas centralizadas com sublinhado litúrgico abaixo) e correção do `sticky` que cortava o topo ao rolar.
   - Roteiro de *Montar missa* redesenhado em layout limpo de 2 linhas por parte (sem linhas pontilhadas), dando largura total ao seletor de músicas e às caixas de texto do Salmo e Aclamação, corrigindo o botão *Estrofes do Salmo* e o breakpoint de 1 coluna abaixo de `1060px`.
   - Paleta leve `#F7F6F2` + cards brancos `1px` + botões `6px` + tipografia `Alegreya` / `Inter` / `JetBrains Mono`, preservando a projeção 16:9 em fundo preto puro com letra branca e corrigindo o corte do campo de Data (`#m-data`) no iOS/Android.

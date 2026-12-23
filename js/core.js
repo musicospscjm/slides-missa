@@ -1766,8 +1766,8 @@
 
     return '<!DOCTYPE html>\n<html lang="pt-BR">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n' +
       '<title>' + esc(tituloArq) + '</title>\n<style>\n' +
-      ':root{--cor:' + corHex + ';--cor-s:' + corSuaveHex + ';--bg:#FBF9E9;--folha:#FFFFFF;--tinta:#14120E;--apag:#645F4C;--lin:#DDD6BE}\n' +
-      'body.escuro{--cor:' + corDarkHex + ';--cor-s:#232016;--bg:#12110C;--folha:#1C1A13;--tinta:#F5F1DD;--apag:#A8A089;--lin:#332E1E}\n' +
+      ':root{--cor:' + corHex + ';--cor-s:' + corSuaveHex + ';--bg:#F7F6F2;--folha:#FFFFFF;--tinta:#1A1916;--apag:#706C60;--lin:#E2DFD5}\n' +
+      'body.escuro{--cor:' + corDarkHex + ';--cor-s:#182C23;--bg:#141412;--folha:#1D1C19;--tinta:#F2EFE9;--apag:#989386;--lin:#2E2C26}\n' +
       '*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--tinta);font:400 16px/1.45 "Segoe UI",Roboto,Arial,sans-serif}\n' +
       '.bar{position:sticky;top:0;z-index:9;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:9px 14px;background:var(--folha);border-bottom:2px solid var(--cor);box-shadow:0 4px 16px rgba(0,0,0,.07)}\n' +
       '.bt{padding:6px 11px;border:1px solid var(--lin);border-radius:7px;background:var(--bg);color:var(--tinta);font:600 13.5px/1.2 inherit;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:4px}\n' +

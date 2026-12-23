@@ -4426,3 +4426,619 @@ body.modo-mobile .barra-fixa {
   border-top: 1px solid var(--linha);
   box-shadow: none;
 }
+
+
+/* ============================================================================
+   CHECKUP COMPLETO V1.0 — CADERNO DE CIFRAS EDITORIAL + UNIFICAÇÃO DE TODAS
+   AS TELAS (BANCO, IMPORTAR, LITURGIA, AJUSTES, COMO USAR, MANUAIS E MODAIS)
+   ============================================================================ */
+
+/* ── 1) Caderno de Cifras Editorial (tela cheia + barra lateral + Folha A4) ── */
+.caderno-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 75;
+  background: var(--papel);
+  color: var(--tinta);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.caderno-top {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 10px clamp(14px, 2.5vw, 24px);
+  background: var(--folha);
+  border-bottom: 1px solid var(--linha);
+}
+.caderno-top-l {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.caderno-top-tit {
+  font: 700 1.15rem/1.2 var(--f-titulo);
+  color: var(--tinta);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.caderno-top-r {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.caderno-overlay .caderno-modo {
+  margin-left: 0;
+  border-radius: var(--raio);
+  border: 1px solid var(--linha);
+  background: var(--campo-bg);
+  padding: 2px;
+  gap: 2px;
+}
+.caderno-overlay .caderno-modo button {
+  border-radius: 4px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.caderno-overlay .caderno-modo button.sel {
+  background: var(--folha);
+  color: var(--cor);
+  font-weight: 600;
+  box-shadow: var(--sombra-card);
+}
+.caderno-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 20px clamp(12px, 2.5vw, 24px) 56px;
+}
+.caderno-layout {
+  max-width: 1220px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 278px minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+.caderno-sidebar {
+  position: sticky;
+  top: 0;
+  background: var(--folha);
+  border: 1px solid var(--linha);
+  border-radius: 10px;
+  box-shadow: var(--sombra-card);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.caderno-side-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.caderno-side-sec + .caderno-side-sec {
+  padding-top: 14px;
+  border-top: 1px solid var(--linha);
+}
+.caderno-side-tit {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--tinta);
+}
+.caderno-chk {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--tinta);
+  cursor: pointer;
+}
+.caderno-chk input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+}
+.caderno-side-selects {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 4px;
+}
+.caderno-side-selects select {
+  min-height: 32px;
+  padding: 4px 6px;
+  font-size: 12.5px;
+}
+.caderno-capo-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--apagado);
+}
+.caderno-capo-row > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.caderno-capo-row select {
+  width: 118px;
+  flex: none;
+  min-height: 28px;
+  height: 28px;
+  padding: 2px 6px;
+  font-size: 12px;
+}
+.caderno-capo-row select.ativo {
+  border-color: var(--cor);
+  background: var(--cor-suave);
+  color: var(--cor);
+  font-weight: 600;
+}
+.caderno-ord-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+.caderno-ord-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--raio);
+  background: transparent;
+  color: var(--tinta);
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.caderno-ord-item:hover { background: var(--campo-bg); }
+.caderno-ord-item.sel {
+  background: var(--cor-suave);
+  color: var(--cor);
+  font-weight: 600;
+}
+.caderno-ord-txt {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.caderno-ord-tom {
+  flex: none;
+  font-family: var(--f-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--cor);
+  background: var(--cor-suave);
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+.caderno-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.caderno-a4 {
+  background: var(--folha);
+  border: 1px solid var(--linha);
+  border-radius: 10px;
+  box-shadow: var(--sombra);
+  padding: clamp(20px, 3vw, 38px) clamp(16px, 3.2vw, 42px);
+}
+.caderno-a4-head {
+  text-align: center;
+  padding-bottom: 16px;
+  margin-bottom: 18px;
+  border-bottom: 2px solid var(--cor);
+}
+.caderno-a4-brasao {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #FBF9E9;
+  border: 1px solid var(--linha);
+  margin-bottom: 6px;
+}
+.caderno-a4-head small {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--apagado);
+}
+.caderno-a4-head h2 {
+  font: 700 1.65rem/1.15 var(--f-titulo);
+  color: var(--tinta);
+  margin: 4px 0 2px;
+}
+.caderno-a4-head p {
+  font-size: 12.5px;
+  color: var(--apagado);
+  margin: 0;
+}
+.caderno-a4-idx {
+  background: var(--cor-suave);
+  border: 1px solid var(--linha);
+  border-left: 3px solid var(--cor);
+  border-radius: var(--raio);
+  padding: 12px 14px;
+  margin-bottom: 22px;
+}
+.caderno-a4-idx-tit {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  color: var(--cor);
+  margin-bottom: 6px;
+}
+.caderno-a4-idx-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 18px;
+  font-size: 12.5px;
+  color: var(--tinta);
+}
+.caderno-a4-idx-item span {
+  color: var(--apagado);
+  font-size: 11.5px;
+}
+.caderno-a4-songs.cols-2 {
+  column-count: 2;
+  column-gap: 28px;
+}
+.caderno-a4-song {
+  break-inside: avoid;
+  margin-bottom: 22px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--linha);
+}
+.caderno-a4-song:last-child {
+  border-bottom: 0;
+  margin-bottom: 8px;
+}
+.caderno-a4-song-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.caderno-a4-song-head h4 {
+  margin: 0;
+  font: 700 15px/1.25 var(--f-texto);
+  color: var(--tinta);
+}
+.caderno-a4-tom {
+  color: var(--cor);
+  font-weight: 600;
+  font-size: 13px;
+}
+.caderno-a4-obs {
+  font-size: 12px;
+  font-style: italic;
+  color: var(--apagado);
+  margin: 0 0 8px;
+}
+.caderno-a4-prewrap {
+  overflow-x: auto;
+}
+.caderno-a4-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 12px;
+  margin-top: 12px;
+  border-top: 1px solid var(--linha);
+  font-size: 11.5px;
+  color: var(--apagado);
+}
+.caderno-single-cab {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--linha);
+}
+.caderno-single-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 14px;
+  margin-top: 14px;
+  border-top: 1px solid var(--linha);
+  font-size: 12.5px;
+}
+.caderno-overlay .caderno-musica-corpo { padding: 4px 0; }
+.caderno-overlay .caderno-sem-cifra {
+  background: var(--folha);
+  border: 1px dashed var(--linha-forte);
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+
+@media (max-width: 960px) {
+  .caderno-layout { grid-template-columns: 1fr; }
+  .caderno-sidebar { position: static; }
+  .caderno-a4-idx-grid,
+  .caderno-a4-songs.cols-2 { grid-template-columns: 1fr; column-count: 1; }
+}
+@media print {
+  .caderno-overlay { display: none !important; }
+}
+
+/* ── 2) Correção de Modais (.janela-cab estava faltando no bloco v1.0!) ── */
+.janela-cab {
+  background: var(--folha);
+  border-bottom: 1px solid var(--linha);
+  padding: 13px 14px 13px 20px;
+}
+.janela-cab h2 {
+  font: 700 1.25rem/1.2 var(--f-titulo);
+  color: var(--tinta);
+}
+.janela-corpo {
+  padding: 16px 20px 20px;
+}
+
+/* ── 3) Montar Missa: Modo Palco em destaque largura total no topo de .telao-acoes ── */
+@media (min-width: 981px) {
+  .telao-acoes {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .telao-acoes .bt.primario {
+    grid-column: 1 / -1;
+    min-height: 42px;
+    font-size: 14px;
+  }
+}
+
+/* ── 4) Banco de Músicas: alinhamento editorial + altura segura com header 2 faixas ── */
+@media (min-width: 981px) and (min-height: 580px) {
+  body.aba-banco #tela[data-aba="banco"] {
+    height: calc(100vh - var(--topo-h, 106px));
+    height: calc(100dvh - var(--topo-h, 106px));
+    padding: 14px clamp(14px, 2.5vw, 28px) 14px;
+  }
+}
+.ed-abas {
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  background: var(--campo-bg);
+  padding: 3px;
+}
+.ed-aba {
+  border-radius: 4px;
+  border: 0;
+  padding: 5px 12px;
+  font-size: 13px;
+}
+.ed-aba.sel {
+  background: var(--folha);
+  border-color: transparent;
+  color: var(--cor);
+  font-weight: 600;
+  box-shadow: var(--sombra-card);
+}
+.cifra-barra,
+.cifra-previa-box {
+  background: var(--campo-bg);
+  border: 1px solid var(--linha);
+  border-radius: 8px;
+}
+.ed-vazio {
+  background: var(--folha);
+  border: 1px dashed var(--linha-forte);
+  border-radius: 10px;
+}
+
+/* ── 5) Aba Importar: dropzone branco sóbrio e centralizado ── */
+.zona {
+  align-items: center;
+  text-align: center;
+  background: var(--folha);
+  border: 1.5px dashed var(--linha-forte);
+  border-radius: 10px;
+  padding: 40px clamp(18px, 4vw, 40px);
+  box-shadow: var(--sombra-card);
+}
+.zona h2 { font: 700 1.45rem/1.2 var(--f-titulo); }
+.arquivo {
+  border: 1px solid var(--linha);
+  border-radius: 10px;
+  box-shadow: var(--sombra-card);
+}
+
+/* ── 6) Aba Liturgia: cartões brancos nítidos + tabela limpa ── */
+.lit-card,
+.lit-momento {
+  background: var(--folha);
+  border: 1px solid var(--linha);
+  border-radius: 10px;
+  box-shadow: var(--sombra-card);
+  padding: 16px 18px;
+}
+.lit-card.alerta {
+  border-left: 1px solid var(--linha);
+  border-top: 3px solid var(--perigo);
+}
+.lit-momento {
+  border-top: 3px solid var(--cor);
+}
+.lit-badge {
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+}
+.lit-tabela-wrap {
+  background: var(--folha);
+  border: 1px solid var(--linha);
+  border-radius: 10px;
+  box-shadow: var(--sombra-card);
+}
+.lit-tabela th {
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--apagado);
+}
+
+/* ── 7) Aba Ajustes: layout 2 colunas (sidebar à esquerda + painel à direita no desktop!) ── */
+.ajustes {
+  max-width: 1160px;
+  gap: 20px;
+}
+@media (min-width: 960px) {
+  .ajustes {
+    display: grid;
+    grid-template-columns: 235px minmax(0, 1fr);
+    align-items: start;
+    gap: 20px;
+  }
+  .ajustes > .ed-vazio {
+    grid-column: 1 / -1;
+  }
+  .aj-tabs {
+    position: sticky;
+    top: calc(var(--topo-h, 106px) + 16px);
+    flex-direction: column;
+    align-items: stretch;
+    padding: 8px;
+    gap: 2px;
+    border-radius: 10px;
+    border: 1px solid var(--linha);
+    background: var(--folha);
+    box-shadow: var(--sombra-card);
+  }
+  .aj-tab {
+    justify-content: flex-start;
+    width: 100%;
+    padding: 9px 11px;
+    font-size: 13.5px;
+  }
+  .aj-tab .conta {
+    margin-left: auto;
+  }
+}
+
+/* ── 8) Aba Como usar, FAQ e Biblioteca de Manuais ── */
+.ajuda-tela { max-width: 1100px; }
+.ajuda-cab {
+  border: 1px solid var(--linha);
+  border-left: 3px solid var(--cor);
+  border-radius: 10px;
+  background: var(--folha);
+  box-shadow: var(--sombra-card);
+  padding: 18px 22px;
+}
+.ajuda-cab h2 { font: 700 1.55rem/1.18 var(--f-titulo); }
+.guia-filtros {
+  border: 1px solid var(--linha);
+  border-radius: 10px;
+  background: var(--folha);
+  box-shadow: var(--sombra-card);
+}
+.guia-filtro {
+  border-radius: var(--raio);
+  border: 1px solid var(--linha);
+  background: var(--campo-bg);
+  font-size: 13px;
+}
+.guia-filtro.sel {
+  background: var(--cor-suave);
+  border-color: var(--cor);
+  color: var(--cor);
+  font-weight: 600;
+}
+.passo-n {
+  border-radius: var(--raio);
+  box-shadow: none;
+}
+.faq-item {
+  border: 1px solid var(--linha);
+  border-radius: 10px;
+  background: var(--folha);
+}
+.faq-item[open] {
+  border-color: var(--cor);
+}
+.man-doc {
+  background: var(--folha);
+  border: 1px solid var(--linha);
+}
+.man-doc-cab {
+  border-bottom: 2px solid var(--cor);
+}
+.man-doc-cab img {
+  box-shadow: 0 0 0 1px var(--linha);
+}
+.man-tab {
+  border-radius: var(--raio);
+  border: 1px solid var(--linha);
+  background: var(--campo-bg);
+  font-size: 13px;
+}
+.man-tab.sel {
+  background: var(--cor-suave);
+  border-color: var(--cor);
+  color: var(--cor);
+  font-weight: 600;
+}
+
+/* ── 9) Chips, Badges e Cards secundários (4px–6px sóbrios) ── */
+.tempo-chip {
+  border-radius: var(--raio);
+  border: 1px solid var(--linha);
+  background: var(--folha);
+  font-size: 12px;
+  padding: 4px 9px;
+}
+.tempo-chip.sel {
+  background: var(--cor-suave);
+  border-color: var(--cor);
+  color: var(--cor);
+  font-weight: 600;
+}
+.tempo-tag,
+.guia-tag,
+.badge-papel,
+.cf-tom-tag,
+.palco-sala-tag {
+  border-radius: 4px;
+}
+.sala-card,
+.auth-card {
+  background: var(--folha);
+  border: 1px solid var(--linha);
+  border-radius: 10px;
+}
