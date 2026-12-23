@@ -7087,3 +7087,23 @@ body.palco-aberto {
     margin-right: 2px;
   }
 }
+
+
+/* ── Barra de ações acima do roteiro em Montar missa (sem quebrar em 2 linhas no desktop) ── */
+.montar-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.montar-acoes .bt {
+  min-height: 32px;
+  height: 32px;
+  padding: 0 10px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.montar-acoes .salvo {
+  font-size: 12px;
+  white-space: nowrap;
+}

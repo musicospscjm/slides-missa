@@ -136,6 +136,8 @@ Sistema web completo (PWA) para **montagem de slides litúrgicos (`.pptx`)**, **
 
 ## 📝 Histórico de Versões
 
+- **v1.0 (Barra de ações limpa em Montar missa):**
+  - Removido o botão duplicado `🔗 Compartilhar` da barra acima do roteiro (mantido em destaque abaixo da prévia à direita) e compactada a classe `.montar-acoes` (`32px`, `12.5px`, `gap: 6px`) para que todos os botões (`Nova missa`, `Missas anteriores`, `Duplicar missa`, `+ Adicionar parte`, `Ocultar fixas`, `🔓 Protegida (PIN)`) fiquem alinhados em uma única linha limpa no desktop.
 - **v1.0 (Polimento Final — Cabeçalho 1 linha, Telão Remoto e Modais):**
   - *Cabeçalho compacto em 1 linha no desktop (`>= 1040px`):* abas (`Montar missa`, `Banco`, `Importar`, `Liturgia`, `Ajustes`, `Como usar`) sobem para a mesma linha do título e dos botões da direita, economizando ~45 px verticais e aproveitando melhor a largura da tela (`#tela` até `1580px`).
   - *Telão Remoto & HDMI:* corrigida a sobreposição da tag `v1.0` no seletor de sala (`.remoto-bar` ampliada e `.remoto-st` com truncamento limpo) e aplicada vinheta escura editorial suave com halo dourado discreto na **Tela de Espera** (mantendo os slides de letra 100% em fundo preto puro `#000`).

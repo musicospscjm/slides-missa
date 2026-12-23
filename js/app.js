@@ -4822,19 +4822,18 @@
               } });
           }), h('span', { class: 'cor-nome', id: 'cor-nome', 'aria-live': 'polite' }, (CORES.filter(function (c) { return c.k === (m.cor || 'verde'); })[0] || CORES[0]).nome)))),
       h('div', { id: 'guia-lit-box' }),
-      h('div', { class: 'linha-botoes' },
+      h('div', { class: 'linha-botoes montar-acoes' },
         h('button', { class: 'bt', type: 'button', onclick: acaoNovaMissa }, 'Nova missa'),
         h('button', { class: 'bt', type: 'button', onclick: abrirMissasAnteriores }, 'Missas anteriores'),
         h('button', { class: 'bt', type: 'button', title: 'Cria uma cópia desta missa para usar em outro horário', onclick: function () { duplicarMissaParaMim(m); } }, 'Duplicar missa'),
         (!travada) ? h('button', { class: 'bt', type: 'button', title: 'Adiciona uma música (prevista ou adicional) ou uma parte fixa em qualquer posição desta missa', onclick: function () { abrirModalAdicionarNaMissa(''); } }, '+ Adicionar parte') : null,
-        Dados.modo === 'firebase' ? h('button', { class: 'bt', type: 'button', title: 'Gera um link único desta missa para compartilhar com músicos e equipe (inclusive quem não tem cadastro)', onclick: function () { abrirModalCompartilharMissa(m); } }, '🔗 Compartilhar') : null,
         h('button', { class: 'bt' + (S.ocultarFixas ? ' tem-cifra' : ''), id: 'bt-ocultar-fixas', type: 'button', title: 'Esconde as partes fixas já preenchidas (salvo na sua conta)', onclick: function () {
           S.ocultarFixas = !S.ocultarFixas;
           salvarPrefUsuario('ocultarFixas', S.ocultarFixas);
           desenharRoteiro();
         } }, S.ocultarFixas ? 'Mostrar fixas' : 'Ocultar fixas'),
         Dados.modo === 'firebase' ? h('button', { class: 'bt' + (m.temPin ? ' tem-cifra' : ''), type: 'button', onclick: function () { abrirProtegerMissa(m); } },
-          m.temPin ? (travada ? '🔒 Destravar PIN' : '🔓 Protegida (PIN)') : '🔒 Proteger com PIN') : null,
+          m.temPin ? (travada ? '🔒 Destravar PIN' : '🔓 Protegida (PIN)') : '🔒 Proteger PIN') : null,
         h('span', { class: 'salvo', id: 'm-salvo', 'aria-live': 'polite' }, estadoSalvo.texto)),
       h('div', { id: 'roteiro' }));
     const direita = h('aside', { class: 'col-telao', 'aria-label': 'Prévia dos slides' },
@@ -7421,11 +7420,12 @@
       '<text x="534" y="196.5" text-anchor="middle" fill="#1E6046" class="t" font-size="10" font-weight="600">✓ Com Glória</text>' +
       '<rect x="576" y="182" width="74" height="22" rx="4" fill="#FFFFFF" stroke="#C4DDD1"/>' +
       '<text x="613" y="196.5" text-anchor="middle" fill="#1E6046" class="t" font-size="10" font-weight="600">✓ Com Aleluia</text>' +
-      svgBtn(18, 228, 86, 30, 'Nova missa', false) +
-      svgBtn(110, 228, 108, 30, 'Missas anteriores', false) +
-      svgBtn(224, 228, 104, 30, '+ Adicionar parte', false) +
-      svgBtn(334, 228, 102, 30, '🔗 Compartilhar', true) +
-      svgBtn(442, 228, 92, 30, 'Ocultar fixas', false) +
+      svgBtn(18, 228, 82, 30, 'Nova missa', false) +
+      svgBtn(105, 228, 106, 30, 'Missas anteriores', false) +
+      svgBtn(216, 228, 92, 30, 'Duplicar missa', false) +
+      svgBtn(313, 228, 102, 30, '+ Adicionar parte', false) +
+      svgBtn(420, 228, 86, 30, 'Ocultar fixas', false) +
+      svgBtn(511, 228, 72, 30, '🔓 PIN', false) +
       '<text x="660" y="247" text-anchor="end" fill="#706C60" class="t" font-size="11">● Salva às 19:02</text>' +
       svgPin(34, 38, 1) + svgPin(250, 110, 2) + svgPin(276, 228, 3) + svgPin(385, 228, 4);
     return criarSvgGuia(680, 284, c);
@@ -7870,10 +7870,10 @@
       },
       {
         aba: 'montar', sel: '.col-roteiro > .linha-botoes', secao: 'Montar Missa',
-        titulo: '4. Minhas missas, + Adicionar parte e 🔗 Compartilhar',
+        titulo: '4. Ações rápidas, + Adicionar parte e PIN',
         texto: 'Cada missa pertence a quem criou — mas você pode compartilhar o link único dela com toda a equipe:',
         itens: [
-          '🔗 Compartilhar: gera o link único desta missa (#missa/...) e o link direto p/ a banda abrir em Seguir ao vivo — funciona mesmo sem cadastro!',
+          'Use 🔗 Compartilhar (abaixo da prévia à direita) para gerar o link único desta missa (#missa/...) e o link direto p/ a banda seguir ao vivo sem cadastro!',
           '+ Adicionar parte: insere músicas adicionais ou partes fixas em qualquer posição do roteiro (com ↑ ↓ ✎ × só nesta missa).',
           'Missas anteriores, Duplicar missa e Ocultar fixas (salvo na sua conta).'
         ]
