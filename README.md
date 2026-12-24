@@ -147,6 +147,9 @@ Sistema web completo (PWA) para **montagem de slides litúrgicos (`.pptx`)**, **
 
 ## 📝 Histórico de Versões
 
+- **v1.2.2 (Ajustes → Roteiro):**
+  - *Tela refeita:* uma linha por parte, com cabeçalho de colunas, nomes sem corte e a marca "Toda missa" no lugar certo. Antes, um estilo do cabeçalho do app empurrava a marca para outra linha. No celular, cada parte virou um bloco compacto.
+  - *Ordem:* ao subir ou descer uma parte, o foco acompanha a parte, para clicar várias vezes seguidas.
 - **v1.2.1 (Leitura dos botões e Salmo de outro dia):**
   - *Correção:* ao passar o mouse, os botões coloridos (Modo Palco, Nova música, Entrar, Imprimir, Sair e outros) ficavam com a letra e o fundo quase da mesma cor, no modo claro e no escuro. Agora o fundo continua colorido e só escurece um pouco.
   - *Salmo de outro dia:* ao mudar a data para um dia com vários Salmos (Vigília Pascal), ou sem internet, o Salmo que o app tinha buscado sozinho para a data anterior é retirado. O Salmo colado ou editado à mão continua na missa, com o aviso.

@@ -1293,7 +1293,7 @@
     return base;
   }
   function estilo() { return Object.assign({ max: 48, maiusc: true, evitarQuebra: 0, pretoEntre: true, pretoNoFim: false, corNosSlides: true, exigirPareamento: true, transicaoSuave: true, msgEspera: paroquia().nome || 'Paróquia Sagrados Corações de Jesus e Maria' }, Dados.config && Dados.config.estilo); }
-  const APP_VERSAO = 'v1.2.1';
+  const APP_VERSAO = 'v1.2.2';
   const PAROQUIA_PADRAO = {
     appNome: 'Slides da Missa',
     nome: 'Paróquia Sagrados Corações de Jesus e Maria',
@@ -6834,7 +6834,7 @@
       partesCat.map(function (p) { return h('option', { value: p.k, selected: b.parte === p.k }, p.nome); }),
       b.categoria === 'musicas' ? h('option', { value: 'outro', selected: b.parte === 'outro' }, 'Outros') : null);
     const filtroTempo = h('select', { id: 'b-tempo', 'aria-label': 'Filtrar por tempo litúrgico', onchange: function (e) { b.tempo = e.target.value; desenharListaBanco(); } },
-      h('option', { value: '', selected: !b.tempo }, 'Todos os tempos litúrgicos'),
+      h('option', { value: '', selected: !b.tempo }, 'Todos os tempos'),
       TEMPOS_LIT.map(function (t) { return h('option', { value: t.k, selected: b.tempo === t.k }, t.nome); }),
       h('option', { value: '__sem__', selected: b.tempo === '__sem__' }, 'Sem tempo definido'));
     const filtroCifra = b.categoria !== 'fixas' ? h('select', { id: 'b-cifra', 'aria-label': 'Filtrar por cifra', onchange: function (e) { b.cifraFiltro = e.target.value; desenharListaBanco(); } },
@@ -7564,35 +7564,43 @@
             h('label', { class: 'marca', for: 'aj-fade' }, h('input', { type: 'checkbox', id: 'aj-fade', checked: est.transicaoSuave !== false, onchange: function (e) { est.transicaoSuave = e.target.checked; grava(); } }), 'Transição suave (fade) ao trocar slides no Telão Remoto e Tela 2')),
           h('p', { class: 'apagado' }, 'A letra começa no tamanho máximo e diminui sozinha quando o slide tem texto demais. Padrão: fundo preto, Arial branca, 16:9.')));
       } else if (S.ajustesAba === 'roteiro') {
-        const lista = h('div', { class: 'aj-roteiro' });
+        const lista = h('div', { class: 'aj-roteiro aj-partes' });
+        // o foco acompanha a parte que subiu ou desceu, para poder clicar várias vezes seguidas
+        const mover = function (i, para, qual) {
+          cfg.roteiro.splice(para, 0, cfg.roteiro.splice(i, 1)[0]); desenha(); grava();
+          const bts = lista.querySelectorAll('.aj-ordem')[para].querySelectorAll('button');
+          (bts[qual].disabled ? bts[1 - qual] : bts[qual]).focus();
+        };
         const desenha = function () {
           limpa(lista);
+          lista.appendChild(h('div', { class: 'aj-parte aj-parte-cab', 'aria-hidden': 'true' },
+            h('span', null, 'Ordem'), h('span', null, 'Parte da missa'), h('span', { class: 'aj-toda' }, 'Toda missa'), h('span', null, 'Como é preenchida'), h('span', null, 'Qual'), h('span')));
           cfg.roteiro.forEach(function (p, i) {
             const itens = itensDaParte(p.k);
-            lista.appendChild(h('div', { class: 'aj-parte' },
+            lista.appendChild(h('div', { class: 'aj-parte' + (p.ativo === false ? ' aj-fora' : '') },
               h('div', { class: 'aj-ordem' },
-                h('button', { class: 'bt quieto mini', type: 'button', disabled: i === 0, 'aria-label': 'Subir ' + p.nome, onclick: function () { cfg.roteiro.splice(i - 1, 0, cfg.roteiro.splice(i, 1)[0]); desenha(); grava(); } }, '↑'),
-                h('button', { class: 'bt quieto mini', type: 'button', disabled: i === cfg.roteiro.length - 1, 'aria-label': 'Descer ' + p.nome, onclick: function () { cfg.roteiro.splice(i + 1, 0, cfg.roteiro.splice(i, 1)[0]); desenha(); grava(); } }, '↓')),
+                h('button', { class: 'bt quieto mini', type: 'button', disabled: i === 0, title: 'Subir', 'aria-label': 'Subir ' + p.nome, onclick: function () { mover(i, i - 1, 0); } }, '↑'),
+                h('button', { class: 'bt quieto mini', type: 'button', disabled: i === cfg.roteiro.length - 1, title: 'Descer', 'aria-label': 'Descer ' + p.nome, onclick: function () { mover(i, i + 1, 1); } }, '↓')),
               h('input', { type: 'text', value: p.nome, 'aria-label': 'Nome da parte', oninput: function (e) { p.nome = e.target.value; if (/^x/.test(p.k)) p.curto = e.target.value; grava(); } }),
-              h('label', { class: 'marca', for: 'aj-at-' + p.k }, h('input', { type: 'checkbox', id: 'aj-at-' + p.k, checked: p.ativo !== false, onchange: function (e) {
-                p.ativo = e.target.checked; grava();
+              h('label', { class: 'aj-toda', for: 'aj-at-' + p.k, title: 'Entra em toda missa' }, h('input', { type: 'checkbox', id: 'aj-at-' + p.k, 'aria-label': p.nome + ': entra em toda missa', checked: p.ativo !== false, onchange: function (e) {
+                p.ativo = e.target.checked; grava(); e.target.closest('.aj-parte').classList.toggle('aj-fora', !p.ativo);
                 if (S.missa && S.missa.ativos && p.k in S.missa.ativos) { delete S.missa.ativos[p.k]; missaMudou(); }
-              } }), 'entra em toda missa'),
-              h('select', { 'aria-label': 'Como preencher ' + p.nome, onchange: function (e) {
+              } }), h('span', { class: 'aj-toda-txt' }, 'toda missa')),
+              h('select', { class: 'aj-modo', 'aria-label': 'Como preencher ' + p.nome, onchange: function (e) {
                 const v = e.target.value; p.modo = v === 'texto' ? 'texto' : 'banco'; p.fixo = v === 'fixo'; if (v !== 'fixo') p.padrao = ''; desenha(); grava();
               } },
                 h('option', { value: 'banco', selected: p.modo !== 'texto' && !p.fixo }, 'escolho a cada missa'),
                 h('option', { value: 'fixo', selected: p.modo !== 'texto' && !!p.fixo }, 'sempre o mesmo'),
                 h('option', { value: 'texto', selected: p.modo === 'texto' }, 'digito a cada missa')),
-              (p.modo !== 'texto' && p.fixo) ? h('select', { 'aria-label': 'Item usado sempre em ' + p.nome, onchange: function (e) { p.padrao = e.target.value; grava(); } },
+              (p.modo !== 'texto' && p.fixo) ? h('select', { class: 'aj-qual', 'aria-label': 'Item usado sempre em ' + p.nome, onchange: function (e) { p.padrao = e.target.value; grava(); } },
                 h('option', { value: '' }, itens.length > 1 ? 'o último usado' : (itens.length ? itens[0].titulo : 'nenhum item no banco')),
                 itens.length > 1 ? itens.map(function (it) { return h('option', { value: it.id, selected: p.padrao === it.id }, it.titulo); }) : null) : h('span', { class: 'aj-vago' }),
-              /^x/.test(p.k) ? h('button', { class: 'bt quieto mini perigo', type: 'button', 'aria-label': 'Tirar ' + p.nome + ' do roteiro', onclick: function () { cfg.roteiro.splice(i, 1); desenha(); grava(); } }, '×') : h('span', { class: 'aj-vago' })));
+              /^x/.test(p.k) ? h('button', { class: 'bt quieto mini perigo aj-tirar', type: 'button', title: 'Tirar do roteiro', 'aria-label': 'Tirar ' + p.nome + ' do roteiro', onclick: function () { cfg.roteiro.splice(i, 1); desenha(); grava(); } }, '×') : h('span', { class: 'aj-vago' })));
           });
         };
         desenha();
         painel.appendChild(h('div', { class: 'bloco' }, h('h2', null, 'Roteiro padrão da missa'),
-          h('p', { class: 'apagado' }, 'Ordem das partes, quais entram automaticamente e como cada uma é preenchida.'),
+          h('p', { class: 'apagado' }, 'Ordem das partes, quais entram em toda missa e como cada uma é preenchida. As desmarcadas ficam de fora e podem ser ligadas em uma missa específica.'),
           lista,
           h('div', { class: 'linha-botoes' },
             h('button', { class: 'bt', type: 'button', onclick: function () { cfg.roteiro.push({ k: novoId('x'), nome: 'Nova parte', curto: 'Nova parte', secao: '', modo: 'banco', fixo: false, negrito: false, ativo: true, padrao: '' }); desenha(); grava(); } }, '+ Acrescentar parte'),

@@ -107,7 +107,7 @@ input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var
 .campo { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .campo > span { font-size: .76rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--apagado); }
 .campo.cresce { flex: 1 1 260px; }
-.marca-caixa, label.marca { display: inline-flex; align-items: center; gap: 8px; font: inherit; letter-spacing: 0; cursor: pointer; }
+.marca-caixa, label.marca { grid-area: auto; display: inline-flex; align-items: center; gap: 8px; font: inherit; letter-spacing: 0; cursor: pointer; }
 .linha-botoes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .linha-botoes.fim { justify-content: flex-end; }
 .etiqueta { flex: none; font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 1px 7px; border-radius: 999px; background: var(--cor-suave); color: var(--tinta); }
@@ -330,7 +330,30 @@ input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var
 .grade-opcoes { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .grade-opcoes .campo { width: 240px; max-width: 100%; }
 .aj-roteiro { display: flex; flex-direction: column; }
-.aj-parte { display: grid; grid-template-columns: auto minmax(9rem, 1.3fr) auto minmax(9rem, 1fr) minmax(8rem, 1fr) 32px; align-items: center; gap: 6px 10px; padding: 5px 0; border-bottom: 1px solid var(--linha); }
+.aj-parte { display: grid; grid-template-columns: 62px minmax(150px, 1.3fr) 78px minmax(182px, .8fr) minmax(140px, 1fr) 30px; align-items: center; gap: 6px 12px; padding: 5px 0; border-bottom: 1px solid var(--linha); }
+.aj-parte:last-child { border-bottom: 0; }
+.aj-parte input[type="text"], .aj-parte select { width: 100%; min-width: 0; text-overflow: ellipsis; }
+.aj-parte-cab { padding: 0 0 7px; border-bottom-color: var(--linha-forte); color: var(--apagado); font-size: 12px; font-weight: 600; }
+.aj-toda { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 32px; cursor: pointer; white-space: nowrap; }
+.aj-parte-cab .aj-toda { min-height: 0; cursor: default; }
+.aj-toda-txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.aj-fora input[type="text"] { color: var(--apagado); }
+.aj-tirar { min-width: 30px; padding: 3px 0; font-size: 1rem; }
+/* pouco espaço (tablet, celular ou janela estreita): nome em cima, opções embaixo */
+.aj-partes { container-type: inline-size; }
+@container (max-width: 800px) {
+  .aj-parte { display: flex; flex-wrap: wrap; gap: 8px 12px; padding: 12px 0; }
+  .aj-parte-cab, .aj-vago { display: none; }
+  .aj-parte > input[type="text"] { order: 1; flex: 1 1 0; font-weight: 600; }
+  .aj-ordem { order: 2; flex: none; }
+  .aj-ordem .bt { min-width: 38px; min-height: 38px; font-size: 1.05rem; }
+  .aj-tirar { order: 3; flex: none; min-height: 38px; }
+  .aj-parte::after { content: ""; order: 4; flex: 0 0 100%; height: 0; margin-top: -8px; }
+  .aj-toda { order: 5; flex: none; min-height: 40px; }
+  .aj-toda-txt { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+  .aj-parte .aj-modo { order: 6; flex: 1 1 178px; padding-left: 10px; }
+  .aj-parte .aj-qual { order: 7; flex: 1 1 200px; padding-left: 10px; }
+}
 .aj-ordem { display: flex; gap: 2px; }
 .aj-ordem .bt { min-width: 30px; padding: 3px 6px; }
 
@@ -578,9 +601,6 @@ input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var
   .imp-linha .situacao { grid-column: 3; text-align: right; }
   .imp-linha .bt { grid-column: 2; justify-self: start; }
   .imp-previa { padding-left: 0; }
-  .aj-parte { grid-template-columns: auto minmax(0, 1fr) 32px; }
-  .aj-parte > label, .aj-parte > select { grid-column: 2 / -1; }
-  .aj-vago { display: none; }
   .ajuda-cab { flex-direction: column; align-items: flex-start; gap: 12px; }
   .ajuda-cab .brasao { width: 68px; height: 68px; }
   .ajuda-cab h2 { font-size: 1.55rem; }
@@ -4933,7 +4953,7 @@ body.modo-mobile .barra-fixa {
 
 /* ── 7) Aba Ajustes: layout 2 colunas (sidebar à esquerda + painel à direita no desktop!) ── */
 .ajustes {
-  max-width: 1160px;
+  max-width: 1320px;
   gap: 20px;
 }
 @media (min-width: 960px) {
