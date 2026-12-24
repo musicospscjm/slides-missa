@@ -147,6 +147,9 @@ Sistema web completo (PWA) para **montagem de slides litúrgicos (`.pptx`)**, **
 
 ## 📝 Histórico de Versões
 
+- **v1.2.1 (Leitura dos botões e Salmo de outro dia):**
+  - *Correção:* ao passar o mouse, os botões coloridos (Modo Palco, Nova música, Entrar, Imprimir, Sair e outros) ficavam com a letra e o fundo quase da mesma cor, no modo claro e no escuro. Agora o fundo continua colorido e só escurece um pouco.
+  - *Salmo de outro dia:* ao mudar a data para um dia com vários Salmos (Vigília Pascal), ou sem internet, o Salmo que o app tinha buscado sozinho para a data anterior é retirado. O Salmo colado ou editado à mão continua na missa, com o aviso.
 - **v1.2.0 (Salmo automático e documentação):**
   - *Salmo e Aclamação do dia automáticos* ao escolher a data, com conferência da data da fonte, Missa da Noite de Natal separada da do dia, escolha quando há vários Salmos e opção de colar.
   - *Pronto para a missa?* não acusa mais nomes compostos (`Cristo-Senhor`) nem vocalizes (`iê-i`) como palavra partida.

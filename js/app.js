@@ -1293,7 +1293,7 @@
     return base;
   }
   function estilo() { return Object.assign({ max: 48, maiusc: true, evitarQuebra: 0, pretoEntre: true, pretoNoFim: false, corNosSlides: true, exigirPareamento: true, transicaoSuave: true, msgEspera: paroquia().nome || 'Paróquia Sagrados Corações de Jesus e Maria' }, Dados.config && Dados.config.estilo); }
-  const APP_VERSAO = 'v1.2.0';
+  const APP_VERSAO = 'v1.2.1';
   const PAROQUIA_PADRAO = {
     appNome: 'Slides da Missa',
     nome: 'Paróquia Sagrados Corações de Jesus e Maria',
@@ -5045,7 +5045,7 @@
     const s = { m: 'texto', t: sal.t };
     if (sal.estrofes) s.estrofes = sal.estrofes;
     ['c', 'tom', 'melodiaId'].forEach(function (k) { const v = antS[k] || sal[k]; if (v) s[k] = v; });
-    m.escolhas.salmo = s; m.salmoDe = c.iso; m.salmoId = c.id; m.salmoAuto = sal.t; m.salmoNome = nome || ''; m.salmoVesp = !!c.vigiliaPropria;
+    m.escolhas.salmo = s; m.salmoDe = c.iso; m.salmoId = c.id; m.salmoAuto = sal.t; m.salmoNome = nome || ''; m.salmoVesp = !!c.vigiliaPropria; m.salmoSozinho = false;
     m.ativos = m.ativos || {}; m.ativos.salmo = true;
     if (acl) {
       const antA = m.escolhas.aclamacao && m.escolhas.aclamacao.m === 'texto' ? m.escolhas.aclamacao : {};
@@ -5074,6 +5074,25 @@
     // melodia escolhida e estrofe vazia: a letra pode já estar na melodia, então não mexe
     return t ? t === m.aclAuto : !e.melodiaId;
   }
+  /** A data mudou e não há Salmo novo para pôr: tira o que o app buscou sozinho para o outro dia (o colado, escolhido ou editado à mão fica) */
+  function tirarSalmoDeOutroDia(m, c) {
+    if (!m.salmoSozinho || !salmoPodeSerAutomatico(m, c)) return;
+    const s = m.escolhas && m.escolhas.salmo;
+    if (!s || !String(s.t || '').trim()) return;
+    if (m.aclAuto && aclamacaoLivre(m) && m.escolhas.aclamacao) m.escolhas.aclamacao = Object.assign({}, m.escolhas.aclamacao, { t: '' });
+    const limpo = { m: 'texto', t: '' };
+    ['c', 'tom', 'melodiaId'].forEach(function (k) { if (s[k]) limpo[k] = s[k]; });
+    m.escolhas.salmo = limpo;
+    m.salmoDe = ''; m.salmoId = ''; m.salmoAuto = ''; m.salmoNome = ''; m.salmoVesp = false; m.salmoSozinho = false; m.aclAuto = '';
+    missaMudou(); redesenharDepoisDoSalmo(m);
+  }
+  function redesenharDepoisDoSalmo(m) {
+    const foco = document.activeElement, rot = $('#roteiro');
+    if (S.aba !== 'montar' || !rot) return;
+    if (foco && rot.contains(foco) && /^(?:INPUT|TEXTAREA|SELECT)$/.test(foco.tagName)) foco.addEventListener('blur', function () { setTimeout(function () { if (S.missa === m) desenharRoteiro(); }, 150); }, { once: true });
+    else desenharRoteiro();
+    desenharTelao();
+  }
   let estadoSalmo = { id: '', iso: '', st: '', txt: '' };
   /** Coloca sozinho o Salmo e a Aclamação da liturgia certa (sábado à noite = domingo) */
   async function salmoAutomatico(m, insistir) {
@@ -5086,19 +5105,15 @@
     try { r = await buscarLiturgiaDaMissa(c); } catch (e) { r = null; }
     const agora = S.missa === m ? litDaMissa(m) : null;
     if (estadoSalmo !== meu || !agora || agora.iso !== c.iso || agora.vespera !== c.vespera) return;   // mudou de missa ou de data no meio do caminho
-    if (!r) { meu.st = 'erro'; redesenharGuiaLit(); return; }
+    if (!r) { meu.st = 'erro'; tirarSalmoDeOutroDia(m, c); redesenharGuiaLit(); return; }
     const cel = r.lista[r.i];
-    if (cel.grupos > 1) { meu.st = 'varios'; redesenharGuiaLit(); return; }
+    if (cel.grupos > 1) { meu.st = 'varios'; tirarSalmoDeOutroDia(m, c); redesenharGuiaLit(); return; }
     if (!salmoPodeSerAutomatico(m, c)) { meu.st = ''; return; }
     const s = cel.salmos[0];
     porSalmoNaMissa(m, c, { t: refraoParaSlide(s.refrao), estrofes: s.estrofes }, aclamacaoLivre(m) ? (cel.aclamacoes[0] || '') : '', cel.nome);
+    m.salmoSozinho = true;
     meu.st = 'ok'; meu.txt = s.ref;
-    const foco = document.activeElement, rot = $('#roteiro');
-    if (S.aba === 'montar' && rot) {
-      if (foco && rot.contains(foco) && /^(?:INPUT|TEXTAREA|SELECT)$/.test(foco.tagName)) foco.addEventListener('blur', function () { setTimeout(function () { if (S.missa === m) desenharRoteiro(); }, 150); }, { once: true });
-      else desenharRoteiro();
-      desenharTelao();
-    }
+    redesenharDepoisDoSalmo(m);
     redesenharGuiaLit();
     aviso('Salmo de ' + LIT.porExtenso(c.iso) + ' colocado' + (s.ref ? ' · ' + s.ref : '') + '.');
   }
@@ -10206,7 +10221,7 @@
       {
         tags: 'salmo automatico dia sabado noite domingo vespera errado trocar liturgia cnbb',
         p: 'O Salmo do dia vem sozinho? E na missa de sábado à noite?',
-        r: 'Sim. Ao escolher a data, o app busca o Salmo e a Aclamação da liturgia certa: o refrão vai ao telão e as estrofes ficam só para o músico.\n• Sábado à noite (a partir das 16h, ou sem horário escrito) usa o Salmo de DOMINGO. Se for missa de sábado de manhã, escreva o horário (ex.: Sáb 8h).\n• Se você editar o Salmo, o app não troca mais. Se a data mudar, ele avisa que o Salmo é de outro dia.\n• Os textos são da CNBB e vêm da API Liturgia Diária, um serviço externo. Em vigílias, confirme com o padre.'
+        r: 'Sim. Ao escolher a data, o app busca o Salmo e a Aclamação da liturgia certa: o refrão vai ao telão e as estrofes ficam só para o músico.\n• Sábado à noite (a partir das 16h, ou sem horário escrito) usa o Salmo de DOMINGO. Se for missa de sábado de manhã, escreva o horário (ex.: Sáb 8h).\n• Se você editar o Salmo, o app não troca mais. Se a data mudar, ele avisa que o Salmo é de outro dia.\n• Se a data mudar e o app não tiver um Salmo novo para pôr (sem internet, ou dia com vários Salmos), ele tira o que tinha buscado sozinho e pede para você escolher. O Salmo colado ou editado por você continua, com o aviso.\n• Os textos são da CNBB e vêm da API Liturgia Diária, um serviço externo. Em vigílias, confirme com o padre.'
       },
       {
         tags: 'salmo nao veio buscar internet fora do ar colar tentar de novo',

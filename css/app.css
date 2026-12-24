@@ -3822,9 +3822,17 @@ body {
   font-weight: 600;
   box-shadow: none;
 }
-.bt.primario:hover:not(:disabled) {
-  filter: brightness(0.92);
+/* o fundo fica declarado aqui: sem isso, o ".bt:hover" acima pinta o fundo claro e a letra some */
+.bt.primario:hover:not(:disabled),
+.bt-coord.ativo:hover:not(:disabled) {
+  background: var(--cor-forte);
   border-color: var(--cor-forte);
+  filter: brightness(0.92);
+}
+.bt.perigo:not(.quieto):hover:not(:disabled) {
+  background: var(--perigo);
+  border-color: var(--perigo);
+  filter: brightness(0.92);
 }
 .bt.quieto {
   background: transparent;
