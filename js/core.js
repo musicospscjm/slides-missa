@@ -182,6 +182,129 @@
   function textoPuro(texto) {
     return parseTexto(texto).map(function (s) { return s.linhas.map(textoDaLinha).join('\n'); }).filter(Boolean).join('\n\n');
   }
+  /* ───────────── texto completo (só para o músico; nunca vai para o telão) ───────────── */
+  // marcas usadas em folhetos e no Missal para a parte do povo: "T:", "R.", "Todos:", "A assembleia aclama:"
+  const RE_POVO_SIGLA = /^(?:T|R|AS|Ass|℟)\s*[.:)\/]\s*/;
+  const RE_POVO_NOME = /^(?:todos|povo|assembl[eé]ia|resposta|(?:a\s+assembl[eé]ia|o\s+povo)(?:\s+[^\s:]+){0,2})\s*:\s*/i;
+  function marcaDoPovo(l) { const m = RE_POVO_SIGLA.exec(l) || RE_POVO_NOME.exec(l); return m ? m[0] : ''; }
+  const ENCLITICOS = /^(?:me|te|se|nos|vos|lhes?|[oa]s?|l[oa]s?|n[oa]s?)\b/i;
+  /** texto colado de PDF ou site: junta as linhas quebradas no meio da frase e tira número de página */
+  function arrumarCompleto(t) {
+    const saida = [];
+    String(t || '').replace(/\r\n?/g, '\n').replace(/[\u00A0\u2002-\u200A]/g, ' ').replace(/\u00AD/g, '')
+      .replace(/ +(?=(?:T|R|AS|Ass|℟|P|Pr|S|Sac|CP|CC)\s?[.:]\s+[“"«]?[A-ZÀ-Ý])/g, '\n')   // folheto corrido: "P. … T. …" na mesma linha
+      .split('\n').forEach(function (bruta) {
+      const l = bruta.trim().replace(/\s+/g, ' ');
+      if (/^\d{1,4}$/.test(l)) return;
+      const ant = saida.length ? saida[saida.length - 1] : '';
+      if (l && ant && !marcaDoPovo(l) && !/^(?:P|Pr|S|Sac|CP|CC)\s?[.:]\s/.test(l) && !/[.!?:;…”"»)\]]$/.test(ant)) {
+        if (/[A-Za-zÀ-ÿ]-$/.test(ant)) saida[saida.length - 1] = (ENCLITICOS.test(l) ? ant : ant.slice(0, -1)) + l;
+        else saida[saida.length - 1] = ant + ' ' + l;
+      } else if (l || ant) saida.push(l);
+    });
+    while (saida.length && !saida[saida.length - 1]) saida.pop();
+    return saida.join('\n');
+  }
+  /** Encaixa as respostas dos slides dentro do texto completo.
+      blocos: [{ tipo: 'padre' | 'povo', slide: nº do slide com texto (0…) ou -1, paras: [{ t, p }] }] */
+  function fatiarCompleto(completo, textoSlides) {
+    const linhas = String(completo || '').replace(/\r\n?/g, '\n').split('\n').map(function (l) { return l.trim(); });
+    const pal = [], porLinha = [];
+    linhas.forEach(function (l, p) {
+      const pula = marcaDoPovo(l).length, re = /[\p{L}\p{N}]+/gu; let m; const ini = pal.length;
+      while ((m = re.exec(l))) { if (m.index < pula) continue; pal.push({ p: p, a: m.index, b: m.index + m[0].length, w: normalizar(m[0]) }); }
+      porLinha.push([ini, pal.length]);
+    });
+    const slides = parseTexto(textoSlides).filter(function (s) { return !s.branco; });
+    const acha = function (ws, de) {
+      const n = ws.length, bate = function (i) { for (let k = 0; k < n; k++) if (!pal[i + k] || pal[i + k].w !== ws[k]) return false; return true; };
+      for (let l = 0; l < porLinha.length; l++) { const i = porLinha[l][0]; if (i >= de && porLinha[l][1] > i && bate(i) && (i + n === pal.length || pal[i + n].p !== pal[i + n - 1].p)) return [i, i + n, true]; }
+      for (let i = de; i + n <= pal.length; i++) if (bate(i)) return [i, i + n, true];
+      if (n < 3) return null;
+      // quase igual: a resposta do slide e a do texto diferem em uma ou outra palavra (serve para conferir com o Missal)
+      let melhor = null;
+      porLinha.forEach(function (par) {
+        const i = par[0], tam = par[1] - par[0]; if (i < de || !tam || tam > n + 4 || tam < n - 4) return;
+        const resto = ws.slice(); let ig = 0;
+        for (let k = i; k < par[1]; k++) { const x = resto.indexOf(pal[k].w); if (x >= 0) { resto.splice(x, 1); ig++; } }
+        const nota = ig / Math.max(n, tam);
+        if (nota >= 0.6 && (!melhor || nota > melhor[3])) melhor = [i, par[1], false, nota];
+      });
+      return melhor;
+    };
+    let cursor = 0; const marcas = [], faltando = [], diferentes = [], mudos = []; let total = 0;   // mudos: slides só com título, rubrica ou imagem
+    slides.forEach(function (s, i) {
+      const txt = s.linhas.filter(function (l) { return l.k === 'n'; }).map(textoDaLinha).join(' ').replace(/\s+/g, ' ').trim();
+      const ws = normalizar(txt).split(' ').filter(Boolean); if (!ws.length) { mudos.push(i); return; }
+      total++;
+      const r = acha(ws, cursor);
+      if (!r) { faltando.push({ slide: i, texto: txt }); return; }
+      marcas.push({ i: r[0], f: r[1], slide: i }); cursor = r[1];
+      if (!r[2]) diferentes.push({ slide: i, noSlide: txt, noTexto: pal.slice(r[0], r[1]).length ? linhas[pal[r[0]].p].slice(pal[r[0]].a) : '' });
+    });
+    const cortes = linhas.map(function () { return []; });
+    marcas.forEach(function (mk) {
+      for (let k = mk.i; k < mk.f; k++) {
+        const c = cortes[pal[k].p], u = c[c.length - 1];
+        if (u && u.slide === mk.slide) u.b = pal[k].b; else c.push({ a: pal[k].a, b: pal[k].b, slide: mk.slide });
+      }
+    });
+    const blocos = [], semSlide = [];
+    const poe = function (tipo, slide, t, p) {
+      t = t.trim(); if (!t || !/[\p{L}\p{N}]/u.test(t)) return;
+      const u = blocos[blocos.length - 1];
+      if (u && u.tipo === tipo && u.slide === slide && (tipo === 'padre' || slide >= 0)) u.paras.push({ t: t, p: p });
+      else blocos.push({ tipo: tipo, slide: slide, paras: [{ t: t, p: p }] });
+    };
+    let vemPovo = false;
+    linhas.forEach(function (l, p) {
+      if (!l) return;
+      const mk = marcaDoPovo(l), c = cortes[p]; let x = mk.length;
+      if (!c.length) {
+        const corpo = l.slice(x);
+        if (mk && corpo) { poe('povo', -1, corpo, p); semSlide.push(corpo); }
+        else if (vemPovo && !mk) { poe('povo', -1, l, p); semSlide.push(l); }
+        else poe('padre', -1, l, p);
+        vemPovo = !!mk && !corpo; return;
+      }
+      vemPovo = false;
+      c.forEach(function (k) {
+        let b = k.b; while (b < l.length && /[!?.,;:…”"»)]/.test(l[b])) b++;
+        poe('padre', -1, l.slice(x, k.a).replace(/[“"«(]\s*$/, ''), p); poe('povo', k.slide, l.slice(k.a, b), p); x = b;
+      });
+      poe('padre', -1, l.slice(x), p);
+    });
+    return { blocos: blocos, total: total, achados: marcas.length, faltando: faltando, diferentes: diferentes, semSlide: semSlide, mudos: mudos };
+  }
+  function quebrarResposta(t) {
+    if (t.length <= 44) return [t];
+    const out = []; let at = '';
+    (t.match(/[^,.;:!?]+[,.;:!?]*\s*/g) || [t]).forEach(function (pd) { if (at && (at + pd).trim().length > 46) { out.push(at.trim()); at = ''; } at += pd; });
+    if (at.trim()) out.push(at.trim());
+    return out;
+  }
+  /** Cria o texto dos slides só com as respostas do povo marcadas no texto completo (T:, R., Todos:, A assembleia aclama:) */
+  function slidesDasRespostas(completo, titulo) {
+    const L = String(completo || '').split('\n').map(function (l) { return l.trim(); }).filter(Boolean), resp = [];
+    let padre = '';
+    for (let i = 0; i < L.length; i++) {
+      const mk = marcaDoPovo(L[i]);
+      if (!mk) { padre = L[i]; continue; }
+      let corpo = L[i].slice(mk.length).trim();
+      if (!corpo && L[i + 1]) { corpo = L[i + 1].slice(marcaDoPovo(L[i + 1]).length).trim(); i++; }
+      const mf = /(mist[ée]rio da f[ée][^.!]*[.!]?)\s*$/i.exec(padre);
+      if (corpo) resp.push({ t: corpo, mf: mf ? mf[1].trim() : '' });
+      padre = '';
+    }
+    if (!resp.length) return { texto: '', n: 0, longas: 0 };
+    let txt = titulo ? '# ' + titulo.trim() + '\n' : '';
+    resp.forEach(function (r, i) {
+      if (i) txt += (r.mf && resp[i - 1].mf) ? '\n\n' : '\n\n---\n\n';
+      if (r.mf) txt += '> Padre: ' + r.mf + '\n';
+      txt += quebrarResposta(r.t).map(function (x) { return '*' + x; }).join('\n');
+    });
+    return { texto: txt, n: resp.length, longas: resp.filter(function (r) { return r.t.split(' ').length > 30; }).length };
+  }
   function normalizar(s) {
     return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
   }
@@ -1928,7 +2051,8 @@
     EMU_POL: EMU_POL, EMU_PT: EMU_PT, SLD: SLD, CAIXA: CAIXA, AZUL: AZUL, FATOR_LINHA: FATOR_LINHA, MIME_PPTX: MIME_PPTX, MIME_DOCX: MIME_DOCX,
     SECOES: SECOES, PARTES: PARTES, roteiroPadrao: roteiroPadrao,
     definirLarguras: definirLarguras, larguraTexto: larguraTexto, contarLinhas: contarLinhas,
-    parseTexto: parseTexto, serializar: serializar, textoPuro: textoPuro, normalizar: normalizar, chaveTexto: chaveTexto,
+    parseTexto: parseTexto, serializar: serializar, textoPuro: textoPuro, textoDaLinha: textoDaLinha, normalizar: normalizar, chaveTexto: chaveTexto,
+    marcaDoPovo: marcaDoPovo, arrumarCompleto: arrumarCompleto, fatiarCompleto: fatiarCompleto, slidesDasRespostas: slidesDasRespostas,
     desenharSlide: desenharSlide, desenharTitulo: desenharTitulo, montarMissa: montarMissa, apararBrancos: apararBrancos,
     xmlSlide: xmlSlide, gerarPptx: gerarPptx, lerPptx: lerPptx, classificar: classificar, nomeBonito: nomeBonito,
     TOMS_MAIORES: TOMS_MAIORES, TOMS_MENORES: TOMS_MENORES, COR_PRINT: COR_PRINT,

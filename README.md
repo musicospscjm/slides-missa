@@ -30,7 +30,7 @@ Sistema web completo (PWA) para **montagem de slides litúrgicos (`.pptx`)**, **
 ### 📚 Banco em 3 Abas
 - **🎵 Músicas:** cantos da missa com letra, cifra, detecção de tom por campo harmônico, botão **✨ Limpar** (remove cabeçalhos, tablaturas e diagramas do CifraClub), **Extrair letra para os slides**, tags de tempo litúrgico, filtro *Com/Sem cifra* e **Link de referência (YouTube/áudio)** com botão `▶ Ouvir`.
 - **🎶 Melodias:** banco dedicado para cifras reutilizáveis de **Salmo** e **Aclamação ao Evangelho** (suporta marcadores opcionais `{{REFRAO}}`, `{{ESTROFES}}` e `{{ESTROFE}}`).
-- **📜 Fixas:** orações e respostas fixas da celebração sem poluição de aba de cifra.
+- **📜 Fixas:** orações e respostas fixas da celebração. A aba **Texto completo** guarda a oração inteira, com as falas do padre, só para o músico (campo `completo` do item). O telão e o `.pptx` usam apenas os slides.
 
 ### 🎸 Modo Palco & 📺 Telão Remoto Multi-Salas
 - **Abre sempre em `Local · Ensaio`** (evita derrubar o projetor ao testar em casa).
@@ -44,6 +44,7 @@ Sistema web completo (PWA) para **montagem de slides litúrgicos (`.pptx`)**, **
   - **Seguir ao vivo:** outros músicos acompanham os slides com a própria cifra sincronizada.
   - **Modo Só cifra (`C`):** oculta o painel de slides e expande a cifra para 100% da tela.
   - **Capotraste (`Capo 1` a `7`):** exibe os acordes no formato fácil de tocar apenas no aparelho do músico, sem mudar o tom da missa.
+  - **Textos fixos acompanham os slides:** Creio, Prefácio, Oração Eucarística e música sem cifra acendem trecho por trecho. Com **Texto completo**, no slide preto acende a fala do padre e a próxima resposta fica contornada. O Salmo continua só com o refrão no telão.
   - **Filtro `♪ Só músicas`** no roteiro do Modo Palco para ensaios rápidos.
   - **Rolagem automática (`R`)** em 5 velocidades, **Modo Pedal (`M`)** (mouse/pedal USB) e **Tela 2 (HDMI)** offline.
 
@@ -147,6 +148,10 @@ Sistema web completo (PWA) para **montagem de slides litúrgicos (`.pptx`)**, **
 
 ## 📝 Histórico de Versões
 
+- **v1.3.0 (Textos fixos acompanham os slides):**
+  - *Modo Palco:* as partes fixas e as músicas sem cifra aparecem em blocos, e o trecho do slide no ar acende. O Salmo não mudou.
+  - *Texto completo:* campo novo nas partes fixas, só para o músico. O app encaixa as respostas dos slides no texto e avisa quando uma está diferente ou falta.
+  - *Criar slides das respostas:* monta os slides de uma oração nova a partir das linhas marcadas com `T:`, `R.`, `Todos:` ou `A assembleia aclama:`.
 - **v1.2.2 (Ajustes → Roteiro):**
   - *Tela refeita:* uma linha por parte, com cabeçalho de colunas, nomes sem corte e a marca "Toda missa" no lugar certo. Antes, um estilo do cabeçalho do app empurrava a marca para outra linha. No celular, cada parte virou um bloco compacto.
   - *Ordem:* ao subir ou descer uma parte, o foco acompanha a parte, para clicar várias vezes seguidas.
