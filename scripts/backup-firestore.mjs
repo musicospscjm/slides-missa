@@ -19,7 +19,8 @@ admin.initializeApp({ credential: admin.credential.cert(cred) });
 const db = admin.firestore();
 
 // Mesmo formato do botão "Baixar cópia do banco": dá para restaurar em Ajustes > Backup e Sistema.
-// Nunca exporta contas (e-mails) nem config/seguranca.
+// Nunca exporta contas (e-mails), config/seguranca, nem grupos e escala (têm telefones):
+// o repositório é público e qualquer pessoa com conta no GitHub pode baixar este arquivo.
 async function lista(col) {
   const snap = await db.collection(col).get();
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));

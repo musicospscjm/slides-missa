@@ -23,6 +23,16 @@ App (PWA) para montar os slides da missa, guardar cifras com transposição, toc
 - **À vista:** Montar automático, Pronto para a missa?, Nova missa, Missas anteriores, Modo Palco e Baixar .pptx. **Em "Mais":** Adicionar parte, Duplicar missa, Ocultar partes fixas, Compartilhar, Baixar cifras, Copiar resumo da missa e Meu repertório.
 - **Saídas:** `.pptx` (16:9, fundo preto) e Caderno de Cifras em PDF, `.docx` e `.html` que funciona sem internet.
 
+### Escala e Grupos (contas aprovadas)
+- **Grupos:** ministérios com nome, telefone, etiqueta e as pessoas associadas. *Colar lista* cria vários de uma vez. As pessoas entram pela tela do grupo ou por *Ajustes → Usuários*.
+- **Escala fixa:** quem toca em cada missa de costume, sempre ou no 1º, 2º, 3º, 4º e 5º daquele dia no mês (ex.: 1º domingo, 19h). Conta pela data do calendário.
+- **Montar o mês:** preenche com a escala fixa e avisa o que falta: missa sem grupo, horário repetido, grupo duas vezes no dia. Ao trocar um grupo, mostra o fixo do dia, quem não toca há mais tempo e quantas vezes cada um toca no mês. Lembra as solenidades da semana.
+- **Rascunho e Publicada:** o rascunho só aparece para a coordenação.
+- **Cartaz:** *Imprimir / PDF* em uma folha A4 ou A3, no modelo da paróquia, com telefones só no fim de semana (opcional). *Copiar texto* serve para o WhatsApp, sem telefones.
+- **Da escala para a missa:** *Montar missa* cria a missa com data, horário, grupo e celebração. Em Montar missa, o app sugere os horários da escala para a data escolhida.
+- **Missas do grupo:** a coordenação pode ligar, por grupo, *Todos do grupo podem mudar as missas do grupo* (vem desligado).
+- **Semanas:** de terça a domingo; a semana pertence ao mês da terça-feira.
+
 ### Banco
 - **Músicas:** letra, cifra, tom detectado, **Limpar** (tira cabeçalhos e tablaturas do CifraClub), **Extrair letra para os slides**, tempo litúrgico (ou **Qualquer tempo**, para as que servem o ano todo) e link de referência.
 - **Melodias:** cifras reutilizáveis de Salmo e Aclamação (marcadores opcionais `{{REFRAO}}`, `{{ESTROFES}}` e `{{ESTROFE}}`).
@@ -41,7 +51,9 @@ App (PWA) para montar os slides da missa, guardar cifras com transposição, toc
 - **Sair com o telão ligado pede confirmação** (botão, `Esc` e Voltar do celular), na transmissão sem fio e no HDMI. O foco fica em "Continuar na missa".
 - **Seguir ao vivo:** a banda acompanha com a própria cifra, sem cadastro. Recebe também a oração trocada e o canto extra.
 - **Só cifra (`C`)**, **Capotraste** só no próprio aparelho e **rolagem automática (`R`)**.
-- **No celular e no tablet**, os botões têm cerca de 40 px; 2 colunas, ouvir, estrofes, editar e voltar ao topo ficam no "•••" da cifra.
+- **Letra da cifra de 11 a 44 px:** a linha só quebra ao chegar na borda, entre palavras, com cada acorde em cima da sua sílaba. A estrofe acesa continua na tela ao mudar letra, tom ou colunas.
+- **2 colunas em páginas:** aparece quando a cifra tem pelo menos 620 px de largura. Cada página cabe na tela.
+- **No celular e no tablet**, os botões têm cerca de 40 px; 2 colunas (com a tela larga ou deitada), ouvir, estrofes, editar e voltar ao topo ficam no "•••" da cifra.
 - **Textos fixos acompanham os slides:** o trecho no ar acende. Com o texto completo, no slide preto acende a fala do padre. O Salmo continua só com o refrão no telão.
 - **Em "Mais":** Trocar a Oração Eucarística, Canto extra, Aviso no telão, HDMI, Pedal ou mouse no pé (`M`), Copiar o link do telão e Tela clara / escura.
 
@@ -51,7 +63,7 @@ App (PWA) para montar os slides da missa, guardar cifras com transposição, toc
 - Espera (`W`) com o brasão, Tela preta (`B`), aviso no rodapé e ajuste de margem salvo no aparelho.
 
 ### Ajuda dentro do app
-- Aba *Como usar*: tour de 10 passos na própria tela, dúvidas com busca e filtro por assunto, e Guia de Bolso (uma folha A4, frente e verso).
+- Aba *Como usar*: tour de 10 passos na própria tela (11 com a conta aprovada, por causa da Escala), dúvidas com busca e filtro por assunto, e Guia de Bolso (uma folha A4, frente e verso).
 
 ---
 
@@ -60,19 +72,13 @@ App (PWA) para montar os slides da missa, guardar cifras com transposição, toc
 | Nível | Pode |
 | :--- | :--- |
 | **Visitante (sem login)** | Ver o banco e as missas, baixar `.pptx` e cifras, testar o Modo Palco e seguir ao vivo. |
-| **Músico aprovado** | Criar e editar as próprias missas, duplicar as dos outros, cadastrar músicas, mudar as que estão abertas a todos, importar `.pptx` e transmitir em sala livre. |
-| **Coordenador** | Tudo do Músico, mais mudar qualquer música ou missa, os *Ajustes* e **quem pode mudar cada item do banco**. |
-| **Administrador** | Tudo: aprova contas, vincula missas antigas e pode assumir um telão em uso. |
+| **Músico aprovado** | Ver a escala publicada e os grupos, criar e editar as próprias missas, duplicar as dos outros, cadastrar músicas, mudar as que estão abertas a todos, importar `.pptx` e transmitir em sala livre. |
+| **Coordenador** | Tudo do Músico, mais montar a escala e os grupos, mudar qualquer música ou missa, os *Ajustes* e **quem pode mudar cada item do banco**. |
+| **Administrador** | Tudo: aprova contas, associa pessoas aos grupos, vincula missas antigas e pode assumir um telão em uso. |
 
 Cada item do banco tem a escolha **Só a coordenação** ou **Todos os músicos aprovados** (no editor do item ou em *Banco → Organizar*). O que a coordenação cria nasce só para ela; o que um músico cria nasce aberto. O resumo fica em *Ajustes → Usuários*.
 
 > Para quem mexe no código: a escolha é o campo `oficial` do documento em `itens` (`true` = só a coordenação). O selo "oficial" saiu da tela, mas o campo continua porque é ele que o `firestore.rules` confere. Não renomear.
-
---- | :--- |
-| **Visitante (sem login)** | Ver o banco e as missas, baixar `.pptx` e cifras, testar o Modo Palco e seguir ao vivo. |
-| **Músico aprovado** | Criar e editar as próprias missas, duplicar as dos outros, cadastrar músicas não oficiais, importar `.pptx` e transmitir em sala livre. |
-| **Coordenador** | Tudo do Músico, mais editar itens `★ Oficiais`, qualquer missa e os *Ajustes*. |
-| **Administrador** | Tudo: aprova contas, vincula missas antigas e pode assumir um telão em uso. |
 
 ---
 
@@ -126,6 +132,7 @@ Cada item do banco tem a escolha **Só a coordenação** ou **Todos os músicos 
 │   ├── assets.js                # Configuração Firebase, métricas de fonte e modelo .pptx
 │   ├── core.js                  # Motor puro: parser de slides, gerador .pptx/.docx/.html, transposição e limpeza de cifras
 │   ├── liturgia.js              # Calendário litúrgico do Brasil, regra de véspera e leitura do Salmo (API ou texto colado)
+│   ├── escala.js                # Contas da escala: semanas do mês, escala fixa, pendências e texto
 │   └── app.js                   # Interface, estado, Firebase Auth/Firestore, Modo Palco, Telão e ajuda
 ├── scripts/
 │   └── backup-firestore.mjs     # Script Node.js para backup automático do Firestore
@@ -145,13 +152,23 @@ Cada item do banco tem a escolha **Só a coordenação** ou **Todos os músicos 
 ### 2. Firebase (Auth + Firestore)
 1. Configure as credenciais do projeto em `js/assets.js` (`window.MISSA_FIREBASE`).
 2. Em **Firebase Console → Authentication → Sign-in method**, ative **Google** e **E-mail/Senha**, e adicione o domínio do GitHub Pages em *Authorized domains*.
-3. Em **Firebase Console → Firestore Database → Regras**, cole o conteúdo de `firestore.rules` e clique em **Publicar**.
+3. Em **Firebase Console → Firestore Database → Regras**, apague o que está lá, cole o conteúdo inteiro de `firestore.rules` e clique em **Publicar**.
+
+> **Quem vem da v1.5.0 ou anterior precisa republicar as regras** (passo 3). Sem isso, o app funciona normalmente, mas a Escala mostra "Falta um passo". Coleções novas: `grupos` e `escala`, com leitura só de contas aprovadas porque têm telefones.
+
+**Dados novos no Firestore:**
+- `grupos/{id}`: `nome`, `contato`, `fone`, `etiqueta`, `membros` (mapa `uid: nome`), `editaJunto`.
+- `escala/{AAAA-MM}`: `linhas` (`id`, `data`, `hora`, `grupo`, `nome`, `etiqueta`), `publicada`, `atualizado`, `por`.
+- `escala/padrao`: a escala fixa em `linhas` (`dia` de 0 a 6, `hora`, `grupo` ou `por` com 5 posições) e a `frase` do cartaz.
+- `missas`: campos opcionais `grupo` e `linha`, que ligam a missa à escala.
+
+O rascunho da escala é escondido pela tela, não pelas regras: quem tem conta aprovada e sabe programar conseguiria ler.
 
 ### 3. Salmo do dia (serviço externo)
 - Os textos (CNBB) vêm da [API Liturgia Diária](https://github.com/Dancrf/liturgia-diaria), um serviço público independente. O endereço está em `URL_API_LITURGIA`, em `js/app.js`. Se ele sair do ar, o app avisa e aceita texto colado. Os últimos 20 dias consultados ficam guardados no aparelho.
 
 ### 4. Cópia de segurança
-**Manual:** *Ajustes → Backup e Sistema → Baixar cópia do banco (.json)*. A tela mostra quando foi a última cópia naquele aparelho. *Restaurar cópia* só acrescenta o que falta.
+**Manual:** *Ajustes → Backup e Sistema → Baixar cópia do banco (.json)*. Leva também os grupos e a escala, com telefones: guarde em lugar reservado. A tela mostra quando foi a última cópia naquele aparelho. *Restaurar cópia* só acrescenta o que falta.
 
 **Automática (toda segunda, 6h, pelo GitHub Actions):**
 1. Confira se o arquivo `.github/workflows/backup.yml` está no repositório. Pastas que começam com ponto costumam ficar de fora quando se arrasta tudo para o GitHub; nesse caso, crie em **Add file → Create new file** com esse caminho.
@@ -162,11 +179,20 @@ Cada item do banco tem a escolha **Só a coordenação** ou **Todos os músicos 
 
 Se o repositório ficar 60 dias sem nenhuma mudança, o GitHub pausa a execução automática. Para voltar, abra a aba **Actions** e reative.
 
-O arquivo fica guardado 90 dias em *Actions → (execução) → Artifacts* e pode ser usado direto em *Restaurar cópia*. Contém `itens`, `missas`, `imagens` e `config/geral`. Não contém contas nem e-mails. Como o repositório é público, quem tem conta no GitHub consegue baixar o arquivo; o conteúdo é o mesmo que o app já mostra a qualquer visitante.
+O arquivo fica guardado 90 dias em *Actions → (execução) → Artifacts* e pode ser usado direto em *Restaurar cópia*. Contém `itens`, `missas`, `imagens` e `config/geral`. Não contém contas, e-mails, **grupos nem escala** (têm telefones): para guardar esses, use a cópia manual, que é feita dentro do app. Como o repositório é público, quem tem conta no GitHub consegue baixar o arquivo; o conteúdo é o mesmo que o app já mostra a qualquer visitante.
 
 ---
 
 ## Histórico de versões
+
+- **v1.6.0 (Grupos, escala do mês e cifra sem cortes):**
+  - *Escala:* aba nova com a escala do mês, escala fixa por dia do mês (1º domingo, 2º sábado…), rascunho e publicação, cartaz A4/A3 no modelo da paróquia e texto para o WhatsApp.
+  - *Grupos:* criação um a um ou por lista, associação de contas (também em Ajustes → Usuários) e opção de abrir as missas do grupo a todos os seus músicos.
+  - *Montar missa:* criação a partir da escala e sugestão dos horários do dia.
+  - *Modo Palco, corrigido:* em 2 colunas, aumentar a letra escondia o resto da música; em 1 coluna, a linha quebrava antes da borda e às vezes no meio da palavra; o cabeçalho mudava de altura a cada slide preto; ao mudar a letra, a estrofe acesa podia sair da tela; "Próx. preto" no slide de título apagava o telão em vez de avançar.
+  - *Modo Palco, mudou de lugar:* em telas estreitas, 2 colunas, ouvir, editar e voltar ao topo foram para o "•••" da cifra também no computador. O aviso "telão preto" agora fica ao lado do nome da parte.
+  - *Firebase:* **é preciso republicar `firestore.rules`** (coleções `grupos` e `escala`; edição em grupo das missas).
+  - *Código:* arquivo novo `js/escala.js`.
 
 - **v1.5.0 (Banco organizado e controle de quem altera):**
   - *Banco:* o selo "oficial" saiu de todas as telas. No lugar, cada item tem **Quem pode mudar** (só a coordenação ou todos os músicos aprovados). Regras do Firestore iguais: não precisa republicar.

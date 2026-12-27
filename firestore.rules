@@ -35,12 +35,38 @@ service cloud.firestore {
     }
 
     // Missas: leitura pública (guia anônima carrega tudo em modo visualização);
-    // criar/editar/apagar só o criador aprovado ou Coordenador/Admin
+    // criar/editar/apagar só o criador aprovado ou Coordenador/Admin.
+    // Exceção: se a coordenação ligou "todos do grupo podem mudar", quem é do grupo da missa também edita,
+    // mas não apaga, não troca o dono e não troca o grupo.
     match /missas/{id} {
+      function doGrupoAberto(gid) {
+        return gid is string && gid != ''
+               && exists(/databases/$(database)/documents/grupos/$(gid))
+               && get(/databases/$(database)/documents/grupos/$(gid)).data.get('editaJunto', false) == true
+               && request.auth.uid in get(/databases/$(database)/documents/grupos/$(gid)).data.get('membros', {});
+      }
+
       allow read: if true;
       allow create: if aprovado() && request.resource.data.criadoPor == request.auth.uid;
-      allow update, delete: if ehCoord()
-                            || (aprovado() && resource.data.criadoPor == request.auth.uid);
+      allow update: if ehCoord()
+                    || (aprovado() && resource.data.criadoPor == request.auth.uid)
+                    || (aprovado() && doGrupoAberto(resource.data.get('grupo', ''))
+                        && request.resource.data.get('criadoPor', '') == resource.data.get('criadoPor', '')
+                        && request.resource.data.get('grupo', '') == resource.data.get('grupo', '')
+                        && request.resource.data.get('apagado', false) == false);
+      allow delete: if ehCoord()
+                    || (aprovado() && resource.data.criadoPor == request.auth.uid);
+    }
+
+    // Grupos de música e escala do mês: têm telefones, então NÃO são públicos.
+    // Leitura só de conta aprovada; escrita só da coordenação.
+    match /grupos/{id} {
+      allow read: if aprovado();
+      allow write: if ehCoord();
+    }
+    match /escala/{id} {
+      allow read: if aprovado();
+      allow write: if ehCoord();
     }
 
     // Imagens dos slides

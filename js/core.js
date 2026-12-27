@@ -1549,83 +1549,55 @@
     return out;
   }
 
+  /** acordes de uma linha que começa na coluna "base": cada um volta para cima da sua sílaba, sem colar no anterior */
+  function realinharAcordes(resto, ini, base) {
+    const re = /\S+/g; let m, s = '';
+    while ((m = re.exec(resto))) {
+      const col = Math.max(ini + m.index - base, s ? s.length + 1 : 0);
+      s += ' '.repeat(col - s.length) + m[0];
+    }
+    return s;
+  }
+  /** Quebra o par acorde + letra na última palavra que cabe até a borda. Nunca parte palavra nem acorde. */
   function quebrarParCifraLetra(linhaCifra, linhaLetra, maxCols) {
     let c = String(linhaCifra || '').replace(/\s+$/, '');
     let l = String(linhaLetra || '').replace(/\s+$/, '');
     if (!maxCols || Math.max(c.length, l.length) <= maxCols) return [c, l];
-
-    const dentroDeAcorde = function (str, pos) {
-      return pos > 0 && pos < str.length && str[pos] !== ' ' && str[pos - 1] !== ' ';
-    };
+    // só o último acorde passa um pouquinho da borda: puxa ele para a esquerda em vez de quebrar a linha
+    if (l.length <= maxCols) {
+      const m = /^(.*\S)(\s+)(\S+)$/.exec(c), sobra = c.length - maxCols;
+      if (m && sobra <= 4 && m[2].length > sobra) return [m[1] + m[2].slice(sobra) + m[3], l];
+    }
     const out = [];
-    let guarda = 0;
-    while ((c.length > 0 || l.length > 0) && guarda < 20) {
-      guarda++;
-      if (Math.max(c.length, l.length) <= maxCols) {
-        if (c.trim()) out.push(c.replace(/\s+$/, ''));
-        if (l.trim()) out.push(l.replace(/\s+$/, ''));
-        break;
+    for (let guarda = 0; guarda < 60 && (c || l); guarda++) {
+      if (Math.max(c.length, l.length) <= maxCols) { if (c) out.push(c); if (l) out.push(l); break; }
+      let corte = maxCols;
+      if (l.length > maxCols) {
+        let k = maxCols;
+        while (k > 0 && l[k] !== ' ') k--;
+        if (k > 0 && l.slice(0, k).trim()) corte = k;
       }
-      const lim = Math.min(maxCols, Math.max(c.length, l.length));
-      const minCut = Math.max(10, Math.floor(maxCols * 0.42));
-      let cut = -1;
-
-      for (let k = lim; k >= minCut; k--) {
-        const espL = k >= l.length || l[k] === ' ';
-        const espC = k >= c.length || c[k] === ' ';
-        if (espL && espC) { cut = k; break; }
+      // acorde bem em cima do corte vai inteiro para um dos lados: fica nesta linha se couber, senão desce
+      let fimC = corte;
+      if (corte < c.length && c[corte] !== ' ' && c[corte - 1] !== ' ') {
+        let a = corte, b = corte;
+        while (a > 0 && c[a - 1] !== ' ') a--;
+        while (b < c.length && c[b] !== ' ') b++;
+        fimC = b <= maxCols || a === 0 ? b : a;
       }
-      if (cut < 0) {
-        for (let k = lim; k >= minCut; k--) {
-          const espL = k >= l.length || l[k] === ' ';
-          if (espL && !dentroDeAcorde(c, k)) { cut = k; break; }
-        }
-      }
-      if (cut < 0 && l.length <= lim) {
-        for (let k = lim; k >= minCut; k--) {
-          if (k < c.length && c[k] === ' ') { cut = k; break; }
-        }
-      }
-      if (cut < 0) {
-        for (let k = lim; k >= 8; k--) {
-          if ((k >= l.length || l[k] === ' ') && !dentroDeAcorde(c, k)) { cut = k; break; }
-        }
-      }
-      if (cut < 0) {
-        cut = lim;
-        while (cut > 8 && dentroDeAcorde(c, cut)) cut--;
-        if (cut <= 8) cut = lim;
-      }
-
-      const c1 = c.slice(0, cut).replace(/\s+$/, '');
-      const l1 = l.slice(0, cut).replace(/\s+$/, '');
+      const c1 = c.slice(0, fimC).replace(/\s+$/, ''), l1 = l.slice(0, corte).replace(/\s+$/, '');
       if (c1) out.push(c1);
       if (l1) out.push(l1);
-
-      let cRem = c.slice(cut);
-      let lRem = l.slice(cut);
-      if (!lRem.trim()) {
-        lRem = '';
-        cRem = cRem.replace(/^\s+/, '');
-      } else {
-        const mSpL = /^\s*/.exec(lRem);
-        const mSpC = /^\s*/.exec(cRem);
-        const spL = mSpL ? mSpL[0].length : 0;
-        const spC = mSpC ? mSpC[0].length : 0;
-        if (spL > 0) {
-          lRem = lRem.slice(spL);
-          cRem = cRem.slice(Math.min(spL, spC));
-        }
-      }
-      c = cRem.replace(/\s+$/, '');
-      l = lRem.replace(/\s+$/, '');
+      const lRem = l.slice(corte), pula = lRem.length - lRem.replace(/^\s+/, '').length, cRem = c.slice(fimC);
+      l = lRem.slice(pula);
+      c = realinharAcordes(cRem, fimC, l ? corte + pula : fimC + Math.max(0, cRem.search(/\S/)));
     }
     return out;
   }
 
   function quebrarCifraPorLargura(texto, maxCols) {
     const raw = limparTextoCifra(texto);
-    if (!maxCols || maxCols < 18) return raw;
+    if (!maxCols || maxCols < 10) return raw;
     const linhas = raw.split('\n');
     const saida = [];
     for (let i = 0; i < linhas.length; i++) {

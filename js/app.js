@@ -132,6 +132,7 @@
   const ICONES = {
     missa: '<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
     banco: '<path d="M4 4h5v16H4zM9 4h5v16H9zM15.6 5.2l3.5-.8 3 14.8-3.5.8z"/>',
+    escala: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h3M13 14h3M8 17h3"/>',
     liturgia: '<path d="M12 6.5C10 5 7 4.5 3 4.5v14c4 0 7 .5 9 2 2-1.5 5-2 9-2v-14c-4 0-7 .5-9 2zM12 6.5v14"/>',
     ajustes: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
     ajuda: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.6a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8M12 16.9v.1"/>',
@@ -234,6 +235,7 @@
     pronto: false, desatualizado: false,       // pronto = a abertura do banco terminou (com ou sem internet)
     itens: new Map(), missas: new Map(), lixeiraItens: new Map(), lixeiraMissas: new Map(),
     usuarios: new Map(), config: null,
+    grupos: new Map(), escala: new Map(), escalaPronta: false, escalaSemRegras: false,     // só para contas aprovadas
     fb: null, auth: null, usuario: null, perfil: null,
     _unsubPerfil: null, _unsubUsuarios: null,
     _img: new Map(), _ouvintes: [],
@@ -630,6 +632,62 @@
     } catch (e) { return null; }
   };
 
+  /* Grupos de música e escala: só contas aprovadas leem; só a coordenação grava.
+     Têm telefones, por isso nunca vão para lugar público nem para a cópia automática do GitHub. */
+  const colecaoParaMapa = function (snap) { const m = new Map(); snap.docs.forEach(function (d) { m.set(d.id, Object.assign({ id: d.id }, d.data())); }); return m; };
+  Dados.ligarEscala = function () {
+    if (Dados._unsubEscala || !Dados.fb) return;
+    const falha = function (e) { if (e && e.code === 'permission-denied') { Dados.escalaSemRegras = true; Dados._avisa('escala'); } };
+    const a = Dados.fb.collection('grupos').onSnapshot(function (s) {
+      Dados.grupos = colecaoParaMapa(s); Dados.escalaSemRegras = false; Dados.escalaPronta = true;
+      gravarLocal('cache_grupos', mapaParaObj(Dados.grupos)); Dados._avisa('grupos');
+    }, falha);
+    const b = Dados.fb.collection('escala').onSnapshot(function (s) {
+      const novo = colecaoParaMapa(s);
+      Object.keys(escalaPendente).forEach(function (k) { if (Dados.escala.has(k)) novo.set(k, Dados.escala.get(k)); });     // o que ainda não foi gravado aqui vale mais
+      Dados.escala = novo; Dados.escalaPronta = true;
+      gravarLocal('cache_escala', mapaParaObj(novo)); Dados._avisa('escala');
+    }, falha);
+    Dados._unsubEscala = function () { a(); b(); };
+    const cg = lerLocal('cache_grupos', null), ce = lerLocal('cache_escala', null);
+    if (cg && !Dados.grupos.size) Object.keys(cg).forEach(function (k) { Dados.grupos.set(k, cg[k]); });
+    if (ce && !Dados.escala.size) Object.keys(ce).forEach(function (k) { Dados.escala.set(k, ce[k]); });
+  };
+  Dados.desligarEscala = function (saiu) {
+    if (Dados._unsubEscala) { try { Dados._unsubEscala(); } catch (e) {} Dados._unsubEscala = null; }
+    Dados.grupos = new Map(); Dados.escala = new Map(); Dados.escalaSemRegras = false; Dados.escalaPronta = false;
+    if (saiu) { try { localStorage.removeItem(CHAVE + 'cache_grupos'); localStorage.removeItem(CHAVE + 'cache_escala'); } catch (e) { /* ok */ } }
+  };
+  Dados.salvarGrupo = async function (g) {
+    if (!ehCoordenador()) throw erroCod('SO_COORDENACAO');
+    const c = Object.assign({ criado: Date.now() }, semId(g), { atualizado: Date.now() });
+    await Dados.fb.doc('grupos/' + g.id).set(c);
+    Dados.grupos.set(g.id, Object.assign({ id: g.id }, c)); Dados._avisa('grupos');
+  };
+  Dados.apagarGrupo = async function (id) {
+    if (!ehCoordenador()) throw erroCod('SO_COORDENACAO');
+    await Dados.fb.doc('grupos/' + id).delete();
+    Dados.grupos.delete(id); Dados._avisa('grupos');
+  };
+  /** grava um mês inteiro (ou o padrão da semana). Se outro aparelho gravou antes, avisa em vez de passar por cima. */
+  Dados.salvarEscala = async function (id, d) {
+    if (!ehCoordenador()) throw erroCod('SO_COORDENACAO');
+    const ref = Dados.fb.doc('escala/' + id), c = Object.assign(semId(d), { atualizado: Date.now(), por: nomeUsuarioAtual() || '' });
+    await Dados.fb.runTransaction(async function (tx) {
+      const s = await tx.get(ref), ant = s.exists ? s.data() : null;
+      if (ant && (ant.atualizado || 0) > (d.atualizado || 0)) throw erroCod('CONFLITO_VERSAO');
+      tx.set(ref, c);
+    });
+    const aqui = Dados.escala.get(id);
+    if (aqui) aqui.atualizado = c.atualizado; else Dados.escala.set(id, Object.assign({ id: id }, c));
+  };
+  Dados.apagarEscala = async function (id) {
+    if (!ehCoordenador()) throw erroCod('SO_COORDENACAO');
+    delete escalaPendente[id];
+    await Dados.fb.doc('escala/' + id).delete();
+    Dados.escala.delete(id); Dados._avisa('escala');
+  };
+
   async function iniciarDados() {
     const fbCfg = obterCredenciaisFirebase();
     const carregarCacheLocal = function () {
@@ -708,6 +766,7 @@
             if (Dados._unsubUsuarios) { try { Dados._unsubUsuarios(); } catch (e) {} Dados._unsubUsuarios = null; }
             Dados.perfil = null;
             Dados.usuarios = new Map();
+            if (mudou || !userFb) Dados.desligarEscala(!userFb);
             if (userFb) {
               const refP = Dados.fb.doc('usuarios/' + userFb.uid);
               Dados._unsubPerfil = refP.onSnapshot(function (snap) {
@@ -742,6 +801,7 @@
                   Dados.perfil = Object.assign({ uid: userFb.uid }, novoPerf);
                   refP.set(novoPerf).catch(function () {});
                 }
+                if (ehUsuarioAprovado()) Dados.ligarEscala(); else Dados.desligarEscala(true);
                 Dados._avisa('auth');
               }, function () { Dados._avisa('auth'); });
             }
@@ -894,7 +954,8 @@
     banco: { categoria: 'musicas', busca: '', parte: '', tempo: '', cifraFiltro: '', sel: '', rascunho: null, sujo: false, modo: 'slides', tomTeste: '' },
     cifrasOp: Object.assign({ tam: 'normal', colunas: 1, quebra: false, incluirSemCifra: false, indice: true, mostrarObs: true, soLetra: false }, lerLocal('cifrasOp', null) || {}),
     palcoOp: Object.assign({ fs: 16, colunas: 1, vel: 2, seguir: true }, lerLocal('palcoOp', null) || {}),
-    importar: { arquivos: [] }
+    importar: { arquivos: [] },
+    escala: { mes: EscalaMissa.mesDoDia(hojeISO()), vista: 'mes', so: false, editar: false }
   };
 
   function ehCelular() {
@@ -975,9 +1036,12 @@
     if (!m) return false;
     if (!ehUsuarioAprovado()) return false;
     if (ehCoordenador()) return true;
-    if (m.criadoPor) return missaEhMinha(m);
+    if (m.criadoPor) return missaEhMinha(m) || missaAbertaAoMeuGrupo(m);
     return !Dados.missas.has(m.id);
   }
+  /** o grupo da missa deixou todos os seus músicos mudarem as missas dele */
+  function missaAbertaAoMeuGrupo(m) { const g = m && m.grupo && Dados.grupos.get(m.grupo); return !!(g && g.editaJunto && souDoGrupo(g.id)); }
+  function podeApagarMissa(m) { return podeEditarMissa(m) && (ehCoordenador() || !m.criadoPor || missaEhMinha(m)); }
   function rotuloSemPermissao(acao) {
     if (Dados.usuario) return 'Aguardando aprovação';
     return acao ? ('Entre para ' + acao) : 'Entre para usar';
@@ -1148,7 +1212,7 @@
     c.criadoPor = Dados.usuario ? Dados.usuario.uid : '';
     c.criadoPorNome = nomeUsuarioAtual() || '';
     delete c.temPin; delete c.pinHash;
-    delete c.atualizado;
+    delete c.atualizado; delete c.grupo; delete c.linha;
     c.titulo = (c.titulo || 'Missa') + ' (cópia)';
     abrirMissa(c);
     missaMudou();
@@ -1168,7 +1232,7 @@
     return base;
   }
   function estilo() { return Object.assign({ max: 48, maiusc: true, evitarQuebra: 0, pretoEntre: true, pretoNoFim: false, corNosSlides: true, exigirPareamento: true, transicaoSuave: true, msgEspera: paroquia().nome || 'Paróquia Sagrados Corações de Jesus e Maria' }, Dados.config && Dados.config.estilo); }
-  const APP_VERSAO = 'v1.5.0';
+  const APP_VERSAO = 'v1.6.0';
   const PAROQUIA_PADRAO = {
     appNome: 'Slides da Missa',
     nome: 'Paróquia Sagrados Corações de Jesus e Maria',
@@ -4327,12 +4391,39 @@
       info.r = resolver(info.parte, m, uso);
       return info;
     };
+    /** duas colunas só quando cada uma fica com largura de leitura */
+    const cabemDuasColunas = function () { return (elCifraCorpo.clientWidth || window.innerWidth) >= 620; };
+    const duasColunas = function () { return op.colunas === 2 && cabemDuasColunas(); };
+    /** Distribui as estrofes em "páginas" da altura da tela, com duas colunas cada: lê-se uma tela inteira, depois a próxima.
+        (Coluna de CSS com altura fixa escondia o resto da música à direita, sem como rolar até lá.) */
+    const paginarDuasColunas = function (els) {
+      const util = Math.max(160, elCifraCorpo.clientHeight - 32), wCol = Math.floor((elCifraCorpo.clientWidth - 68) / 2);
+      const molde = h('div', { class: 'palco-col', style: 'width:' + wCol + 'px;visibility:hidden' }, els);
+      elCifraCorpo.appendChild(molde);
+      const alt = els.map(function (e) { return e.offsetHeight + 8; });
+      molde.remove();
+      const total = alt.reduce(function (a, b) { return a + b; }, 0);
+      const poe = function (a, b, topo) { elCifraCorpo.appendChild(h('div', { class: 'palco-pag' + (topo ? '' : ' seguinte'), style: 'min-height:' + (topo && b.fim ? 0 : util) + 'px' }, h('div', { class: 'palco-col' }, a), h('div', { class: 'palco-col' }, b))); };
+      // cabe tudo em uma tela: divide ao meio, sem passar da altura
+      let corte = -1, melhor = Infinity, soma = 0;
+      for (let i = 0; i <= els.length; i++) {
+        const maior = Math.max(soma, total - soma);
+        if (maior < melhor) { melhor = maior; corte = i; }
+        soma += alt[i] || 0;
+      }
+      if (melhor <= util) { const dir = els.slice(corte); dir.fim = true; poe(els.slice(0, corte), dir, true); return; }
+      let i = 0, primeira = true;
+      const enche = function () {
+        const col = []; let usado = 0;
+        while (i < els.length && (!col.length || usado + alt[i] <= util)) { usado += alt[i]; col.push(els[i]); i++; }
+        return col;
+      };
+      while (i < els.length) { const a = enche(), b = enche(); b.fim = i >= els.length; poe(a, b, primeira); primeira = false; }
+    };
     const medirMaxColsPalco = function () {
       const wCorpo = elCifraCorpo.clientWidth || Math.max(260, window.innerWidth - 22);
-      const ehEstreito = window.innerWidth <= 960;
-      const duasCol = op.colunas === 2 && !ehEstreito;
       const padH = window.innerWidth <= 640 ? 32 : 64;
-      const wCol = duasCol ? ((wCorpo - 28) / 2) : wCorpo;
+      const wCol = duasColunas() ? ((wCorpo - 68) / 2) : wCorpo;
       let wDisp = Math.max(150, wCol - padH);
       const fsPx = op.fs || (window.innerWidth <= 640 ? 14 : 16);
       let charW = fsPx * 0.61;
@@ -4345,15 +4436,16 @@
         estr.className = 'palco-est';
         estr.style.visibility = 'hidden';
         estr.appendChild(probe);
+        if (duasColunas()) estr.style.width = Math.floor(wCol) + 'px';
         elCifraCorpo.appendChild(estr);
         const w10 = probe.getBoundingClientRect().width;
         const cs = window.getComputedStyle(estr);
         const wReal = estr.clientWidth - parseFloat(cs.paddingLeft || 0) - parseFloat(cs.paddingRight || 0);
         estr.remove();
-        if (wReal > 100) wDisp = Math.floor(wReal) - 2;
+        if (wReal > 100) wDisp = wReal - 0.5;
         if (w10 > 20) charW = w10 / 10;
       } catch (eProbe) { /* fallback */ }
-      return Math.max(20, Math.floor(wDisp / Math.max(4, charW)));
+      return Math.max(12, Math.floor(wDisp / Math.max(4, charW)));
     };
 
     const desenharCifraPalco = function (forcarTopo) {
@@ -4366,10 +4458,18 @@
 
       const fsEfetivo = op.fs || (window.innerWidth <= 640 ? 14 : 16);
       elCifraCorpo.style.setProperty('--p-fs', fsEfetivo + 'px');
-      elCifraCorpo.classList.toggle('duas-col', op.colunas === 2 && temCifra);
 
       const mudouParte = st.parteAtualCifra !== parteK;
-      const scrollAnt = (!mudouParte && !forcarTopo) ? elCifraCorpo.scrollTop : 0;
+      // mesma música, só mudou letra, tom ou colunas: guarda a estrofe que a pessoa estava lendo e em que altura da tela
+      let ancora = null;
+      if (!mudouParte && !forcarTopo) {
+        const r0 = elCifraCorpo.getBoundingClientRect(), ests = Array.from(elCifraCorpo.querySelectorAll('.palco-est'));
+        const naTela = function (e) { const r = e.getBoundingClientRect(); return r.bottom > r0.top + 8 && r.top < r0.bottom - 8; };
+        let i = ests.findIndex(function (e) { return e.classList.contains('ativa'); });
+        const acesa = i >= 0 && !st.rolando && naTela(ests[i]);
+        if (!acesa) i = ests.findIndex(naTela);
+        if (i >= 0) ancora = { i: i, acesa: acesa, y: ests[i].getBoundingClientRect().top - r0.top };
+      }
       if (mudouParte || forcarTopo) {
         pararRolagem();
         st.parteAtualCifra = parteK;
@@ -4377,6 +4477,7 @@
       }
 
       limpa(elCifraCab);
+      elCifraCab.classList.toggle('compacta', elCifraCorpo.clientWidth < 820);   // coluna estreita: os botões de pouco uso vão para o menu
       limpa(elCifraCorpo);
       estrofesAtuais = [];
       estrofesNorm = [];
@@ -4401,12 +4502,12 @@
         }
       }
       ferr.appendChild(h('div', { class: 'palco-seg palco-seg-letra' },
-        h('button', { class: 'bt mini', type: 'button', title: 'Diminuir letra da cifra', onclick: function (e) { e.currentTarget.blur(); op.fs = Math.max(11, fsEfetivo - 1); salvarOp(); desenharCifraPalco(false); } }, 'A−'),
-        h('button', { class: 'bt mini', type: 'button', title: 'Aumentar letra da cifra', onclick: function (e) { e.currentTarget.blur(); op.fs = Math.min(26, fsEfetivo + 1); salvarOp(); desenharCifraPalco(false); } }, 'A+')));
+        h('button', { class: 'bt mini', type: 'button', title: 'Diminuir letra da cifra', onclick: function (e) { e.currentTarget.blur(); op.fs = Math.max(11, fsEfetivo - (fsEfetivo > 26 ? 2 : 1)); salvarOp(); desenharCifraPalco(false); } }, 'A−'),
+        h('button', { class: 'bt mini', type: 'button', title: 'Aumentar letra da cifra', onclick: function (e) { e.currentTarget.blur(); op.fs = Math.min(44, fsEfetivo + (fsEfetivo >= 26 ? 2 : 1)); salvarOp(); desenharCifraPalco(false); } }, 'A+')));
       btSoCifra.className = 'bt mini bt-socifra' + (st.soCifra ? ' ativo' : '');
       ferr.appendChild(btSoCifra);
       if (temCifra) {
-        ferr.appendChild(h('button', { class: 'bt mini so-mouse' + (op.colunas === 2 ? ' ativo' : ''), type: 'button', title: 'Alternar entre 1 e 2 colunas', onclick: function (e) { e.currentTarget.blur(); op.colunas = op.colunas === 2 ? 1 : 2; salvarOp(); desenharCifraPalco(false); } }, op.colunas === 2 ? '1 col' : '2 col'));
+        if (cabemDuasColunas()) ferr.appendChild(h('button', { class: 'bt mini so-mouse' + (op.colunas === 2 ? ' ativo' : ''), type: 'button', title: 'Alternar entre 1 e 2 colunas', onclick: function (e) { e.currentTarget.blur(); op.colunas = op.colunas === 2 ? 1 : 2; salvarOp(); desenharCifraPalco(false); } }, op.colunas === 2 ? '1 col' : '2 col'));
         const lblVel = h('span', { class: 'palco-vel', title: 'Velocidade da rolagem (1 a 5)' }, (op.vel || 2) + 'x');
         ferr.appendChild(h('div', { class: 'palco-rolar-grp' + (st.rolando ? ' rolando' : '') },
           h('button', { class: 'bt mini' + (st.rolando ? ' ativo' : ''), id: 'p-bt-rolar', type: 'button', title: 'Rolagem automática da cifra (atalho: R)', onclick: function (e) { e.currentTarget.blur(); alternarRolagem(); } }, st.rolando ? 'Parar' : 'Rolar'),
@@ -4431,7 +4532,7 @@
         // no celular e no tablet, os de pouco uso ficam aqui, para os outros terem o tamanho do dedo
         const btMaisCifra = botaoMais('p-bt-mais-cifra', function () {
           return [
-            { id: 'p-mc-col', nome: op.colunas === 2 ? 'Cifra em 1 coluna' : 'Cifra em 2 colunas', desc: 'Só neste aparelho', fn: function () { op.colunas = op.colunas === 2 ? 1 : 2; salvarOp(); desenharCifraPalco(false); } },
+            !cabemDuasColunas() ? null : { id: 'p-mc-col', nome: op.colunas === 2 ? 'Cifra em 1 coluna' : 'Cifra em 2 colunas', desc: 'Só neste aparelho', fn: function () { op.colunas = op.colunas === 2 ? 1 : 2; salvarOp(); desenharCifraPalco(false); } },
             { id: 'p-mc-topo', nome: 'Voltar a cifra ao topo', fn: function () { elCifraCorpo.scrollTop = 0; } },
             linkMidia ? { id: 'p-mc-ouvir', nome: 'Ouvir a referência', desc: 'Abre em outra aba', fn: function () { window.open(linkMidia, '_blank', 'noopener'); } } : null,
             info && info.parte.k === 'salmo' && info.r && info.r.tipo === 'texto' ? { id: 'p-mc-estrofes', nome: 'Estrofes do Salmo', desc: 'Só para o músico', fn: function () { abrirEstrofesDaParte(info.parte, function () { desenharCifraPalco(false); }); } } : null,
@@ -4450,10 +4551,9 @@
       const tomExibido = (tomSoando && capoAtual > 0) ? C.deslocarTom(tomSoando, -capoAtual) : tomSoando;
 
       elCifraCab.appendChild(h('div', { class: 'palco-cifra-tit' },
-        h('small', null, tituloParte),
-        h('strong', null, tituloMusica),
-        (tomSoando && capoAtual > 0) ? h('span', { class: 'palco-capo-tag' }, 'Soando em ' + tomSoando + ' · Capo ' + capoAtual + ' (formato ' + tomExibido + ')') : null,
-        cur && cur.separador ? h('span', { class: 'palco-aviso-preto' }, 'Telão preto · próxima música pronta abaixo') : null));
+        h('small', null, tituloParte, cur && cur.separador ? h('span', { class: 'palco-aviso-preto', title: 'O telão está preto. Esta é a próxima.' }, 'telão preto') : null),
+        h('strong', { title: tituloMusica }, tituloMusica),
+        (tomSoando && capoAtual > 0) ? h('span', { class: 'palco-capo-tag' }, 'Soando em ' + tomSoando + ' · Capo ' + capoAtual + ' (formato ' + tomExibido + ')') : null));
       elCifraCab.appendChild(ferr);
       if (parteK === PARTE_ORACAO && temOracaoNaMissa() && oracoesDoBanco().length > 1) {
         elCifraCab.appendChild(h('div', { class: 'oracao-faixa', id: 'p-oracao-faixa', role: 'group', 'aria-label': 'Trocar a Oração Eucarística' }, h('span', null, 'O padre vai rezar:'), botoesOracao()));
@@ -4463,15 +4563,16 @@
         const textoFinal = (tomOrig && tomExibido) ? C.transporCifra(cf.cifra, tomOrig, tomExibido) : cf.cifra;
         const maxCols = medirMaxColsPalco();
         const blocos = C.limparTextoCifra(textoFinal).replace(/\s+$/, '').split(/\n\s*\n/).filter(function (b) { return b.trim(); });
+        const emDuas = duasColunas();
         blocos.forEach(function (bloco) {
           const blocoAjustado = C.quebrarCifraPorLargura(bloco, maxCols);
           const dEst = h('div', { class: 'palco-est' }, elCifraPre(blocoAjustado));
           estrofesAtuais.push(dEst);
           estrofesNorm.push(C.normalizar(letrasDaEstrofeCifra(bloco)));
-          elCifraCorpo.appendChild(dEst);
+          if (!emDuas) elCifraCorpo.appendChild(dEst);
         });
+        if (emDuas) paginarDuasColunas(estrofesAtuais);
         if (mudouParte || forcarTopo) elCifraCorpo.scrollTop = 0;
-        else if (scrollAnt > 0) elCifraCorpo.scrollTop = scrollAnt;
       } else {
         const txtEfPalco = (info && info.r) ? textoSlidesDaParte(info.parte, m, info.r) : '';
         const textoBase = txtEfPalco ? C.textoPuro(txtEfPalco) : textoDoDesenho(cur && cur.desenho);
@@ -4490,9 +4591,17 @@
           montarBlocosTexto(info, parteK) || h('pre', { class: 'palco-letra-solo' }, textoLimpo || 'Slide sem texto.'),
           btAdd));
         if (mudouParte || forcarTopo) elCifraCorpo.scrollTop = 0;
-        else if (scrollAnt > 0) elCifraCorpo.scrollTop = scrollAnt;
       }
       atualizarDestaqueEstrofe();
+      const elAnc = ancora && elCifraCorpo.querySelectorAll('.palco-est')[ancora.i];
+      if (elAnc) {
+        if (duasColunas() && elAnc.closest('.palco-pag')) mostrarEstrofe(elAnc, true);
+        else {
+          const alt = elCifraCorpo.clientHeight, he = elAnc.offsetHeight;
+          const y = !ancora.acesa ? ancora.y : (he > alt - 16 ? 8 : Math.max(8, Math.min(ancora.y, alt - he - 8)));
+          elCifraCorpo.scrollTop += elAnc.getBoundingClientRect().top - elCifraCorpo.getBoundingClientRect().top - y;
+        }
+      }
     };
 
     /** Texto fixo: acende o trecho do slide no ar. No slide preto, acende a fala do padre e marca a próxima resposta. */
@@ -4516,6 +4625,14 @@
         try { foco.scrollIntoView({ behavior: 'smooth', block: foco.offsetHeight > elCifraCorpo.clientHeight * 0.6 ? 'start' : 'center' }); } catch (e) { /* ok */ }
       }
     };
+    /** uma coluna: estrofe no meio (ou desde o começo, se for maior que a tela); duas colunas: a página dela inteira */
+    const mostrarEstrofe = function (el, jaJa) {
+      const alt = elCifraCorpo.clientHeight, pag = el.closest('.palco-pag');
+      const alvo = pag && pag.offsetHeight <= alt + 4 ? pag : el;
+      const y = alvo.getBoundingClientRect().top - elCifraCorpo.getBoundingClientRect().top + elCifraCorpo.scrollTop;
+      const folga = alvo === pag ? 16 : (el.offsetHeight > alt * 0.8 ? 8 : (alt - el.offsetHeight) / 2);
+      try { elCifraCorpo.scrollTo({ top: Math.max(0, y - folga), behavior: jaJa ? 'auto' : 'smooth' }); } catch (e) { elCifraCorpo.scrollTop = Math.max(0, y - folga); }
+    };
     const atualizarDestaqueEstrofe = function () {
       if (blocosTexto.length) { atualizarDestaqueTexto(); return; }
       if (!estrofesAtuais.length) return;
@@ -4528,9 +4645,9 @@
         alvo = melhorEstrofeParaSlide(estrofesNorm, textoDoDesenho(cur.desenho), prog);
       }
       estrofesAtuais.forEach(function (d, i) { d.classList.toggle('ativa', i === alvo); });
-      if (alvo >= 0 && alvo !== st.ultimaEstrofeAtiva && !st.rolando && op.colunas !== 2) {
+      if (alvo >= 0 && alvo !== st.ultimaEstrofeAtiva && !st.rolando) {
         st.ultimaEstrofeAtiva = alvo;
-        try { estrofesAtuais[alvo].scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { /* ok */ }
+        mostrarEstrofe(estrofesAtuais[alvo]);
       }
     };
 
@@ -4883,13 +5000,12 @@
       const parte = cur && cur.separador && seg ? seg.parte : (cur ? cur.parte : '');
       let i = st.idx + 1, fimDaParte = st.idx;
       while (i < montada.length && !ehPreto(montada[i])) { if (montada[i].parte === parte) fimDaParte = i; i++; }
-      // sem slide preto entre as músicas (ajuste desligado ou fim da missa): vai ao fim desta e apaga o telão
-      const pulariaMusica = montada.slice(st.idx + 1, i).some(function (x) { return x.parte !== parte; });
-      if (i >= montada.length || pulariaMusica) {
-        if (i >= montada.length && ehPreto(cur)) return;
+      // não há mais slide preto (ajuste desligado ou fim da missa): vai ao fim desta parte e apaga o telão
+      if (i >= montada.length) {
+        if (ehPreto(cur)) return;
         st.idx = fimDaParte; st.remotoDesenho = null; st.modoEspera = false; st.blackout = true;
         atualizarTelaPalco();
-        aviso('Não há slide preto depois desta música, então apaguei o telão. Toque em "Voltar telão" para seguir.');
+        aviso('Não há mais slide preto nesta missa, então apaguei o telão. Toque em "Voltar telão" para seguir.');
         return;
       }
       st.blackout = false; st.modoEspera = false; st.remotoDesenho = null;
@@ -4905,30 +5021,31 @@
       atualizarTelaPalco();
     };
     const rolarCifraPasso = function (dir) {
-      const passo = Math.max(140, Math.round(elCifraCorpo.clientHeight * 0.65));
-      try { elCifraCorpo.scrollBy({ top: dir * passo, behavior: 'smooth' }); }
-      catch (e) { elCifraCorpo.scrollTop += dir * passo; }
+      const pags = Array.from(elCifraCorpo.querySelectorAll('.palco-pag'));
+      let topo = elCifraCorpo.scrollTop + dir * Math.max(140, Math.round(elCifraCorpo.clientHeight * 0.65));
+      if (pags.length > 1) {
+        const base = elCifraCorpo.getBoundingClientRect().top - elCifraCorpo.scrollTop, y = pags.map(function (p) { return Math.max(0, p.getBoundingClientRect().top - base - 16); });
+        const alvo = dir > 0 ? y.find(function (v) { return v > elCifraCorpo.scrollTop + 8; }) : y.filter(function (v) { return v < elCifraCorpo.scrollTop - 8; }).pop();
+        if (alvo != null) topo = alvo;
+      }
+      try { elCifraCorpo.scrollTo({ top: topo, behavior: 'smooth' }); } catch (e) { elCifraCorpo.scrollTop = topo; }
+    };
+    /** falta ler algo antes de passar? Com estrofe acesa, só conta o que falta dela; sem estrofe acesa, a página toda */
+    const faltaLer = function (dir) {
+      const cx = elCifraCorpo.getBoundingClientRect(), acesa = elCifraCorpo.querySelector('.palco-est.ativa');
+      if (acesa) { const r = acesa.getBoundingClientRect(); return dir > 0 ? r.bottom > cx.bottom + 12 : r.top < cx.top - 12; }
+      return dir > 0 ? elCifraCorpo.scrollTop + elCifraCorpo.clientHeight < elCifraCorpo.scrollHeight - 76 : elCifraCorpo.scrollTop > 20;
     };
     const avancarOuRolar = function () {
-      const cur = montada[st.idx];
-      const prox = montada[st.idx + 1] || null;
+      const cur = montada[st.idx], prox = montada[st.idx + 1] || null;
       const fimDaParte = !cur || cur.separador || !prox || prox.parte !== cur.parte;
-      const faltaRolar = elCifraCorpo && (elCifraCorpo.scrollHeight - elCifraCorpo.clientHeight > 24) && (elCifraCorpo.scrollTop + elCifraCorpo.clientHeight < elCifraCorpo.scrollHeight - 20);
-      if (cur && !cur.separador && fimDaParte && faltaRolar && op.colunas !== 2) {
-        rolarCifraPasso(1);
-        return;
-      }
+      if (cur && !cur.separador && fimDaParte && faltaLer(1)) { rolarCifraPasso(1); return; }
       irSlide(st.idx + 1);
     };
     const voltarOuRolar = function () {
-      const cur = montada[st.idx];
-      const ant = montada[st.idx - 1] || null;
+      const cur = montada[st.idx], ant = montada[st.idx - 1] || null;
       const inicioDaParte = !cur || cur.separador || !ant || ant.parte !== cur.parte || ant.separador;
-      const podeSubir = elCifraCorpo && elCifraCorpo.scrollTop > 20;
-      if (cur && !cur.separador && inicioDaParte && podeSubir && op.colunas !== 2) {
-        rolarCifraPasso(-1);
-        return;
-      }
+      if (cur && !cur.separador && inicioDaParte && faltaLer(-1)) { rolarCifraPasso(-1); return; }
       irSlide(st.idx - 1);
     };
     const alternarBlackout = function (forcar) {
@@ -5503,12 +5620,14 @@
       h('div', { class: 'linha-botoes fim' }, h('button', { class: 'bt', type: 'button', onclick: abrirProntoParaMissa }, 'Conferir de novo'), h('button', { class: 'bt primario', type: 'button', onclick: function () { fecharJanela(); } }, 'Fechar'))), { larga: true });
   }
   let redesenharGuiaLit = function () {};
+  let travadaNaTela = false;
   function telaMontar() {
     const m = S.missa;
     const vistaMob = S.mobileMontarVista === 'previa' ? 'previa' : 'roteiro';
     const raiz = h('section', { class: 'montar mob-v-' + vistaMob });
     const vazioBanco = Dados.itens.size === 0;
     const travada = !podeEditarMissa(m);
+    travadaNaTela = travada;
     const visitante = !Dados.usuario;
     const pendente = Dados.usuario && (!Dados.perfil || !Dados.perfil.ativo);
     const deOutroUsuario = !visitante && !pendente && travada && !!m.criadoPor && (!Dados.usuario || m.criadoPor !== Dados.usuario.uid);
@@ -5543,7 +5662,7 @@
       if (c && !travada && tituloEhAutomatico(m) && diferencasLit(m, c).length) {
         aplicarLit(m, c); refletirCabecalhoMissa(m); desenharRoteiro(); desenharTelao();
       }
-      desenharGuiaLit();
+      desenharGuiaLit(); desenharEscalaDaMissa();
       salmoAutomatico(m, true);
     };
     const itensMaisMontar = function () {
@@ -5599,6 +5718,7 @@
                 desenharGuiaLit();
               } });
           }), h('span', { class: 'cor-nome', id: 'cor-nome', 'aria-live': 'polite' }, (CORES.filter(function (c) { return c.k === (m.cor || 'verde'); })[0] || CORES[0]).nome)))),
+      h('div', { id: 'esc-missa' }),
       h('div', { id: 'guia-lit-box' }),
       h('div', { class: 'linha-botoes montar-destaque' },
         !travada ? h('button', { class: 'bt', id: 'bt-auto', type: 'button', title: 'Sugere músicas do banco para as partes vazias, pelo tempo litúrgico e pelo que faz tempo que não se toca', onclick: abrirMontagemAutomatica }, 'Montar automático') : null,
@@ -5691,7 +5811,7 @@
     };
     redesenharGuiaLit = desenharGuiaLit;
     setTimeout(function () {
-      desenharGuiaLit(); desenharRoteiro(); desenharTelao();
+      desenharGuiaLit(); desenharEscalaDaMissa(); desenharRoteiro(); desenharTelao();
       // ao abrir uma missa sua, já salva e ainda por acontecer, completa o Salmo se estiver vazio
       if (!travada && Dados.missas.has(m.id) && m.data >= hojeISO() && Dados.usuario && m.criadoPor === Dados.usuario.uid) salmoAutomatico(m);
     }, 0);
@@ -6274,7 +6394,7 @@
   }
   function abrirMissasAnteriores(filtroInicial) {
     const todas = Array.from(Dados.missas.values()).sort(function (a, b) { return (b.data || '').localeCompare(a.data || '') || (b.atualizado || 0) - (a.atualizado || 0); });
-    const minhas = Dados.usuario ? todas.filter(missaEhMinha) : [];
+    const minhas = Dados.usuario ? todas.filter(function (m) { return missaEhMinha(m) || souDoGrupo(m.grupo); }) : [];
     const fIni = (filtroInicial === 'minhas' || filtroInicial === 'todas') ? filtroInicial : '';
     let filtro = fIni || (Dados.usuario && minhas.length > 0 ? 'minhas' : 'todas');
     const wrap = h('div', null);
@@ -6307,11 +6427,12 @@
       lista.forEach(function (m) {
         const n = Object.keys(m.escolhas || {}).filter(function (k) { return m.escolhas[k] && m.escolhas[k].m === 'item'; }).length;
         const sua = missaEhMinha(m);
-        const podeApagar = podeEditarMissa(m);
+        const podeApagar = podeApagarMissa(m);
         corpo.appendChild(h('div', { class: 'missa-item' + (S.missa && S.missa.id === m.id ? ' atual' : '') },
           h('div', { class: 'missa-info' },
             h('div', { class: 'linha-botoes' },
               h('strong', null, m.titulo || 'Sem título'),
+              !sua && souDoGrupo(m.grupo) ? h('span', { class: 'etiqueta sua' }, 'Do seu grupo') : null,
               sua ? h('span', { class: 'etiqueta sua' }, 'Sua') : (m.criadoPorNome ? h('span', { class: 'etiqueta dono' }, m.criadoPorNome) : null),
               null),
             h('span', null, (m.ministerio ? m.ministerio + ' · ' : '') + dataBR(m.data) + ' · ' + plural(n, 'item do banco', 'itens do banco') + (m.editadoPorNome && m.editadoPorNome !== m.criadoPorNome ? (' · editado por ' + m.editadoPorNome) : ''))),
@@ -6324,7 +6445,7 @@
               delete c.temPin; delete c.pinHash; c.criado = Date.now();
               c.criadoPor = Dados.usuario ? Dados.usuario.uid : '';
               c.criadoPorNome = nomeUsuarioAtual() || '';
-              delete c.atualizado;
+              delete c.atualizado; delete c.grupo; delete c.linha;
               ['salmo', 'aclamacao', 'preces', 'avisos'].forEach(function (k) {
                 if (c.escolhas && c.escolhas[k] && c.escolhas[k].m === 'texto') {
                   if (k === 'aclamacao' && c.escolhas[k].melodiaId) {
@@ -8008,7 +8129,8 @@
                 h('div', { class: 'linha-botoes' },
                   h('strong', null, (u.nome || 'Sem nome') + (ehVoce ? ' (você)' : '')),
                   h('span', { class: 'badge-papel ' + (pend ? 'pendente' : (u.papel || 'musico')) }, pend ? 'Pendente' : ({ admin: 'Administrador', coordenador: 'Coordenador' }[u.papel] || 'Músico'))),
-                h('small', null, u.email || u.uid)),
+                h('small', null, u.email || u.uid),
+                pend ? null : elGruposDoUsuario(u)),
               h('div', { class: 'user-row-ctrl' },
                 pend ? h('button', { class: 'bt mini primario', type: 'button', onclick: async function () {
                   try { await Dados.atualizarUsuario(u.uid, { papel: 'musico', ativo: true }); aviso('Usuário aprovado como Músico!'); }
@@ -8029,7 +8151,8 @@
               abertas ? 'Só a coordenação muda ' + plural(fechadas, 'item', 'itens') + '. ' + (abertas === 1 ? 'Um está aberto' : abertas + ' estão abertos') + ' a todos os músicos aprovados. ' : 'Hoje, tudo o que está no Banco só a coordenação muda. ',
               'O que a coordenação guarda já nasce fechado; o que um músico guarda nasce aberto. ',
               h('button', { class: 'bt mini', type: 'button', id: 'aj-quem-escolher', onclick: async function () { await irPara('banco'); abrirOrganizar(abertas ? 'abertas' : 'todas'); } }, 'Escolher música por música')),
-            h('dt', null, 'Missas'), h('dd', null, 'Só quem montou e a coordenação. Os outros podem ver, usar no Modo Palco e duplicar.'),
+            h('dt', null, 'Missas'), h('dd', null, 'Só quem montou e a coordenação. Os outros podem ver, usar no Modo Palco e duplicar. Um grupo pode abrir as suas missas a todos os seus músicos: Escala → Grupos → Editar.'),
+            h('dt', null, 'Escala e Grupos'), h('dd', null, 'Músicos aprovados veem a escala publicada e os grupos. Só a coordenação muda. Quem não tem conta não vê.'),
             h('dt', null, 'Ajustes e Lixeira'), h('dd', null, 'Só Coordenadores e Administradores.'),
             h('dt', null, 'Contas e papéis'), h('dd', null, 'Só Administradores.'),
             h('dt', null, 'Transmitir para o telão'), h('dd', null, 'Qualquer músico aprovado, uma pessoa por vez em cada sala.'))));
@@ -8361,7 +8484,7 @@
       coletarImgs(Dados.config.avisosSemana.texto);
     }
     for (const id of Object.keys(ids)) { const im = await Dados.imagem(id); if (im && im.b64) imagens[id] = { ext: im.ext, b64: im.b64 }; }
-    const copia = { app: 'slides-da-missa', versao: 1, feitaEm: new Date().toISOString(), itens: Array.from(Dados.itens.values()), missas: Array.from(Dados.missas.values()), config: Dados.config, imagens: imagens };
+    const copia = { app: 'slides-da-missa', versao: 1, feitaEm: new Date().toISOString(), itens: Array.from(Dados.itens.values()), missas: Array.from(Dados.missas.values()), config: Dados.config, imagens: imagens, grupos: Array.from(Dados.grupos.values()), escala: Array.from(Dados.escala.values()) };
     if (entregarArquivo('banco-slides-da-missa-' + hojeISO() + '.json', JSON.stringify(copia))) { gravarLocal('copiaEm', Date.now()); aviso('Cópia baixada. Guarde o arquivo fora deste aparelho.'); if (S.aba === 'ajustes') mostrarAba(); }
   }
   async function restaurarCopia(arq) {
@@ -8389,6 +8512,8 @@
         await Dados.salvarMissa(m);
       }
       if (c.config && !Dados.config) await Dados.salvarConfig(c.config);
+      for (const g of (c.grupos || [])) if (g && g.nome && /^[A-Za-z0-9_-]+$/.test(g.id || '') && !Dados.grupos.has(g.id)) await Dados.salvarGrupo(g);
+      for (const x of (c.escala || [])) if (x && Array.isArray(x.linhas) && /^(padrao|\d{4}-\d{2})$/.test(x.id || '') && !Dados.escala.has(x.id)) await Dados.salvarEscala(x.id, Object.assign({}, x, { atualizado: 0 }));
       aviso(plural(n, 'item restaurado', 'itens restaurados') + '.');
     } catch (e) { aviso(mensagemErro(e) + ' ' + n + ' itens foram restaurados.', 'erro'); }
     mostrarAba();
@@ -8433,7 +8558,10 @@
           h('span', null, 'Muda o tom com um toque, e cada músico põe o próprio capotraste.')),
         h('div', { class: 'bv-item' },
           h('strong', null, 'Modo Palco'),
-          h('span', null, 'Você passa os slides e a cifra de toda a banda acompanha.'))),
+          h('span', null, 'Você passa os slides e a cifra de toda a banda acompanha.')),
+        h('div', { class: 'bv-item' },
+          h('strong', null, 'Escala do mês'),
+          h('span', null, 'Com a conta aprovada, você vê quando o seu grupo toca e monta a missa a partir dali.'))),
       h('div', { class: 'bv-acoes' },
         h('button', { class: 'bt primario bv-bt-main', type: 'button', 'data-foco': true, onclick: function () {
           marcarBoasVindasVisto();
@@ -8506,7 +8634,7 @@
         modo: 'palco', sel: '.palco-cifra', secao: 'Modo Palco',
         titulo: '7. A cifra acompanha o slide',
         texto: 'O trecho que está no telão fica aceso aqui. Nas orações também: a resposta do povo e a fala do padre acendem na hora.',
-        itens: ['"Só cifra" usa a tela inteira.', 'O Capo muda só no seu aparelho.', 'O padre rezou outra Oração Eucarística? Toque no número dela, acima do texto.']
+        itens: ['"A−" e "A+" mudam a letra e "Só cifra" usa a tela inteira.', 'O Capo muda só no seu aparelho.', 'O padre rezou outra Oração Eucarística? Toque no número dela, acima do texto.']
       },
       {
         modo: 'palco', sel: '.palco-ctrl', secao: 'Modo Palco',
@@ -8520,14 +8648,20 @@
         texto: 'Trocar a Oração Eucarística, canto extra, aviso no telão' + (ehMob ? ' e tela escura.' : ', HDMI, pedal e tela escura.'),
         dica: 'Ao terminar a missa, toque em "← Sair" para liberar o projetor. Com o telão ligado, o app confirma antes.'
       },
+      ehUsuarioAprovado() ? {
+        aba: 'escala', sel: '.esc-cab', secao: 'Escala',
+        titulo: '10. Veja quando o seu grupo toca',
+        texto: 'A aba Escala mostra o mês de todos os ministérios. As próximas missas do seu grupo aparecem no alto, com o botão "Montar missa", que já cria a missa com a data, o horário e a celebração.',
+        itens: ehCoordenador() ? ['Em "Grupos", crie os ministérios e associe as pessoas.', 'Em "Escala fixa", diga quem é do 1º domingo, do 2º sábado… "Montar o mês" preenche o resto.', 'Os músicos só veem depois que você toca em "Publicar".'] : ['"Imprimir / PDF" gera o cartaz do mês.', 'Não aparece nada no alto? Peça à coordenação para associar você ao seu grupo.']
+      } : null,
       {
         aba: 'banco', sel: '.banco-top', secao: 'Banco',
-        titulo: '10. As músicas ficam no Banco',
+        titulo: (ehUsuarioAprovado() ? '11' : '10') + '. As músicas ficam no Banco',
         texto: 'Letra dos slides, cifra e partes fixas. "Importar .pptx" traz os slides que você já tem.',
         itens: ehCoordenador() ? ['"Organizar" marca o tempo litúrgico de várias músicas, mostra as que estão sem cifra e define quem pode mudar cada uma.'] : ['Algumas músicas só a coordenação muda. Use nas missas, ou toque em "Duplicar" para ter a sua versão.'],
         dica: 'Ficou com dúvida? Abra a aba ' + (ehMob ? 'Ajuda' : 'Como usar') + ' e procure por uma palavra.'
       }
-    ];
+    ].filter(Boolean);
 
     let idx = 0;
     const bloq = h('div', { class: 'tour-bloqueio', onclick: function (e) { e.stopPropagation(); } });
@@ -8666,7 +8800,7 @@
   /* ── Guia de Bolso (frente e verso, para imprimir) ── */
   function resumoSalasTexto() { return salasTelao().slice(0, 3).map(function (s) { return '#telao/' + s.id; }).join(' · '); }
 
-  function imprimirManualAtualizado(tituloDoc, classeWrap, conteudoEl) {
+  function imprimirManualAtualizado(tituloDoc, classeWrap, conteudoEl, folha) {
     const area = $('#area-impressao'); if (!area) return;
     limpa(area);
     const corK = (S.missa && S.missa.cor) || 'verde';
@@ -8674,8 +8808,10 @@
     area.appendChild(h('div', { class: classeWrap }, conteudoEl));
     const titOrig = document.title;
     document.title = tituloDoc;
+    const pag = folha ? h('style', { id: 'folha-impressao' }, '@media print { @page { size: ' + folha + ' portrait; margin: 0; } html, body { margin: 0 !important; padding: 0 !important; } }') : null;
+    if (pag) document.head.appendChild(pag);
     const restaurar = function () {
-      document.title = titOrig;
+      document.title = titOrig; if (pag) { pag.remove(); limpa(area); }
       window.removeEventListener('afterprint', restaurar);
     };
     window.addEventListener('afterprint', restaurar);
@@ -8745,7 +8881,7 @@
           h('ul', null,
             h('li', null, b('+ em cada linha: '), 'põe uma música ou oração a mais naquele lugar.'),
             h('li', null, b('Mais: '), 'compartilhar com a banda, baixar cifras, copiar o resumo para o grupo, duplicar e ver o repertório.'),
-            h('li', null, b('Avisos: '), 'aceitam imagem 16:9 e podem ser guardados para a semana.')))),
+            h('li', null, b('Escala: '), 'mostra quando o seu grupo toca. "Montar missa" já cria com data, horário e celebração.')))),
 
       h('div', { class: 'bolso-bloco' },
         h('h5', null, 'Teclas do Modo Palco'),
@@ -8772,6 +8908,7 @@
           ['Tocou em Sair (ou Esc) sem querer', 'O app pergunta antes de apagar o telão: "Continuar na missa".'],
           ['O padre puxou um canto fora do roteiro', '"Mais" → "Canto extra", busque a música e projete sem sair do ar.'],
           ['O canto acabou antes do fim da letra', '"Próx. preto" (P).'],
+          ['A letra da cifra está pequena', '"A+" aumenta sem cortar. "Só cifra" (C) dá a tela inteira.'],
           ['Repetir o refrão ou recomeçar o canto', '"Refrão" (F) ou "Início" (I).'],
           ['A página fechou ou o celular desligou', 'Abra o app de novo e toque em "Voltar para o slide".'],
           ['O Wi-Fi caiu ou oscilou', 'NÃO feche a página: o slide é reenviado quando voltar. Se demorar, use o cabo ("Mais" → "HDMI").'],
@@ -8784,7 +8921,7 @@
           h('h5', null, 'Banda'),
           h('ul', null,
             h('li', null, b('Seguir ao vivo: '), 'sem cadastro, pelo link ', b('#missa/…/seguir'), '. A cifra muda junto com o telão.'),
-            h('li', null, b('Só cifra: '), 'tecla ', kb('C'), ' usa a tela inteira. O ', b('Capo'), ' muda só no seu aparelho. No celular, ', b('•••'), ' tem 2 colunas e editar.'),
+            h('li', null, b('Só cifra: '), 'tecla ', kb('C'), ' usa a tela inteira. O ', b('Capo'), ' muda só no seu aparelho. No celular, ', b('•••'), ' tem ouvir e editar.'),
             h('li', null, b('Caderno: '), 'PDF, Word ou .html para o celular, com opção só letra.'))),
         h('div', { class: 'bolso-bloco' },
           h('h5', null, 'Liturgia'),
@@ -8809,9 +8946,9 @@
           h('h5', null, 'Quem pode o quê'),
           h('ul', null,
             h('li', null, b('Visitante: '), 'vê tudo, baixa slides e cifras e segue ao vivo.'),
-            h('li', null, b('Músico aprovado: '), 'monta missas, importa slides e transmite em sala livre.'),
-            h('li', null, b('Coordenador: '), 'muda qualquer música ou missa, os Ajustes e quem pode mudar cada música.'),
-            h('li', null, b('Administrador: '), 'aprova contas e pode assumir o telão.')))),
+            h('li', null, b('Músico aprovado: '), 'vê a escala, monta missas, importa slides e transmite em sala livre.'),
+            h('li', null, b('Coordenador: '), 'monta a escala e os grupos, muda qualquer música ou missa e os Ajustes.'),
+            h('li', null, b('Administrador: '), 'aprova contas, associa pessoas aos grupos e pode assumir o telão.')))),
 
       h('footer', { class: 'bolso-foot' },
         h('span', null, parNm + (parSub ? (' · ' + parSub) : '')),
@@ -9313,12 +9450,57 @@
       {
         a: 'palco', tags: 'banda seguir ao vivo so cifra capo capotraste tom individual',
         p: 'Como o resto da banda acompanha, cada um com o seu capotraste?',
-        r: 'Cada músico abre a missa no próprio aparelho → Modo Palco → "Seguir ao vivo" e, se quiser, "Só cifra" (tecla C) para usar a tela inteira. O Capo, no topo da cifra, muda os acordes só naquele aparelho.\n• No celular e no tablet, 2 colunas, ouvir, editar e voltar ao topo ficam no botão "•••", ao lado de Rolar. A velocidade da rolagem aparece quando ela está ligada.'
+        r: 'Cada músico abre a missa no próprio aparelho → Modo Palco → "Seguir ao vivo" e, se quiser, "Só cifra" (tecla C) para usar a tela inteira. O Capo, no topo da cifra, muda os acordes só naquele aparelho.\n• No celular e no tablet, 2 colunas (com a tela larga ou deitada), ouvir, editar e voltar ao topo ficam no botão "•••", ao lado de Rolar. A velocidade da rolagem aparece quando ela está ligada.'
+      },
+      {
+        a: 'palco', tags: 'letra pequena aumentar cifra cortou cortada linha quebrada duas colunas 2 col tamanho a+ sumiu direita',
+        p: 'Aumentei a letra da cifra. Ela pode cortar ou esconder alguma coisa?',
+        r: 'Não. Com "A+" a linha só quebra quando chega na borda, sempre entre palavras, e o acorde desce junto com a sílaba dele. A estrofe acesa continua na tela.\n• Em "2 col", a música é dividida em páginas do tamanho da tela: leia a coluna da esquerda, depois a da direita. "Próximo" leva à página seguinte. O botão só aparece quando há largura para duas colunas legíveis.\n• Para letras bem grandes, use "Só cifra" (tecla C).'
       },
       {
         a: 'palco', tags: 'pedal mouse pe passar slide tocando violao sozinho',
         p: 'Toco sozinho. Como passar os slides com o pé?',
         r: 'Pedal Bluetooth ou USB que envia setas funciona direto, sem ligar nada. Para usar um mouse no pé, no computador, abra o Modo Palco → "Mais" → "Pedal ou mouse no pé" (tecla M): clique esquerdo avança, direito volta e o do meio apaga o telão. Esc sai.\n• Em cifra longa, ele rola a cifra antes de mudar de música.'
+      },
+      {
+        a: 'escala', tags: 'escala mes quando toco meu grupo proxima missa ministerio ver so as minhas montar missa',
+        p: 'Onde vejo quando o meu grupo toca?',
+        r: 'Na aba Escala. As próximas missas do seu grupo ficam no alto, junto com o dia que é sempre seu (ex.: 1º domingo do mês, 19h).\n• "Montar missa" já cria a missa com a data, o horário, o grupo e a celebração do dia. Se alguém do grupo já montou, o botão vira "Abrir missa".\n• "Só as minhas" esconde as dos outros grupos.\n• Não aparece nada no alto? Peça a um Administrador para associar a sua conta ao grupo.\nA escala e os telefones só aparecem para contas aprovadas.'
+      },
+      {
+        a: 'escala', tags: 'criar grupo ministerio coral associar pessoa usuario membro telefone colar lista novo',
+        p: 'Como criar os grupos de música e associar as pessoas?',
+        r: 'A coordenação abre Escala → Grupos.\n• "Colar lista" cria vários de uma vez: um por linha, com nome; telefone; etiqueta. Só o nome é obrigatório.\n• "Novo grupo" cria um só.\n• Para pôr as pessoas, toque em "Editar" no grupo e escolha em "Associar uma pessoa", ou vá em Ajustes → Usuários e toque em "Associar a um grupo". Só um Administrador vê a lista de contas. Uma pessoa pode estar em mais de um grupo.'
+      },
+      {
+        a: 'escala', tags: 'escala fixa primeiro domingo segundo sabado sempre todo mes padrao quinto domingo rodizio repetir',
+        p: 'Cada grupo tem o seu dia fixo (ex.: todo 1º domingo à noite). Como o app faz isso?',
+        r: 'Em Escala → Grupos → "Escala fixa". Em cada missa de costume, escolha "Sempre" um grupo ou "Muda conforme o dia do mês" e diga quem é do 1º, 2º, 3º, 4º e 5º. Faça uma vez: os próximos meses já nascem preenchidos.\n• Conta pela data: o 1º domingo é o primeiro domingo do mês no calendário, mesmo quando ele aparece no fim da escala do mês anterior.\n• O 5º domingo só existe em alguns meses. Se ficar em "Escolher na hora", o app avisa que falta.\n• Mudar a escala fixa não mexe nos meses já montados.'
+      },
+      {
+        a: 'escala', tags: 'montar mes publicar rascunho trocar grupo horario acrescentar missa festa natal padroeiro coordenacao',
+        p: 'Como montar e publicar a escala do mês?',
+        r: 'A coordenação abre Escala, escolhe o mês e toca em "Montar o mês". O app preenche com a escala fixa e avisa o que falta.\n• Toque no nome para trocar o grupo: a lista mostra o fixo daquele dia, quem não toca há mais tempo e quantas vezes cada um já toca no mês.\n• Toque no horário para mudar o dia, a hora ou a etiqueta, ou para tirar a missa. "+ Acrescentar missa" serve para festas; o app lembra as solenidades da semana.\n• Enquanto for Rascunho, só a coordenação vê. "Publicar para os músicos" mostra a todos. Depois disso, use "Editar": o que mudar aparece na hora.'
+      },
+      {
+        a: 'escala', tags: 'imprimir cartaz pdf a4 a3 telefone mural copiar texto whatsapp frase salmo',
+        p: 'Como imprimir a escala ou mandar no grupo?',
+        r: '"Imprimir / PDF" gera o cartaz do mês em uma folha, A4 ou A3, com o brasão da paróquia. No navegador, escolha "Salvar como PDF" ou a impressora.\n• Os telefones saem só no sábado e no domingo, e dá para desligar antes de imprimir.\n• A frase embaixo do título muda em "Mais" → "Frase do cartaz".\n• "Copiar texto" copia a escala em texto simples, sem telefones, para colar no WhatsApp.'
+      },
+      {
+        a: 'escala', tags: 'domingo dia 1 sumiu semana terca mes anterior nao aparece comeca',
+        p: 'O domingo dia 1º não apareceu na escala do mês. Por quê?',
+        r: 'A escala vai de semana em semana, de terça a domingo, como no cartaz da paróquia. A semana pertence ao mês da terça-feira. Então, se o dia 1º cai no domingo, ele fecha a última semana do mês anterior: use a seta ‹ para vê-lo.'
+      },
+      {
+        a: 'escala', tags: 'todos do grupo podem mudar missa colega editar junto permissao grupo',
+        p: 'Os colegas do meu grupo podem mudar a missa que eu montei?',
+        r: 'Só se a coordenação ligar "Todos do grupo podem mudar as missas do grupo", em Escala → Grupos → Editar. Vem desligado.\n• Ligado, quem é do grupo edita as missas ligadas a ele. Apagar continua só com quem montou e com a coordenação.\n• A missa fica ligada ao grupo quando é criada pela Escala ou quando você toca no horário em "Na escala deste dia", em Montar missa.'
+      },
+      {
+        a: 'escala', tags: 'falta um passo regras firebase firestore publicar permissao nao salva grupos',
+        p: 'A Escala mostra "Falta um passo"',
+        r: 'O Firebase ainda está com as regras antigas e não deixa guardar grupos nem escala. Um Administrador copia o arquivo firestore.rules do GitHub, cola em Firebase Console → Firestore Database → Regras e toca em Publicar. O resto do app continua funcionando enquanto isso.'
       },
       {
         a: 'telao', tags: 'hdmi sem fio diferenca projetor cabo internet tela 2 transmitir',
@@ -9378,17 +9560,17 @@
       {
         a: 'conta', tags: 'conta aprovacao pendente editar travado missa outro',
         p: 'Minha conta está "Aguardando aprovação" ou não consigo editar',
-        r: '• Conta nova: um Administrador aprova uma vez, em Ajustes → Usuários.\n• Missa de outro músico: toque em "Duplicar para mim" para ter a sua versão.\n• Música que "só a coordenação muda": use nas missas à vontade, ou toque em "Duplicar" para ter a sua versão.'
+        r: '• Conta nova: um Administrador aprova uma vez, em Ajustes → Usuários.\n• Missa de outro músico: toque em "Duplicar para mim" para ter a sua versão. Se for do seu grupo, a coordenação pode liberar para todos dele em Escala → Grupos.\n• Música que "só a coordenação muda": use nas missas à vontade, ou toque em "Duplicar" para ter a sua versão.'
       },
       {
         a: 'conta', tags: 'limitar quem muda mexe altera apaga musica oficial permissao travar liberar coordenacao todos',
         p: 'Como limitar quem muda as músicas do Banco?',
-        r: 'Cada item tem uma escolha: "Só a coordenação" ou "Todos os músicos aprovados".\n• O que a coordenação guarda já nasce só para ela. O que um músico guarda nasce aberto a todos.\n• Para mudar um item, abra-o no Banco e veja "Tempos, obs., link e quem muda". Para mudar vários, use Banco → "Organizar" → "Banco inteiro".\n• Missas: só quem montou e a coordenação alteram.\nO resumo de quem pode o quê fica em Ajustes → Usuários.'
+        r: 'Cada item tem uma escolha: "Só a coordenação" ou "Todos os músicos aprovados".\n• O que a coordenação guarda já nasce só para ela. O que um músico guarda nasce aberto a todos.\n• Para mudar um item, abra-o no Banco e veja "Tempos, obs., link e quem muda". Para mudar vários, use Banco → "Organizar" → "Banco inteiro".\n• Missas: só quem montou e a coordenação alteram, a não ser que o grupo tenha sido liberado em Escala → Grupos.\nO resumo de quem pode o quê fica em Ajustes → Usuários.'
       },
       {
         a: 'conta', tags: 'copia seguranca backup restaurar apagou lixeira perdeu baixar json',
         p: 'Apagaram uma música ou uma missa. E a cópia de segurança?',
-        r: 'O que foi apagado fica na Lixeira: a coordenação restaura em Ajustes → Backup e Sistema.\nNo mesmo lugar, "Baixar cópia do banco" guarda tudo em um arquivo. Baixe uma por mês e deixe fora do celular ou do computador da missa. "Restaurar cópia" só acrescenta o que falta, sem apagar nada, e aceita também o arquivo da cópia automática do GitHub.'
+        r: 'O que foi apagado fica na Lixeira: a coordenação restaura em Ajustes → Backup e Sistema.\nNo mesmo lugar, "Baixar cópia do banco" guarda tudo em um arquivo, com os grupos e a escala. Como ele leva telefones, não publique. Baixe uma por mês e deixe fora do celular ou do computador da missa. "Restaurar cópia" só acrescenta o que falta, sem apagar nada, e aceita também o arquivo da cópia automática do GitHub.'
       },
       {
         a: 'conta', tags: 'atualizacao versao antiga cache ctrl shift r celular nao atualizou',
@@ -9420,7 +9602,7 @@
     };
     desenharFaq();
 
-    const faqFiltros = h('div', { class: 'faq-filtros', role: 'group', 'aria-label': 'Assunto' }, [['todas', 'Todas'], ['montar', 'Montar a missa'], ['palco', 'Modo Palco'], ['telao', 'Telão'], ['banco', 'Banco'], ['conta', 'Conta e equipe']].map(function (x) {
+    const faqFiltros = h('div', { class: 'faq-filtros', role: 'group', 'aria-label': 'Assunto' }, [['todas', 'Todas'], ['montar', 'Montar a missa'], ['palco', 'Modo Palco'], ['telao', 'Telão'], ['escala', 'Escala e grupos'], ['banco', 'Banco'], ['conta', 'Conta e equipe']].map(function (x) {
       return h('button', { class: 'bt mini' + (x[0] === faqAss ? ' ativo' : ''), type: 'button', 'aria-pressed': x[0] === faqAss ? 'true' : 'false', onclick: function (e) {
         faqAss = x[0];
         faqFiltros.querySelectorAll('button').forEach(function (b) { const on = b === e.currentTarget; b.classList.toggle('ativo', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
@@ -9458,9 +9640,441 @@
           h('dt', null, '{{REFRAO}} / {{ESTROFES}}'), h('dd', null, 'marcadores opcionais em Melodias de Salmo e Aclamação'))));
   }
 
+  /* ───────────── aba: Escala (escala do mês e grupos de música) ───────────── */
+  const ESC = (typeof EscalaMissa !== 'undefined') ? EscalaMissa : null;
+  const LIN = function (d) { return (d && Array.isArray(d.linhas)) ? d.linhas : []; };
+  function gruposEmOrdem() { return Array.from(Dados.grupos.values()).sort(function (a, b) { return compara(a.nome || '', b.nome || ''); }); }
+  function souDoGrupo(gid) { const g = gid && Dados.grupos.get(gid); return !!(g && Dados.usuario && g.membros && g.membros[Dados.usuario.uid]); }
+  function gruposDaPessoa(uid) { return gruposEmOrdem().filter(function (g) { return g.membros && g.membros[uid]; }); }
+  function nomeNaEscala(l) { const g = l.grupo && Dados.grupos.get(l.grupo); return g ? g.nome : (l.nome || ''); }
+  function minhaLinha(l) { return souDoGrupo(l.grupo); }
+  function linhasPublicadas() { const r = []; Dados.escala.forEach(function (d, k) { if (k !== 'padrao' && (d.publicada || ehCoordenador())) LIN(d).forEach(function (l) { r.push(l); }); }); return r; }
+  function rotuloHorario(l) { return ESC.diaCurto(l.data) + ' ' + ESC.horaBR(l.hora) + (nomeNaEscala(l) ? ' · ' + nomeNaEscala(l) : ''); }
+  /** a missa já montada para esta linha da escala: a ligada a ela ou outra no mesmo dia e horário */
+  function missaDaLinha(l) {
+    const dia = Array.from(Dados.missas.values()).filter(function (m) { return m.data === l.data; }), h = ESC.horaNum(l.hora);
+    return dia.find(function (m) { return m.linha === l.id; }) || dia.find(function (m) { return !m.linha && LIT && LIT.horaDoTexto(m.ministerio) === h; }) || null;
+  }
+  function novaMissaDaEscala(l) {
+    if (S.missaSuja) salvarMissaDepois.agora();
+    const m = novaMissa();
+    m.data = l.data; m.ministerio = rotuloHorario(l); m.linha = l.id; if (l.grupo) m.grupo = l.grupo;
+    S.missa = m; S.missaSuja = false; S.slideSel = 0;
+    const c = litDaMissa(m); if (c) aplicarLit(m, c); else missaMudou();
+    S.aba = 'montar'; empurrarHistorico('#montar', 'aba', { aba: 'montar' });
+    mostrarAba(); window.scrollTo(0, 0); salmoAutomatico(m, true);
+    aviso('Missa de ' + ESC.dataMiuda(l.data) + ' criada, com a celebração do dia. Agora escolha as músicas.');
+  }
+
+  /* gravação do mês: guarda sozinho, meio segundo depois da última mudança */
+  const escalaPendente = {};
+  let txtEscala = '';
+  function marcaEscala(t, ruim) { txtEscala = t; const e = $('#esc-salvo'); if (e) { e.textContent = t; e.classList.toggle('erro', !!ruim); } }
+  const gravarEscalaDepois = adia(async function () {
+    for (const mes of Object.keys(escalaPendente)) {
+      if (escalaPendente[mes] === 'indo') continue;
+      escalaPendente[mes] = 'indo'; marcaEscala('Salvando…');
+      try {
+        await Dados.salvarEscala(mes, Dados.escala.get(mes));
+        if (escalaPendente[mes] === 'indo') { delete escalaPendente[mes]; marcaEscala('Guardado'); } else gravarEscalaDepois();
+      } catch (e) {
+        const conflito = e && e.code === 'CONFLITO_VERSAO';
+        if (conflito) {
+          delete escalaPendente[mes];
+          const s = await Dados.fb.doc('escala/' + mes).get(); if (s.exists) Dados.escala.set(mes, Object.assign({ id: mes }, s.data()));
+          Dados._avisa('escala'); aviso('Outra pessoa mudou esta escala há pouco. A tela já mostra a versão dela: confira e refaça a sua última mudança.', 'erro');
+        } else { escalaPendente[mes] = true; marcaEscala('Ainda não guardado', true); aviso(e && e.code === 'permission-denied' ? TXT_SEM_REGRAS : mensagemErro(e), 'erro'); }
+        return;
+      }
+    }
+  }, 500);
+  window.addEventListener('online', function () { if (Object.keys(escalaPendente).length) gravarEscalaDepois(); });
+  function mudarEscala(mes, fn) {
+    const d = Dados.escala.get(mes) || { id: mes, linhas: [], publicada: false, atualizado: 0 };
+    d.linhas = LIN(d); fn(d); d.linhas.sort(function (a, b) { return (a.data + a.hora).localeCompare(b.data + b.hora); });
+    Dados.escala.set(mes, d); escalaPendente[mes] = true; marcaEscala('Salvando…'); gravarEscalaDepois(); redesenharEscala();
+  }
+  const TXT_SEM_REGRAS = 'O Firebase ainda não conhece os Grupos e a Escala. Um Administrador precisa publicar as regras novas (arquivo firestore.rules, passo a passo no README).';
+
+  let redesenharEscala = function () {};
+  let desenhouEscala = '';
+  function assinaturaEscala() { const d = Dados.escala.get(S.escala.mes); return [S.escala.mes, d ? d.atualizado : 0, LIN(d).length, Dados.escala.size, Dados.escalaSemRegras, Dados.escalaPronta, ehCoordenador()].join('|') + Array.from(Dados.grupos.values()).map(function (g) { return g.id + g.atualizado; }).join(); }
+
+  function telaEscala() {
+    const e = S.escala, raiz = h('section', { class: 'escala' });
+    if (!ehUsuarioAprovado()) {
+      raiz.appendChild(h('div', { class: 'ed-vazio' }, h('h2', null, 'Escala dos Ministérios de Música'),
+        h('p', null, Dados.usuario ? 'A escala aparece aqui assim que um Administrador aprovar a sua conta.' : 'Entre na sua conta para ver a escala do mês e o seu grupo.'),
+        h('div', { class: 'linha-botoes' }, h('button', { class: 'bt primario', type: 'button', onclick: abrirModalConta }, Dados.usuario ? 'Ver minha conta' : 'Entrar'))));
+      return raiz;
+    }
+    const corpo = h('div', { class: 'esc-corpo' }), abas = h('div', { class: 'seg-ctrl', role: 'tablist', 'aria-label': 'Escala e grupos' });
+    [['mes', 'Escala do mês'], ['grupos', 'Grupos']].forEach(function (x) {
+      abas.appendChild(h('button', { type: 'button', role: 'tab', id: 'esc-aba-' + x[0], class: e.vista === x[0] ? 'sel' : '', 'aria-selected': e.vista === x[0] ? 'true' : 'false',
+        onclick: function () { e.vista = x[0]; mostrarAba(); } }, x[1]));
+    });
+    raiz.appendChild(h('header', { class: 'esc-cab' }, h('h2', null, 'Escala dos Ministérios de Música'), abas));
+    raiz.appendChild(corpo);
+    redesenharEscala = function () {
+      if (!raiz.isConnected && corpo.firstChild) return;
+      desenhouEscala = assinaturaEscala();
+      const y = window.scrollY;     // refazer a lista não pode tirar a pessoa do lugar
+      corpo.style.minHeight = corpo.offsetHeight + 'px';
+      const foco = document.activeElement && corpo.contains(document.activeElement) ? document.activeElement.id : '';
+      limpa(corpo);
+      if (Dados.escalaSemRegras) {
+        corpo.appendChild(h('div', { class: 'faixa-trava', role: 'alert', id: 'esc-sem-regras' }, h('div', null, h('strong', null, 'Falta um passo. '), ehAdmin() ? TXT_SEM_REGRAS : 'A coordenação ainda está ligando a escala. Volte daqui a pouco.'),
+          h('button', { class: 'bt mini primario', type: 'button', id: 'esc-de-novo', onclick: function () { Dados.desligarEscala(); Dados.ligarEscala(); setTimeout(function () { redesenharEscala(); }, 900); } }, 'Tentar de novo')));
+        return;
+      }
+      if (e.vista === 'grupos') desenharGrupos(corpo); else desenharMes(corpo);
+      corpo.style.minHeight = '';
+      if (raiz.isConnected && window.scrollY !== y) window.scrollTo(0, y);
+      if (foco) { const n = document.getElementById(foco); if (n) n.focus({ preventScroll: true }); }
+    };
+    redesenharEscala();
+    return raiz;
+  }
+
+  function elLinhaEscala(l, op) {
+    const g = l.grupo && Dados.grupos.get(l.grupo), nome = nomeNaEscala(l), fds = ESC.fimDeSemana(l.data), minha = minhaLinha(l), passou = l.data < hojeISO(), mesVivo = ESC.mesDoDia(l.data) === ESC.mesDoDia(hojeISO());
+    const m = missaDaLinha(l), podeMontar = !passou && !op.edita && (minha || ehCoordenador());
+    return h('div', { class: 'esc-linha' + (fds ? ' fds' : '') + (minha ? ' minha' : '') + (passou && mesVivo && !op.edita ? ' passou' : '') },
+      h('div', { class: 'esc-dia', 'aria-hidden': 'true' }, h('b', null, l.data.slice(8)), h('small', null, ESC.nomeMes(l.data.slice(0, 7)).slice(0, 3))),
+      h('div', { class: 'esc-quem' },
+        h('small', null, (op.edita && fds ? ESC.diaOrdinal(l.data) : ESC.DIAS[ESC.diaDaSemana(l.data)]) + (l.etiqueta ? ' • ' + l.etiqueta : ''), minha && !op.edita && !op.prox ? h('span', { class: 'esc-seu' }, 'Seu grupo') : null),
+        op.edita
+          ? h('button', { type: 'button', class: 'esc-trocar' + (nome ? '' : ' vago'), id: 'esc-g-' + l.id, 'aria-haspopup': 'menu', title: 'Escolher o grupo desta missa', onclick: function (ev) { abrirMais(ev.currentTarget, function () { return opcoesDeGrupo(l); }); } }, h('span', null, nome || 'Escolher grupo'), h('span', { 'aria-hidden': 'true' }, '▾'))
+          : h('strong', { class: nome ? '' : 'vago' }, nome || 'A definir'),
+        fds && g && g.fone && !op.edita && !op.prox ? h('a', { class: 'esc-fone', href: 'tel:' + g.fone.replace(/[^\d+]/g, '') }, g.fone) : null),
+      m && !op.edita ? h('button', { type: 'button', class: 'bt mini quieto', title: m.titulo || 'Missa sem título', onclick: function () { abrirMissa(m); } }, 'Abrir missa')
+        : (podeMontar ? h('button', { type: 'button', class: 'bt mini' + (minha ? ' primario' : ' quieto'), onclick: function () { novaMissaDaEscala(l); } }, 'Montar missa') : null),
+      op.edita ? h('button', { type: 'button', class: 'esc-hora', id: 'esc-h-' + l.id, title: 'Mudar dia, horário ou etiqueta, ou apagar', onclick: function () { abrirLinhaEscala(l); } }, ESC.horaBR(l.hora))
+        : h('span', { class: 'esc-hora' }, ESC.horaBR(l.hora)));
+  }
+
+  /** menu para escolher o grupo: primeiro os que não tocam há mais tempo no mesmo tipo de dia */
+  function opcoesDeGrupo(l) {
+    const mes = S.escala.mes, todas = linhasPublicadas(), fds = ESC.fimDeSemana(l.data), gs = gruposEmOrdem();
+    const mesmas = todas.filter(function (x) { return ESC.fimDeSemana(x.data) === fds && x.id !== l.id; });
+    const ult = ESC.ultimas(mesmas, l.data), noMes = ESC.contar(LIN(Dados.escala.get(mes)).filter(function (x) { return x.id !== l.id; }));
+    const depois = {}; mesmas.forEach(function (x) { if (x.grupo && x.data >= l.data && (!depois[x.grupo] || x.data < depois[x.grupo])) depois[x.grupo] = x.data; });
+    const por = function (g) { mudarEscala(mes, function (d) { const a = d.linhas.find(function (x) { return x.id === l.id; }); if (!a) return; const velho = a.grupo && Dados.grupos.get(a.grupo); if (!a.etiqueta || (velho && a.etiqueta === velho.etiqueta)) a.etiqueta = (g && g.etiqueta) || ''; a.grupo = g ? g.id : ''; a.nome = g ? g.nome : ''; }); };
+    const op = function (g) {
+      const p = [noMes[g.id] ? noMes[g.id] + ' neste mês' : 'nenhuma neste mês'];
+      if (ult[g.id]) p.push('última em ' + ESC.dataMiuda(ult[g.id])); if (depois[g.id]) p.push('já tem ' + ESC.dataMiuda(depois[g.id]));
+      return { nome: g.nome, desc: p.join(' · '), ativo: l.grupo === g.id, fn: function () { por(g); } };
+    };
+    const conhecidos = gs.filter(function (g) { return ult[g.id] && !depois[g.id] && g.id !== l.grupo; }).sort(function (a, b) { return ult[a.id].localeCompare(ult[b.id]); }).slice(0, 3);
+    const fixo = Dados.grupos.get(ESC.grupoFixo(escalaFixa(), l.data, l.hora));
+    return [].concat(fixo && fixo.id !== l.grupo ? [{ grupo: 'Fixo do ' + ESC.diaOrdinal(l.data) }, op(fixo)] : [], gs.length > 4 && conhecidos.length ? [{ grupo: 'Há mais tempo sem tocar' }].concat(conhecidos.map(op)) : [], gs.length ? [{ grupo: 'Todos os grupos' }] : [], gs.map(op),
+      [{ grupo: 'Outros' }, l.grupo || l.nome ? { nome: 'Deixar sem grupo', fn: function () { por(null); } } : null, { nome: 'Escrever outro nome', desc: 'Para um convidado que não é um grupo', fn: function () { abrirLinhaEscala(l, true); } }, { nome: 'Novo grupo', fn: function () { abrirGrupo(null); } }]);
+  }
+
+  function abrirLinhaEscala(l, foco) {
+    const nova = !l, mes = S.escala.mes, ss = ESC.semanas(mes);
+    const est = Object.assign(ESC.novaLinha(ss[0].ter, '18:00'), l || {});
+    const inData = h('input', { type: 'date', id: 'el-data', value: est.data, min: ss[0].seg, max: ss[ss.length - 1].dom }), inHora = h('input', { type: 'time', id: 'el-hora', value: est.hora });
+    const inEtq = h('input', { type: 'text', id: 'el-etq', maxlength: '24', value: est.etiqueta || '', placeholder: 'Ex.: Jovens, Padroeiro' }), inNome = h('input', { type: 'text', id: 'el-nome', maxlength: '60', value: est.nome || '', placeholder: 'Ex.: Coral convidado', 'data-foco': foco ? true : null });
+    const sel = h('select', { id: 'el-grupo', onchange: function () { cNome.hidden = !!sel.value; } }, h('option', { value: '' }, 'Sem grupo (ou outro nome)'), gruposEmOrdem().map(function (g) { return h('option', { value: g.id, selected: !foco && g.id === est.grupo }, g.nome); }));
+    const cNome = h('label', { class: 'campo' }, h('span', null, 'Nome que aparece na escala'), inNome); cNome.hidden = !!sel.value;
+    const erro = h('p', { class: 'erro', role: 'alert' });
+    abrirJanela(nova ? 'Acrescentar missa' : 'Missa de ' + ESC.dataMiuda(est.data), h('div', { class: 'esc-form' },
+      h('div', { class: 'esc-form-2' }, h('label', { class: 'campo' }, h('span', null, 'Dia'), inData), h('label', { class: 'campo' }, h('span', null, 'Horário'), inHora)),
+      h('label', { class: 'campo' }, h('span', null, 'Grupo'), sel), cNome,
+      h('label', { class: 'campo' }, h('span', null, 'Etiqueta (opcional)'), inEtq), erro,
+      h('div', { class: 'linha-botoes fim' },
+        nova ? null : h('button', { class: 'bt quieto perigo', type: 'button', id: 'el-apagar', style: 'margin-right:auto', onclick: function () { fecharJanela(); mudarEscala(mes, function (d) { d.linhas = d.linhas.filter(function (x) { return x.id !== est.id; }); }); aviso('Missa tirada da escala.'); } }, 'Tirar da escala'),
+        h('button', { class: 'bt', type: 'button', onclick: function () { fecharJanela(); } }, 'Cancelar'),
+        h('button', { class: 'bt primario', type: 'button', id: 'el-ok', onclick: function () {
+          if (!inData.value || !inHora.value) { erro.textContent = 'Preencha o dia e o horário.'; return; }
+          if (ESC.mesDoDia(inData.value) !== mes) { erro.textContent = 'Esse dia fica na escala de ' + ESC.tituloMes(ESC.mesDoDia(inData.value)) + '. Mude o mês no alto da tela e acrescente lá.'; return; }
+          const g = sel.value && Dados.grupos.get(sel.value);
+          Object.assign(est, { data: inData.value, hora: inHora.value, grupo: sel.value, nome: g ? g.nome : inNome.value.trim(), etiqueta: inEtq.value.trim() || ((g && nova && g.etiqueta) || '') });
+          fecharJanela();
+          mudarEscala(mes, function (d) { d.linhas = d.linhas.filter(function (x) { return x.id !== est.id; }).concat([est]); });
+        } }, nova ? 'Acrescentar' : 'Guardar')))); 
+  }
+
+  function desenharMes(corpo) {
+    const e = S.escala, d = Dados.escala.get(e.mes), linhas = LIN(d), coord = ehCoordenador(), visivel = !!d && (d.publicada || coord), hoje = hojeISO();
+    const edita = coord && !!d && (!d.publicada || e.editar), tenho = Dados.usuario ? gruposDaPessoa(Dados.usuario.uid) : [];
+    const ir = function (n) { if (!Object.keys(escalaPendente).length) txtEscala = ''; e.mes = ESC.mesMais(e.mes, n); e.editar = false; redesenharEscala(); }, atual = ESC.mesDoDia(hoje);
+
+    if (tenho.length) {
+      const prox = linhasPublicadas().filter(function (l) { return l.data >= hoje && minhaLinha(l); }).sort(function (a, b) { return (a.data + a.hora).localeCompare(b.data + b.hora); }).slice(0, 3);
+      corpo.appendChild(h('div', { class: 'esc-prox', id: 'esc-prox' }, h('h3', null, 'Próximas do seu grupo'),
+        tenho.some(function (g) { return ESC.fixosDoGrupo(escalaFixa(), g.id).length; }) ? h('p', { class: 'apagado', id: 'esc-meu-fixo' }, 'Fixo: ' + tenho.map(function (g) { const x = ESC.fixosDoGrupo(escalaFixa(), g.id).join('; '); return x && (tenho.length > 1 ? g.nome + ', ' : '') + x; }).filter(Boolean).join('; ') + '.') : null,
+        prox.length ? h('div', { class: 'esc-prox-lista' }, prox.map(function (l) { return elLinhaEscala(l, { prox: true }); })) : h('p', { class: 'apagado' }, 'Nenhuma missa marcada para ' + tenho.map(function (g) { return g.nome; }).join(' e ') + ' por enquanto.')));
+    }
+
+    const vazia = !linhas.length;
+    corpo.appendChild(h('div', { class: 'esc-barra' },
+      h('div', { class: 'esc-mes' },
+        h('button', { class: 'bt quieto', type: 'button', id: 'esc-ant', 'aria-label': 'Mês anterior', onclick: function () { ir(-1); } }, '‹'),
+        h('strong', { id: 'esc-mes-nome', 'aria-live': 'polite' }, ESC.tituloMes(e.mes)),
+        h('button', { class: 'bt quieto', type: 'button', id: 'esc-prox-mes', 'aria-label': 'Próximo mês', onclick: function () { ir(1); } }, '›'),
+        e.mes !== atual ? h('button', { class: 'bt mini quieto', type: 'button', onclick: function () { e.mes = atual; e.editar = false; redesenharEscala(); } }, 'Mês atual') : null),
+      visivel && !vazia ? h('div', { class: 'linha-botoes' },
+        coord ? h('button', { class: 'bt' + (d.publicada ? '' : ' primario'), type: 'button', id: 'esc-publicar', onclick: function () { publicar(!d.publicada); } }, d.publicada ? 'Voltar para rascunho' : 'Publicar para os músicos') : null,
+        coord && d.publicada ? h('button', { class: 'bt' + (edita ? ' primario' : ''), type: 'button', id: 'esc-editar', onclick: function () { e.editar = !e.editar; redesenharEscala(); } }, edita ? 'Concluir' : 'Editar') : null,
+        h('button', { class: 'bt', type: 'button', id: 'esc-imprimir', onclick: function () { abrirCartazEscala(e.mes); } }, 'Imprimir / PDF'),
+        h('button', { class: 'bt', type: 'button', id: 'esc-copiar', onclick: function () { copiarTexto(ESC.texto(e.mes, linhas, nomeNaEscala), 'Escala do mês'); } }, 'Copiar texto'),
+        tenho.length ? h('button', { class: 'bt' + (e.so ? ' primario' : ''), type: 'button', id: 'esc-so', 'aria-pressed': e.so ? 'true' : 'false', onclick: function () { e.so = !e.so; redesenharEscala(); } }, 'Só as minhas') : null,
+        coord ? botaoMais('esc-mais', function () { return [
+          { nome: 'Escala fixa', desc: 'Quem é do 1º domingo, do 2º sábado…', fn: function () { abrirEscalaFixa(''); } },
+          { nome: 'Montar o mês de novo', desc: 'Com a escala fixa, do começo', fn: function () { abrirEscalaFixa(e.mes); } },
+          { nome: 'Frase do cartaz', desc: 'A que aparece embaixo do título', fn: abrirFraseCartaz },
+          { nome: 'Apagar esta escala', desc: ESC.tituloMes(e.mes), fn: async function () { if (await confirmar('Apagar a escala', 'Apagar toda a escala de ' + ESC.tituloMes(e.mes) + '? As missas já montadas continuam guardadas.', 'Apagar', true)) { try { await Dados.apagarEscala(e.mes); e.editar = false; redesenharEscala(); aviso('Escala apagada.'); } catch (er) { aviso(mensagemErro(er), 'erro'); } } } }
+        ]; }, 'Escala fixa, montar de novo, frase do cartaz e apagar') : null) : null));
+    const publicar = async function (sim) {
+      const pend = ESC.pendencias(linhas, nomeNaEscala);
+      if (sim && pend.length && !(await confirmar('Publicar assim mesmo?', 'Confira antes: ' + pend.join('; ') + '.', 'Publicar assim mesmo', false, 'Voltar e corrigir'))) return;
+      mudarEscala(e.mes, function (x) { x.publicada = sim; }); e.editar = false; redesenharEscala();
+      aviso(sim ? 'Escala publicada: os músicos aprovados já podem ver.' : 'A escala voltou a ser rascunho: só a coordenação vê.');
+    };
+
+    if (!visivel || vazia) {
+      corpo.appendChild(h('div', { class: 'esc-vazia', id: 'esc-vazia' },
+        h('p', null, !Dados.escalaPronta ? 'Abrindo a escala…' : (coord ? 'A escala de ' + ESC.tituloMes(e.mes) + ' ainda não foi montada.' : 'A escala de ' + ESC.tituloMes(e.mes) + ' ainda não foi publicada pela coordenação.')),
+        coord && Dados.escalaPronta ? h('div', { class: 'linha-botoes' },
+          h('button', { class: 'bt primario', type: 'button', id: 'esc-montar', onclick: function () { abrirEscalaFixa(e.mes); } }, 'Montar o mês'),
+          Dados.grupos.size ? null : h('button', { class: 'bt', type: 'button', onclick: function () { e.vista = 'grupos'; mostrarAba(); } }, 'Criar os grupos primeiro')) : null));
+      return;
+    }
+    if (coord) {
+      const pend = ESC.pendencias(linhas, nomeNaEscala);
+      corpo.appendChild(h('p', { class: 'esc-estado' }, h('span', { class: 'esc-selo' + (d.publicada ? ' pub' : ''), id: 'esc-selo' }, d.publicada ? 'Publicada' : 'Rascunho'),
+        h('span', { id: 'esc-pend' }, pend.length ? 'Falta ver: ' + pend.join('; ') + '.' : (d.publicada ? 'Os músicos já veem esta escala.' + (edita ? ' O que você mudar aparece para eles na hora.' : '') : 'Tudo preenchido. Só a coordenação vê até você publicar.')),
+        h('span', { class: 'salvo', id: 'esc-salvo', 'aria-live': 'polite' }, txtEscala)));
+    }
+    const grade = h('div', { class: 'esc-grade' }); let mostrou = 0;
+    ESC.semanas(e.mes).forEach(function (s) {
+      let ls = ESC.linhasDaSemana(linhas, s); if (e.so && tenho.length && !edita) ls = ls.filter(minhaLinha);
+      if (!ls.length && !edita) return; mostrou += ls.length;
+      const festas = [];
+      if (edita && LIT) for (let x = s.seg; x < s.dom; x = ESC.mais(x, 1)) { const c = LIT.celebracao(x); if (c && (c.solene || c.preceito)) festas.push(ESC.dataMiuda(x) + ' ' + c.titulo); }
+      grade.appendChild(h('section', { class: 'esc-semana' + (hoje >= s.seg && hoje <= s.dom ? ' atual' : '') },
+        h('header', null, h('h3', null, s.n + 'ª Semana'), h('span', null, ESC.periodo(s, ls))),
+        festas.length ? h('p', { class: 'esc-festa' }, 'Nesta semana: ' + festas.join('; ') + '.') : null,
+        ls.map(function (l) { return elLinhaEscala(l, { edita: edita }); }),
+        edita ? h('button', { class: 'esc-add', type: 'button', onclick: function () { abrirLinhaNaSemana(s); } }, '+ Acrescentar missa') : null));
+    });
+    if (!mostrou && e.so) grade.appendChild(h('p', { class: 'vazio' }, 'O seu grupo não está nesta escala.'));
+    corpo.appendChild(grade);
+  }
+  function abrirLinhaNaSemana(s) { abrirLinhaEscala(null); const i = $('#el-data'); if (i) i.value = s.ter; }
+
+  async function copiarTexto(txt, titulo) {
+    try { await navigator.clipboard.writeText(txt); aviso('Copiado. É só colar no grupo.'); }
+    catch (e) { const ta = h('textarea', { class: 'copia', rows: '16', readonly: true, 'data-foco': true }); ta.value = txt; abrirJanela(titulo, h('div', null, h('p', null, 'Selecione o texto e copie:'), ta)); setTimeout(function () { ta.select(); }, 60); }
+  }
+
+  function escalaFixa() { const p = Dados.escala.get('padrao'); return p && Array.isArray(p.linhas) && p.linhas.length ? p.linhas : ESC.PADRAO; }
+  /** A escala fixa: quem toca em cada dia da semana, sempre ou no 1º, 2º, 3º… do mês. Com um mês, também monta. */
+  function abrirEscalaFixa(mes) {
+    const guard = Dados.escala.get('padrao'), tem = mes ? LIN(Dados.escala.get(mes)).length : 0, DS = [1, 2, 3, 4, 5, 6, 0];
+    const pad = JSON.parse(JSON.stringify(escalaFixa())), tab = h('div', { class: 'esc-padrao' });
+    const selG = function (rot, valor, vazio, fn, semana) {
+      return h('select', { 'aria-label': rot, onchange: function (ev) { fn(ev.target.value); } }, h('option', { value: '' }, vazio), semana ? h('option', { value: '*', selected: valor === '*' }, 'Muda conforme o dia do mês') : null,
+        gruposEmOrdem().map(function (g) { return h('option', { value: g.id, selected: valor === g.id }, (semana ? 'Sempre ' : '') + g.nome); }));
+    };
+    const desenhar = function () {
+      limpa(tab); pad.sort(function (a, b) { return ((a.dia + 6) % 7 - (b.dia + 6) % 7) || a.hora.localeCompare(b.hora); });
+      pad.forEach(function (p, i) {
+        const nome = ESC.DIAS[p.dia], o = p.dia > 0 && p.dia < 6 ? 'ª' : 'º';
+        tab.appendChild(h('div', { class: 'esc-padrao-linha' },
+          h('select', { 'aria-label': 'Dia da semana', onchange: function (ev) { p.dia = +ev.target.value; desenhar(); } }, DS.map(function (k) { return h('option', { value: String(k), selected: p.dia === k }, ESC.DIAS[k]); })),
+          h('input', { type: 'time', 'aria-label': 'Horário', value: p.hora, onchange: function (ev) { if (ev.target.value) p.hora = ev.target.value; } }),
+          selG('Grupo de ' + nome + ' ' + ESC.horaBR(p.hora), p.por ? '*' : p.grupo, 'Escolher na hora', function (v) { if (v === '*') { p.por = p.por || ['', '', '', '', '']; p.grupo = ''; } else { delete p.por; p.grupo = v; } desenhar(); }, true),
+          h('button', { class: 'bt mini quieto', type: 'button', 'aria-label': 'Tirar ' + nome + ' ' + ESC.horaBR(p.hora), onclick: function () { pad.splice(i, 1); desenhar(); } }, '×'),
+          p.por ? h('div', { class: 'esc-ordinais' }, p.por.map(function (g, n) {
+            return h('label', null, h('span', null, (n + 1) + o + ' ' + nome.split('-')[0].toLowerCase()), selG((n + 1) + o + ' ' + nome + ' ' + ESC.horaBR(p.hora), g, 'Escolher na hora', function (v) { p.por[n] = v; }));
+          })) : null));
+      });
+    };
+    desenhar();
+    const guardar = async function () {
+      const novo = Object.assign({ frase: '', atualizado: 0 }, guard || {}, { linhas: pad });
+      if (JSON.stringify((guard || {}).linhas) === JSON.stringify(pad)) return true;
+      try { await Dados.salvarEscala('padrao', novo); const s = Dados.escala.get('padrao'); if (s) s.linhas = pad; return true; }
+      catch (e) { aviso(e && e.code === 'permission-denied' ? TXT_SEM_REGRAS : mensagemErro(e), 'erro'); return false; }
+    };
+    abrirJanela(mes ? 'Montar ' + ESC.tituloMes(mes) : 'Escala fixa', h('div', { class: 'esc-form' },
+      h('p', null, 'Quem toca em cada missa de costume. Onde o grupo muda, diga quem é do 1º, do 2º, do 3º… daquele dia no mês. ', mes ? 'O app guarda e monta o mês com isto; depois você só acerta as exceções.' : 'Vale para os próximos meses que você montar. Os que já estão montados não mudam.'),
+      Dados.grupos.size ? null : h('p', { class: 'nota' }, 'Ainda não há grupos. Crie-os em Escala → Grupos para poder escolher aqui.'), tab,
+      h('div', { class: 'linha-botoes fim' },
+        h('button', { class: 'bt quieto', type: 'button', style: 'margin-right:auto', onclick: function () { pad.push({ dia: 0, hora: '08:00', grupo: '' }); desenhar(); } }, '+ Outro horário'),
+        h('button', { class: 'bt primario', type: 'button', id: 'em-ok', 'data-foco': true, onclick: async function () {
+          if (!(await guardar())) return;
+          if (!mes) { fecharJanela(); redesenharEscala(); aviso('Escala fixa guardada.'); return; }
+          if (tem && !(await confirmar('Trocar a escala?', ESC.tituloMes(mes) + ' já tem ' + plural(tem, 'missa', 'missas') + ' na escala. Montar de novo apaga o que está lá.', 'Montar de novo', true))) return;
+          fecharJanela(); S.escala.editar = true;
+          mudarEscala(mes, function (d) {
+            d.linhas = ESC.montarPelaFixa(mes, pad); d.publicada = false;
+            d.linhas.forEach(function (l) { const g = l.grupo && Dados.grupos.get(l.grupo); if (g) { l.nome = g.nome; l.etiqueta = g.etiqueta || ''; } else l.grupo = ''; });
+          });
+        } }, mes ? 'Guardar e montar o mês' : 'Guardar'))), { larga: true });
+  }
+  function fraseDoCartaz() { const p = Dados.escala.get('padrao'); return (p && p.frase) || ESC.FRASE; }
+  function abrirFraseCartaz() {
+    const ta = h('textarea', { rows: '3', maxlength: '160', id: 'ef-frase', 'data-foco': true }); ta.value = fraseDoCartaz();
+    abrirJanela('Frase do cartaz', h('div', { class: 'esc-form' }, h('label', { class: 'campo' }, h('span', null, 'Aparece embaixo do título, em todos os meses'), ta),
+      h('div', { class: 'linha-botoes fim' }, h('button', { class: 'bt primario', type: 'button', onclick: async function () {
+        const p = Dados.escala.get('padrao') || { id: 'padrao', linhas: [], atualizado: 0 };
+        try { p.frase = ta.value.trim(); await Dados.salvarEscala('padrao', p); Dados.escala.get('padrao').frase = p.frase; fecharJanela(); aviso('Frase guardada.'); } catch (e) { aviso(mensagemErro(e), 'erro'); }
+      } }, 'Guardar'))));
+  }
+
+  /* o cartaz: tudo em "em", para sair igual em A4 e A3 (1em = 10pt no A4) */
+  function elCartazEscala(mes, op) {
+    const d = Dados.escala.get(mes), linhas = LIN(d), pq = paroquia(), ss = ESC.semanas(mes).map(function (s) { return { s: s, ls: ESC.linhasDaSemana(linhas, s) }; }).filter(function (x) { return x.ls.length; });
+    const pares = []; for (let i = 0; i < ss.length; i += 2) pares.push(Math.max(ss[i].ls.length, ss[i + 1] ? ss[i + 1].ls.length : 0));
+    // altura de cada linha: o que sobra da folha dividido pelas linhas das semanas empilhadas
+    const cabS = pares.length > 2 ? 2.9 : 3.7, alt = Math.min(4.2, (66.4 - pares.length * (cabS + 1)) / Math.max(1, pares.reduce(function (a, b) { return a + b; }, 0)));
+    return h('div', { class: 'cartaz' + (alt < 3.2 ? ' justo' : '') + (alt < 2.4 ? ' minimo' : ''), style: '--lh:' + alt.toFixed(3) + ';--cs:' + cabS },
+      h('div', { class: 'cz-moldura' },
+        h('header', { class: 'cz-cab' }, brasaoAtualSrc() ? h('img', { src: brasaoAtualSrc(), alt: '' }) : h('i'),
+          h('div', null, h('span', { class: 'cz-par' }, pq.nome || PAROQUIA_PADRAO.nome), h('h1', null, 'Escala dos Ministérios de Música'), h('strong', null, ESC.tituloMes(mes))),
+          h('span', { class: 'cz-cruz', 'aria-hidden': 'true' })),
+        h('p', { class: 'cz-frase' }, fraseDoCartaz()),
+        h('div', { class: 'cz-grade' }, ss.map(function (x, i) {
+          return h('section', { class: 'cz-semana' + (ss.length % 2 && i === ss.length - 1 ? ' so' : '') },
+            h('header', null, h('b', null, x.s.n + 'ª Semana'), h('span', null, ESC.periodo(x.s, x.ls, true))),
+            x.ls.map(function (l) {
+              const g = l.grupo && Dados.grupos.get(l.grupo), fds = ESC.fimDeSemana(l.data);
+              return h('div', { class: 'cz-linha' + (fds ? ' fds' : '') },
+                h('div', { class: 'cz-dia' }, h('b', null, l.data.slice(8)), h('small', null, ESC.nomeMes(l.data.slice(0, 7)).slice(0, 3))),
+                h('div', { class: 'cz-quem' }, h('small', null, ESC.DIAS[ESC.diaDaSemana(l.data)] + (l.etiqueta ? ' • ' + l.etiqueta : '')), h('strong', { style: nomeNaEscala(l).length > 27 ? 'font-size:' + Math.max(.48, 27 / nomeNaEscala(l).length * (alt < 3.2 ? .92 : 1)).toFixed(3) + 'em' : null }, nomeNaEscala(l) || 'A definir'),
+                  op.fone && fds && g && g.fone ? h('span', null, g.fone) : null),
+                h('span', { class: 'cz-hora' }, ESC.horaBR(l.hora)));
+            }));
+        })),
+        h('footer', { class: 'cz-pe' }, (pq.nome || PAROQUIA_PADRAO.nome) + (pq.subtitulo ? ' • ' + pq.subtitulo.split('·')[0].trim().replace(/\/[A-Z]{2}$/, '') : ''))));
+  }
+  function abrirCartazEscala(mes) {
+    const op = Object.assign({ tam: 'A4', fone: true }, lerLocal('cartazOp', null) || {}), prev = h('div', { class: 'cz-previa', id: 'cz-previa' });
+    const desenhar = function () { gravarLocal('cartazOp', op); limpa(prev).appendChild(elCartazEscala(mes, op)); const f = function () { prev.style.fontSize = (prev.clientWidth / 59.53) + 'px'; }; f(); setTimeout(f, 60); };
+    const opcao = function (tam) { return h('option', { value: tam, selected: op.tam === tam }, tam === 'A4' ? 'Folha A4 (comum)' : 'Folha A3 (cartaz)'); };
+    abrirJanela('Imprimir escala de ' + ESC.tituloMes(mes), h('div', { class: 'esc-form' },
+      h('div', { class: 'linha-botoes' },
+        h('select', { id: 'cz-tam', 'aria-label': 'Tamanho da folha', onchange: function (ev) { op.tam = ev.target.value; desenhar(); } }, opcao('A4'), opcao('A3')),
+        h('label', { class: 'cz-check' }, h('input', { type: 'checkbox', id: 'cz-fone', checked: op.fone, onchange: function (ev) { op.fone = ev.target.checked; desenhar(); } }), 'Telefone no sábado e no domingo'),
+        h('button', { class: 'bt primario', type: 'button', id: 'cz-imprimir', 'data-foco': true, onclick: function () { imprimirManualAtualizado('Escala dos Ministerios de Musica - ' + ESC.tituloMes(mes), 'imp-cartaz ' + op.tam.toLowerCase(), elCartazEscala(mes, op), op.tam); } }, 'Imprimir / Salvar PDF')),
+      h('p', { class: 'apagado' }, op.fone ? 'O cartaz leva telefones: pense em onde ele vai ficar exposto.' : ''), prev), { larga: true });
+    desenhar();
+  }
+
+  /* ── Grupos ── */
+  function desenharGrupos(corpo) {
+    const coord = ehCoordenador(), gs = gruposEmOrdem(), mes = ESC.mesDoDia(hojeISO()), conta = ESC.contar(LIN(Dados.escala.get(mes)));
+    corpo.appendChild(h('div', { class: 'esc-barra' }, h('p', { class: 'apagado' }, coord ? 'Crie os grupos, associe as pessoas e use-os na escala. O telefone só aparece para contas aprovadas e no cartaz impresso.' : 'Os ministérios de música da paróquia.'),
+      coord ? h('div', { class: 'linha-botoes' }, h('button', { class: 'bt primario', type: 'button', id: 'gr-novo', onclick: function () { abrirGrupo(null); } }, 'Novo grupo'), h('button', { class: 'bt', type: 'button', id: 'gr-colar', onclick: abrirColarGrupos }, 'Colar lista'), gs.length ? h('button', { class: 'bt', type: 'button', id: 'gr-fixa', onclick: function () { abrirEscalaFixa(''); } }, 'Escala fixa') : null) : null));
+    if (!gs.length) { corpo.appendChild(h('div', { class: 'esc-vazia' }, h('p', null, coord ? 'Nenhum grupo ainda. Use "Colar lista" para criar todos de uma vez, um por linha.' : 'Nenhum grupo cadastrado ainda.'))); return; }
+    corpo.appendChild(h('div', { class: 'gr-lista' }, gs.map(function (g) {
+      const pes = Object.keys(g.membros || {}).map(function (u) { return nomeDoMembro(g, u); }).sort(compara), meu = souDoGrupo(g.id);
+      return h('article', { class: 'gr-card' + (meu ? ' minha' : ''), 'data-g': g.id },
+        h('div', { class: 'gr-topo' }, h('strong', null, g.nome), g.etiqueta ? h('span', { class: 'etiqueta' }, g.etiqueta) : null, meu ? h('span', { class: 'etiqueta sua' }, 'Seu grupo') : null),
+        g.contato || g.fone ? h('p', null, g.contato ? g.contato + (g.fone ? ' · ' : '') : '', g.fone ? h('a', { href: 'tel:' + g.fone.replace(/[^\d+]/g, '') }, g.fone) : null) : null,
+        ESC.fixosDoGrupo(escalaFixa(), g.id).length ? h('p', { class: 'gr-fixo' }, 'Fixo: ' + ESC.fixosDoGrupo(escalaFixa(), g.id).join('; ')) : null,
+        h('p', { class: 'apagado' }, pes.length ? pes.join(', ') : 'Nenhuma conta associada', ' · ' + (conta[g.id] ? plural(conta[g.id], 'missa', 'missas') : 'nenhuma missa') + ' em ' + ESC.nomeMes(mes)),
+        coord ? h('button', { class: 'bt mini', type: 'button', onclick: function () { abrirGrupo(g); } }, 'Editar') : null);
+    })));
+  }
+  function nomeDoMembro(g, uid) { const u = Dados.usuarios.get(uid); return (u && u.nome) || (g.membros && typeof g.membros[uid] === 'string' && g.membros[uid]) || 'Conta sem nome'; }
+  function idDeGrupo() { return novoId('g'); }
+
+  function abrirGrupo(g) {
+    const novo = !g, est = g ? JSON.parse(JSON.stringify(g)) : { id: idDeGrupo(), nome: '', etiqueta: '', contato: '', fone: '', membros: {}, editaJunto: false };
+    est.membros = est.membros || {};
+    const c = function (id, rot, chave, x) { return h('label', { class: 'campo' }, h('span', null, rot), h('input', Object.assign({ type: 'text', id: id, value: est[chave] || '', oninput: function (e) { est[chave] = e.target.value; } }, x || {}))); };
+    const boxM = h('div', { class: 'gr-membros', id: 'gr-membros' }), erro = h('p', { class: 'erro', role: 'alert' });
+    const membros = function () {
+      limpa(boxM);
+      const ids = Object.keys(est.membros).sort(function (a, b) { return compara(nomeDoMembro(est, a), nomeDoMembro(est, b)); });
+      boxM.appendChild(h('div', { class: 'gr-chips' }, ids.length ? ids.map(function (u) { return h('span', { class: 'gr-chip' }, nomeDoMembro(est, u), h('button', { type: 'button', 'aria-label': 'Tirar ' + nomeDoMembro(est, u), onclick: function () { delete est.membros[u]; membros(); } }, '×')); }) : h('span', { class: 'apagado' }, 'Ninguém associado ainda.')));
+      const livres = Array.from(Dados.usuarios.values()).filter(function (u) { return u.ativo && u.papel !== 'pendente' && !est.membros[u.uid]; }).sort(function (a, b) { return compara(a.nome || a.email || '', b.nome || b.email || ''); });
+      if (!ehAdmin()) boxM.appendChild(h('p', { class: 'nota' }, 'Só um Administrador vê a lista de contas. Peça para ele associar as pessoas aqui ou em Ajustes → Usuários.'));
+      else if (livres.length) boxM.appendChild(h('select', { id: 'gr-add', 'aria-label': 'Associar uma pessoa', onchange: function (e) { const u = Dados.usuarios.get(e.target.value); if (u) { est.membros[u.uid] = u.nome || u.email || 'Músico'; membros(); } } }, h('option', { value: '' }, 'Associar uma pessoa…'), livres.map(function (u) { return h('option', { value: u.uid }, (u.nome || 'Sem nome') + (u.email ? ' · ' + u.email : '')); })));
+      else boxM.appendChild(h('p', { class: 'nota' }, ids.length ? 'Todas as contas aprovadas já estão neste grupo.' : 'Quando alguém criar conta e for aprovado, aparece aqui para associar.'));
+    };
+    membros();
+    abrirJanela(novo ? 'Novo grupo' : g.nome, h('div', { class: 'esc-form' },
+      c('gr-nome', 'Nome (como aparece na escala)', 'nome', { maxlength: '60', placeholder: 'Ex.: Coral da Matriz', 'data-foco': novo ? true : null }),
+      h('div', { class: 'esc-form-2' }, c('gr-contato', 'Responsável (opcional)', 'contato', { maxlength: '60' }), c('gr-fone', 'Telefone (opcional)', 'fone', { inputmode: 'tel', maxlength: '24', placeholder: '(41) 9 9999-9999' })),
+      c('gr-etq', 'Etiqueta (opcional)', 'etiqueta', { maxlength: '24', placeholder: 'Ex.: Jovens' }),
+      h('div', { class: 'campo' }, h('span', null, 'Pessoas do grupo'), boxM),
+      h('label', { class: 'cz-check' }, h('input', { type: 'checkbox', id: 'gr-junto', checked: !!est.editaJunto, onchange: function (e) { est.editaJunto = e.target.checked; } }), h('span', null, h('b', null, 'Todos do grupo podem mudar as missas do grupo. '), 'Desligado, só quem montou e a coordenação mudam. Apagar continua só com eles.')),
+      erro,
+      h('div', { class: 'linha-botoes fim' },
+        novo ? null : h('button', { class: 'bt quieto perigo', type: 'button', style: 'margin-right:auto', onclick: async function () {
+          if (!(await confirmar('Apagar grupo', 'Apagar "' + g.nome + '"? As escalas já feitas continuam com o nome dele.', 'Apagar', true))) return;
+          try { await Dados.apagarGrupo(g.id); redesenharEscala(); aviso('Grupo apagado.'); } catch (e) { aviso(mensagemErro(e), 'erro'); }
+        } }, 'Apagar'),
+        h('button', { class: 'bt', type: 'button', onclick: function () { fecharJanela(); } }, 'Cancelar'),
+        h('button', { class: 'bt primario', type: 'button', id: 'gr-ok', onclick: async function (ev) {
+          est.nome = est.nome.trim(); est.fone = ESC.arrumarFone(est.fone); est.etiqueta = (est.etiqueta || '').trim(); est.contato = (est.contato || '').trim();
+          if (!est.nome) { erro.textContent = 'Escreva o nome do grupo.'; return; }
+          if (gruposEmOrdem().some(function (x) { return x.id !== est.id && C.normalizar(x.nome) === C.normalizar(est.nome); })) { erro.textContent = 'Já existe um grupo com esse nome.'; return; }
+          ev.currentTarget.disabled = true; const bt = ev.currentTarget;
+          try { await Dados.salvarGrupo(est); fecharJanela(); redesenharEscala(); aviso(novo ? 'Grupo criado.' : 'Grupo guardado.'); }
+          catch (e) { bt.disabled = false; erro.textContent = e && e.code === 'permission-denied' ? TXT_SEM_REGRAS : mensagemErro(e); }
+        } }, novo ? 'Criar grupo' : 'Guardar'))));
+  }
+  function abrirColarGrupos() {
+    const ta = h('textarea', { rows: '9', id: 'gc-txt', 'data-foco': true, placeholder: 'Coral da Matriz\nMinistério Luz; (41) 9 9999-9999\nGrupo Jovem; (41) 9 9999-9999; Jovens', oninput: function () { ver(); } }), res = h('p', { class: 'apagado', id: 'gc-res', 'aria-live': 'polite' }), bt = h('button', { class: 'bt primario', type: 'button', id: 'gc-ok', disabled: true, onclick: async function () {
+      const l = novos(); bt.disabled = true;
+      try { for (const g of l) await Dados.salvarGrupo({ id: idDeGrupo(), nome: g.nome, etiqueta: g.etiqueta, contato: '', fone: g.fone, membros: {}, editaJunto: false }); fecharJanela(); redesenharEscala(); aviso(plural(l.length, 'grupo criado', 'grupos criados') + '.'); }
+      catch (e) { ver(); aviso(e && e.code === 'permission-denied' ? TXT_SEM_REGRAS : mensagemErro(e), 'erro'); }
+    } }, 'Criar grupos');
+    const novos = function () { const ja = {}; Dados.grupos.forEach(function (g) { ja[C.normalizar(g.nome)] = 1; }); return ESC.lerGrupos(ta.value).filter(function (g) { return !ja[C.normalizar(g.nome)]; }); };
+    const ver = function () {
+      const t = ESC.lerGrupos(ta.value), l = novos(), rep = t.length - l.length;
+      res.textContent = !t.length ? '' : (l.length ? 'Vou criar ' + l.map(function (g) { return g.nome + (g.fone ? ' (com telefone)' : '') + (g.etiqueta ? ' [' + g.etiqueta + ']' : ''); }).join(', ') + '.' : '') + (rep ? ' ' + plural(rep, 'já existe e fica', 'já existem e ficam') + ' como está' + (rep > 1 ? 'o' : '') + '.' : '');
+      bt.disabled = !l.length; bt.textContent = l.length ? 'Criar ' + plural(l.length, 'grupo', 'grupos') : 'Criar grupos';
+    };
+    abrirJanela('Colar lista de grupos', h('div', { class: 'esc-form' }, h('p', null, 'Um grupo por linha: nome; telefone; etiqueta. Só o nome é obrigatório.'), ta, res, h('div', { class: 'linha-botoes fim' }, h('button', { class: 'bt', type: 'button', onclick: function () { fecharJanela(); } }, 'Cancelar'), bt)));
+  }
+  /** Ajustes → Usuários: os grupos de uma pessoa, com o botão de pôr e tirar */
+  function elGruposDoUsuario(u) {
+    if (Dados.escalaSemRegras) return null;
+    const meus = gruposDaPessoa(u.uid);
+    const troca = async function (g) {
+      const c = JSON.parse(JSON.stringify(g)); c.membros = c.membros || {};
+      const entra = !c.membros[u.uid]; if (entra) c.membros[u.uid] = u.nome || u.email || 'Músico'; else delete c.membros[u.uid];
+      try { await Dados.salvarGrupo(c); aviso((u.nome || 'A pessoa') + (entra ? ' agora está em ' : ' saiu de ') + g.nome + '.'); } catch (e) { aviso(mensagemErro(e), 'erro'); }
+    };
+    return h('div', { class: 'user-grupos' }, meus.map(function (g) { return h('span', { class: 'gr-chip' }, g.nome); }),
+      h('button', { class: 'bt mini quieto', type: 'button', 'data-u': u.uid, 'aria-haspopup': 'menu', onclick: function (ev) {
+        abrirMais(ev.currentTarget, function () { const gs = gruposEmOrdem(); return gs.length ? [{ grupo: 'Grupos de ' + (u.nome || u.email) }].concat(gs.map(function (g) { const dentro = !!(g.membros && g.membros[u.uid]); return { nome: g.nome, desc: dentro ? 'Está neste grupo. Toque para tirar' : 'Toque para associar', ativo: dentro, fn: function () { troca(g); } }; })) : [{ nome: 'Criar os grupos primeiro', desc: 'Escala → Grupos', fn: function () { S.escala.vista = 'grupos'; irPara('escala'); } }]; });
+      } }, meus.length ? 'Mudar grupos' : 'Associar a um grupo'));
+  }
+
+  /* ── Na tela Montar missa: liga a missa à escala do dia ── */
+  function desenharEscalaDaMissa() {
+    const box = $('#esc-missa'), m = S.missa; if (!box || !m) return;
+    limpa(box); if (!ESC || !ehUsuarioAprovado() || !m.data) return;
+    const trava = !podeEditarMissa(m), g = m.grupo && Dados.grupos.get(m.grupo);
+    if (g) {
+      box.appendChild(h('p', { class: 'esc-missa-linha', id: 'esc-missa-grupo' }, h('span', null, 'Grupo: ', h('strong', null, g.nome), g.editaJunto ? '. Todos do grupo podem mudar esta missa.' : ''),
+        trava || (!missaEhMinha(m) && !ehCoordenador()) ? null : h('button', { class: 'bt mini quieto', type: 'button', onclick: function () { delete m.grupo; delete m.linha; missaMudou(); desenharEscalaDaMissa(); } }, 'Desligar do grupo')));
+      return;
+    }
+    if (trava || m.linha || m.data < hojeISO()) return;
+    const d = Dados.escala.get(ESC.mesDoDia(m.data)), ls = d && (d.publicada || ehCoordenador()) ? LIN(d).filter(function (l) { return l.data === m.data && nomeNaEscala(l); }) : [];
+    if (!ls.length) return;
+    box.appendChild(h('p', { class: 'esc-missa-linha', id: 'esc-missa-sug' }, h('span', null, 'Na escala deste dia:'), ls.map(function (l) {
+      return h('button', { class: 'bt mini' + (minhaLinha(l) ? ' primario' : ''), type: 'button', title: 'Usar este horário e ligar a missa ao grupo', onclick: function () {
+        if (!String(m.ministerio || '').trim()) { m.ministerio = rotuloHorario(l); const i = $('#m-min'); if (i) { i.value = m.ministerio; i.dispatchEvent(new Event('change')); } }
+        m.linha = l.id; if (l.grupo) m.grupo = l.grupo; missaMudou(); desenharEscalaDaMissa();
+      } }, ESC.horaBR(l.hora) + ' · ' + nomeNaEscala(l));
+    })));
+  }
+
   /* ───────────── casca: abas, cor litúrgica, estado ───────────── */
   const ABAS = [
     { k: 'montar', nome: 'Montar missa', curto: 'Missa', ico: 'missa', tela: telaMontar },
+    { k: 'escala', nome: 'Escala', curto: 'Escala', ico: 'escala', tela: telaEscala, soAprovado: true },
     { k: 'banco', nome: 'Banco', curto: 'Banco', ico: 'banco', tela: telaBanco },
     { k: 'importar', nome: 'Importar', tela: telaImportar, dentroDe: 'banco' },      // não aparece no menu: abre pelo botão do Banco
     { k: 'liturgia', nome: 'Guia de Liturgia', tela: telaLiturgia, dentroDe: 'montar' },   // idem: abre pelo cartão da celebração e por Como usar
@@ -9471,6 +10085,7 @@
     return ABAS.filter(function (a) {
       if (a.dentroDe) return false;
       if (a.soCoord && !ehCoordenador()) return false;
+      if (a.soAprovado && !ehUsuarioAprovado()) return false;
       return true;
     });
   }
@@ -9609,6 +10224,16 @@
     if (t.auth) recuperarRascunhos();
     const ativo = document.activeElement;
     const digitando = ativo && /^(INPUT|TEXTAREA)$/.test(ativo.tagName) && ativo.type !== 'checkbox' && $('#tela').contains(ativo);
+    if (S.aba === 'escala') {
+      if ((t.auth || !$('.esc-corpo')) && !janelaAtual) { mostrarAba(); return; }
+      if (maisAberto || (ativo && ativo.tagName === 'SELECT')) { setTimeout(function () { aoMudar('escala'); }, 1500); return; }     // está escolhendo: espera
+      if (t.missas || assinaturaEscala() !== desenhouEscala) redesenharEscala();
+      return;
+    }
+    if (S.aba === 'montar' && (t.grupos || t.escala)) {
+      if (S.missa && travadaNaTela !== !podeEditarMissa(S.missa) && !digitando && !janelaAtual) { mostrarAba(); return; }
+      desenharEscalaDaMissa();
+    }
     if (S.aba === 'montar') {
       // Se ainda está na missa em branco e chegaram missas do banco (ex.: guia anônima), carrega a última salva
       if ((t.missas || t.auth) && S.missa && missaVazia(S.missa) && !S.missaSuja && !digitando && Dados.missas.size > 0) {
@@ -9637,7 +10262,7 @@
     } else if (S.aba === 'importar') {
       if (t.itens && !digitando && !S.importar.arquivos.some(function (r) { return r.gravando; })) desenharImportados();
     } else if (S.aba === 'ajustes') {
-      if ((t.auth || t.usuarios) && !digitando) mostrarAba();
+      if ((t.auth || t.usuarios || (t.grupos && S.ajustesAba === 'usuarios')) && !digitando) mostrarAba();
     }
   }, 120);
   function aoMudar(tipo) { pendentes[tipo] = true; aplicarMudancas(); }
