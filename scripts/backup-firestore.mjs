@@ -4,37 +4,50 @@ import admin from 'firebase-admin';
 
 const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
 if (!raw) {
-  console.log('Secret FIREBASE_SERVICE_ACCOUNT não configurado. Pulando backup.');
-  process.exit(0);
+  console.log('::error::Falta a chave. Crie o Secret FIREBASE_SERVICE_ACCOUNT em Settings > Secrets and variables > Actions (passo a passo no README).');
+  process.exit(1);
 }
 
-const cred = JSON.parse(raw);
+let cred;
+try {
+  cred = JSON.parse(raw);
+} catch {
+  console.log('::error::O Secret FIREBASE_SERVICE_ACCOUNT não é um JSON válido. Cole o conteúdo inteiro do arquivo baixado do Firebase.');
+  process.exit(1);
+}
 admin.initializeApp({ credential: admin.credential.cert(cred) });
 const db = admin.firestore();
 
-// Exporta coleções de conteúdo (nunca expõe e-mails de usuarios, config/seguranca nem pinHash das missas)
-const colecoes = ['itens', 'missas', 'imagens'];
-const saida = {
-  app: 'slides-da-missa',
-  exportadoEm: new Date().toISOString(),
-  dados: {}
-};
-
-for (const col of colecoes) {
+// Mesmo formato do botão "Baixar cópia do banco": dá para restaurar em Ajustes > Backup e Sistema.
+// Nunca exporta contas (e-mails) nem config/seguranca.
+async function lista(col) {
   const snap = await db.collection(col).get();
-  saida.dados[col] = snap.docs.map((d) => {
-    const obj = { id: d.id, ...d.data() };
-    if (col === 'missas' && 'pinHash' in obj) delete obj.pinHash;
-    return obj;
-  });
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
 
-const cfgGeral = await db.doc('config/geral').get();
-saida.dados.config = cfgGeral.exists ? [{ id: 'geral', ...cfgGeral.data() }] : [];
+const itens = await lista('itens');
+const missas = (await lista('missas')).map(({ pinHash, temPin, ...m }) => m);
+const imagens = {};
+for (const { id, ext, b64 } of await lista('imagens')) if (b64) imagens[id] = { ext, b64 };
+const geral = await db.doc('config/geral').get();
+
+if (!itens.length) {
+  console.log('::error::O banco voltou vazio. Confira se a chave é do projeto certo.');
+  process.exit(1);
+}
+
+const saida = {
+  app: 'slides-da-missa',
+  versao: 1,
+  feitaEm: new Date().toISOString(),
+  itens,
+  missas,
+  config: geral.exists ? geral.data() : null,
+  imagens
+};
 
 const pasta = path.resolve('backups');
 fs.mkdirSync(pasta, { recursive: true });
-const data = new Date().toISOString().slice(0, 10);
-const arquivo = path.join(pasta, `backup-${data}.json`);
+const arquivo = path.join(pasta, `backup-${saida.feitaEm.slice(0, 10)}.json`);
 fs.writeFileSync(arquivo, JSON.stringify(saida, null, 2), 'utf8');
-console.log('Backup salvo em:', arquivo);
+console.log(`Cópia salva: ${itens.length} itens, ${missas.length} missas, ${Object.keys(imagens).length} imagens.`);

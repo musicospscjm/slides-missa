@@ -15,6 +15,7 @@ App (PWA) para montar os slides da missa, guardar cifras com transposição, toc
 - **Sábado à noite = domingo:** a partir das 16h (ou sem horário escrito), a missa de sábado usa a liturgia de domingo, inclusive o Salmo. Vale também para vésperas de Natal, Santa Maria Mãe de Deus, Imaculada, Aparecida e Corpus Christi, com horário escrito.
 - **Salmo do dia automático:** refrão no telão, estrofes só para o músico e Aclamação preenchida. Confere a data da fonte, não troca texto editado à mão e permite colar quando não houver internet.
 - **Montar automático:** sugere músicas do banco só para as partes vazias (tempo litúrgico, cifra e uso recente).
+- **Guia de Liturgia:** abre pelo cartão da celebração e por *Como usar* (rota `#liturgia`).
 - **Pronto para a missa?:** lista o que resolver antes e o que vale olhar, com botão de correção.
 - **Partes fixas automáticas** (Creio, Prefácio, Oração Eucarística, Pai-Nosso, orações da paróquia).
 - **Melodias base** para o Salmo e a Aclamação: a cifra do banco combina com o refrão e o versículo do dia.
@@ -23,9 +24,13 @@ App (PWA) para montar os slides da missa, guardar cifras com transposição, toc
 - **Saídas:** `.pptx` (16:9, fundo preto) e Caderno de Cifras em PDF, `.docx` e `.html` que funciona sem internet.
 
 ### Banco
-- **Músicas:** letra, cifra, tom detectado, **Limpar** (tira cabeçalhos e tablaturas do CifraClub), **Extrair letra para os slides**, tempos litúrgicos e link de referência.
+- **Músicas:** letra, cifra, tom detectado, **Limpar** (tira cabeçalhos e tablaturas do CifraClub), **Extrair letra para os slides**, tempo litúrgico (ou **Qualquer tempo**, para as que servem o ano todo) e link de referência.
 - **Melodias:** cifras reutilizáveis de Salmo e Aclamação (marcadores opcionais `{{REFRAO}}`, `{{ESTROFES}}` e `{{ESTROFE}}`).
 - **Fixas:** orações e respostas. A aba **Texto completo** guarda a oração inteira, com as falas do padre, só para o músico (campo `completo` do item). O telão e o `.pptx` usam apenas os slides.
+- **Organizar (coordenação):** trabalha em várias músicas de uma vez, com **Desfazer**:
+  - *Sem tempo litúrgico:* marca o tempo em lote e sugere pelo título e pela letra. A pessoa sempre confirma.
+  - *Sem cifra:* lista o que falta, com as já tocadas primeiro, atalho de busca e **Colar cifra** ali mesmo.
+  - *Todos podem mudar* e *Banco inteiro:* define quem altera cada item.
 - **Importar .pptx:** botão no topo do Banco. Lê apresentações antigas, separa cada parte e evita repetidas.
 
 ### Modo Palco
@@ -33,8 +38,10 @@ App (PWA) para montar os slides da missa, guardar cifras com transposição, toc
 - **Início (`I`), Refrão (`F`) e Próx. preto (`P`):** recomeça a música, repete o refrão ou pula o que sobrou do canto até o próximo slide preto.
 - **Trocar a Oração Eucarística na hora:** botões com as orações do banco acima do texto, ou em "Mais". Muda slides e texto sem encerrar a transmissão. A missa montada não é alterada.
 - **Voltar de onde parou:** se a página fechar no meio da missa, o app oferece voltar ao mesmo slide (até 3 horas), com a oração trocada, os cantos extras e a transmissão.
+- **Sair com o telão ligado pede confirmação** (botão, `Esc` e Voltar do celular), na transmissão sem fio e no HDMI. O foco fica em "Continuar na missa".
 - **Seguir ao vivo:** a banda acompanha com a própria cifra, sem cadastro. Recebe também a oração trocada e o canto extra.
 - **Só cifra (`C`)**, **Capotraste** só no próprio aparelho e **rolagem automática (`R`)**.
+- **No celular e no tablet**, os botões têm cerca de 40 px; 2 colunas, ouvir, estrofes, editar e voltar ao topo ficam no "•••" da cifra.
 - **Textos fixos acompanham os slides:** o trecho no ar acende. Com o texto completo, no slide preto acende a fala do padre. O Salmo continua só com o refrão no telão.
 - **Em "Mais":** Trocar a Oração Eucarística, Canto extra, Aviso no telão, HDMI, Pedal ou mouse no pé (`M`), Copiar o link do telão e Tela clara / escura.
 
@@ -48,10 +55,20 @@ App (PWA) para montar os slides da missa, guardar cifras com transposição, toc
 
 ---
 
-## Níveis de acesso
+## Quem pode mudar o quê
 
 | Nível | Pode |
 | :--- | :--- |
+| **Visitante (sem login)** | Ver o banco e as missas, baixar `.pptx` e cifras, testar o Modo Palco e seguir ao vivo. |
+| **Músico aprovado** | Criar e editar as próprias missas, duplicar as dos outros, cadastrar músicas, mudar as que estão abertas a todos, importar `.pptx` e transmitir em sala livre. |
+| **Coordenador** | Tudo do Músico, mais mudar qualquer música ou missa, os *Ajustes* e **quem pode mudar cada item do banco**. |
+| **Administrador** | Tudo: aprova contas, vincula missas antigas e pode assumir um telão em uso. |
+
+Cada item do banco tem a escolha **Só a coordenação** ou **Todos os músicos aprovados** (no editor do item ou em *Banco → Organizar*). O que a coordenação cria nasce só para ela; o que um músico cria nasce aberto. O resumo fica em *Ajustes → Usuários*.
+
+> Para quem mexe no código: a escolha é o campo `oficial` do documento em `itens` (`true` = só a coordenação). O selo "oficial" saiu da tela, mas o campo continua porque é ele que o `firestore.rules` confere. Não renomear.
+
+--- | :--- |
 | **Visitante (sem login)** | Ver o banco e as missas, baixar `.pptx` e cifras, testar o Modo Palco e seguir ao vivo. |
 | **Músico aprovado** | Criar e editar as próprias missas, duplicar as dos outros, cadastrar músicas não oficiais, importar `.pptx` e transmitir em sala livre. |
 | **Coordenador** | Tudo do Músico, mais editar itens `★ Oficiais`, qualquer missa e os *Ajustes*. |
@@ -133,12 +150,31 @@ App (PWA) para montar os slides da missa, guardar cifras com transposição, toc
 ### 3. Salmo do dia (serviço externo)
 - Os textos (CNBB) vêm da [API Liturgia Diária](https://github.com/Dancrf/liturgia-diaria), um serviço público independente. O endereço está em `URL_API_LITURGIA`, em `js/app.js`. Se ele sair do ar, o app avisa e aceita texto colado. Os últimos 20 dias consultados ficam guardados no aparelho.
 
-### 4. Backup Automático (opcional)
-- Adicione a secret `FIREBASE_SERVICE_ACCOUNT` (JSON da conta de serviço do Firebase) em **Settings → Secrets and variables → Actions**. O workflow `.github/workflows/backup.yml` exporta semanalmente um snapshot JSON das coleções `itens`, `missas` (sem `pinHash`), `imagens` e `config/geral` (nunca expõe `usuarios` nem `config/seguranca`), salvo como artefato do GitHub Actions por 90 dias.
+### 4. Cópia de segurança
+**Manual:** *Ajustes → Backup e Sistema → Baixar cópia do banco (.json)*. A tela mostra quando foi a última cópia naquele aparelho. *Restaurar cópia* só acrescenta o que falta.
+
+**Automática (toda segunda, 6h, pelo GitHub Actions):**
+1. Confira se o arquivo `.github/workflows/backup.yml` está no repositório. Pastas que começam com ponto costumam ficar de fora quando se arrasta tudo para o GitHub; nesse caso, crie em **Add file → Create new file** com esse caminho.
+2. No **Firebase Console → Configurações do projeto → Contas de serviço**, clique em **Gerar nova chave privada**. Baixa um arquivo `.json`.
+3. No GitHub, em **Settings → Secrets and variables → Actions → New repository secret**, crie `FIREBASE_SERVICE_ACCOUNT` e cole o conteúdo inteiro do arquivo.
+4. Apague o arquivo do computador. **Essa chave abre o banco inteiro: nunca vai para o repositório, chat, e-mail ou IA.**
+5. Em **Actions → Backup semanal do banco → Run workflow**, rode uma vez e confira o sinal verde.
+
+Se o repositório ficar 60 dias sem nenhuma mudança, o GitHub pausa a execução automática. Para voltar, abra a aba **Actions** e reative.
+
+O arquivo fica guardado 90 dias em *Actions → (execução) → Artifacts* e pode ser usado direto em *Restaurar cópia*. Contém `itens`, `missas`, `imagens` e `config/geral`. Não contém contas nem e-mails. Como o repositório é público, quem tem conta no GitHub consegue baixar o arquivo; o conteúdo é o mesmo que o app já mostra a qualquer visitante.
 
 ---
 
 ## Histórico de versões
+
+- **v1.5.0 (Banco organizado e controle de quem altera):**
+  - *Banco:* o selo "oficial" saiu de todas as telas. No lugar, cada item tem **Quem pode mudar** (só a coordenação ou todos os músicos aprovados). Regras do Firestore iguais: não precisa republicar.
+  - *Banco → Organizar:* tempo litúrgico em lote com sugestões, lista das músicas sem cifra e permissão em lote, com Desfazer. Novo campo `qualquerTempo` no item.
+  - *Modo Palco:* confirmação antes de encerrar a projeção; botões da cifra maiores no celular e no tablet, com os de pouco uso em "•••".
+  - *Menu:* a aba Liturgia saiu; o guia abre pelo cartão da celebração e por Como usar.
+  - *Cópia de segurança:* data da última cópia em Ajustes; o arquivo da cópia automática agora pode ser restaurado pelo app; passo a passo para ligar.
+  - *Código:* saíram o modo local/`banco.json`, o modo de dentro do Claude, o PIN antigo e a tela de conexão do Firebase.
 
 - **v1.4.0 (App mais simples):**
   - *Modo Palco:* o botão Estrofe deu lugar ao **Próx. preto** (`P`). **Trocar a Oração Eucarística na hora** e **Voltar de onde parou**. HDMI, Pedal, Aviso, link do telão e tema foram para "Mais".
