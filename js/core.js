@@ -1515,7 +1515,7 @@
   function detectarHifensDuvidosos(txt) {
     const s = String(txt == null ? '' : txt);
     const reEnclise = /-(?:me|te|se|nos|vos|o|a|os|as|lo|la|los|las|no|na|nos|nas|lhe|lhes)$/i;
-    const reCompostoValido = /^(?:pai-nosso|ave-maria|salve-rainha|bem-vindo|bem-vinda|bem-vindos|bem-vindas|bem-aventurad[oa]s?|bem-estar|todo-poderoso|toda-poderosa|guarda-|porta-|contra-|sobre-|super-|sub-|pr[eé]-|p[oó]s-|ex-|vice-|auto-|semi-|rec[eé]m-|gr[aã]o-|s[aã]o-|santo-|santa-|segunda-feira|ter[çc]a-feira|quarta-feira|quinta-feira|sexta-feira|arco-[ií]ris|beija-flor|dia-a-dia|meio-dia|meia-noite|obra-prima|deus-conosco|p[aã]o-nosso|al[eé]m-|aqu[eé]m-)/i;
+    const reCompostoValido = /^(?:pai-nosso|ave-maria|salve-rainha|bem-vindo|bem-vinda|bem-vindos|bem-vindas|bem-aventurad[oa]s?|bem-estar|todo-poderoso|toda-poderosa|guarda-|porta-|contra-|sobre-|super-|sub-|pr[eé]-|p[oó]s-|ex-|vice-|auto-|semi-|rec[eé]m-|gr[aã]o-|s[aã]o-|santo-|santa-|segunda-feira|ter[çc]a-feira|quarta-feira|quinta-feira|sexta-feira|arco-[ií]ris|beija-flor|dia-a-dia|meio-dia|meia-noite|obra-prima|deus-conosco|p[aã]o-nosso|al[eé]m-|aqu[eé]m-|boas?-novas?$)/i;
     const vistos = {};
     const lista = [];
     const rePal = /\b([A-Za-zÀ-ÿ]+(?:-[A-Za-zÀ-ÿ]+)+)\b/g;
@@ -1943,10 +1943,12 @@
       }
       const corpoTxt = (soLetra && !m.semCifra) ? cifraParaSoLetra(m.textoFinal || '') : (m.textoFinal || '');
       const linhas = String(corpoTxt).replace(/\r\n?/g, '\n').replace(/\s+$/, '').split('\n');
+      let comecou = false;                     // até a primeira linha de letra ou acorde, tudo fica preso ao título (não separa na virada da página)
       linhas.forEach(function (l) {
-        const a = analisarLinhaCifra(l);
+        const a = analisarLinhaCifra(l), preso = !comecou;
+        if (a.tipo !== 'vazia' && a.tipo !== 'tom') comecou = true;
         if (a.tipo === 'vazia') {
-          body += wPara('', { aft: 0, line: Math.round(lineTwip * 0.65) });
+          body += wPara('', { aft: 0, keepNext: preso, line: Math.round(lineTwip * 0.65) });
         } else if (!soLetra && (a.tipo === 'cifra' || a.tipo === 'tom')) {
           body += wPara(wRun(l, { b: true, sz: szHalf, cor: corHex }), { keepNext: true, keepLines: true });
         } else if (!soLetra && a.tipo === 'cifra_pref') {

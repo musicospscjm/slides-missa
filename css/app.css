@@ -2434,7 +2434,7 @@ body.modo-mobile .app-ver {
 }
 .bv-destaques {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 .bv-item {
@@ -2470,7 +2470,7 @@ body.modo-mobile .app-ver {
 }
 .bv-acoes-sec {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr;
   gap: 8px;
 }
 .bv-rodape {
@@ -2632,7 +2632,7 @@ html, body {
   --cor-borda: var(--lb);
   --certo: #1E6046;
   --perigo: #A52A2A;
-  --atencao: #9A7218;
+  --atencao: #84610F;
   --f-titulo: "Alegreya", Georgia, "Times New Roman", serif;
   --f-texto: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --f-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -2640,7 +2640,7 @@ html, body {
   color-scheme: light;
 }
 :root[data-cor="roxo"]     { --lt: #5B3E8C; --lp: #5B3E8C; --ls: #FFFFFF; --lf: #F3EFFA; --lb: #5B3E8C; --dt: #B396E8; --dp: #B396E8; --ds: #161022; --df: #261E36; --db: #B396E8; }
-:root[data-cor="branco"]   { --lt: #9A7218; --lp: #9A7218; --ls: #FFFFFF; --lf: #FBF5E4; --lb: #9A7218; --dt: #E0B956; --dp: #E0B956; --ds: #1A1405; --df: #2B2413; --db: #E0B956; }
+:root[data-cor="branco"]   { --lt: #84610F; --lp: #84610F; --ls: #FFFFFF; --lf: #FBF5E4; --lb: #84610F; --dt: #E0B956; --dp: #E0B956; --ds: #1A1405; --df: #2B2413; --db: #E0B956; }
 :root[data-cor="vermelho"] { --lt: #A4242A; --lp: #A4242A; --ls: #FFFFFF; --lf: #FBEFEF; --lb: #A4242A; --dt: #EA7A7E; --dp: #EA7A7E; --ds: #220D0E; --df: #331B1C; --db: #EA7A7E; }
 :root[data-cor="rosa"]     { --lt: #9B436B; --lp: #9B436B; --ls: #FFFFFF; --lf: #FAF0F5; --lb: #9B436B; --dt: #DF8CB1; --dp: #DF8CB1; --ds: #210E17; --df: #311D26; --db: #DF8CB1; }
 
@@ -6885,3 +6885,10 @@ button.esc-hora:hover, .esc-trocar:hover { background: var(--papel); border-colo
 
 /* tela baixa de notebook: a lista de atalhos cede o lugar aos botões */
 @media (max-height: 660px) { .palco .palco-dica { display: none; } }
+
+/* V1: selo do Palco sem alarme quando nada vai ao projetor, faixas na escolha de música, nome de grupo em duas linhas no cartaz */
+.palco:focus { outline: none; }
+.palco .palco-badge-ar.previa { background: var(--campo-bg); color: var(--apagado); box-shadow: inset 0 0 0 1px var(--linha-forte); }
+.esc-faixa { position: sticky; top: 0; z-index: 1; padding: 6px 12px; background: var(--papel); border-bottom: 1px solid var(--linha); font-size: .72rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--apagado); }
+.cartaz .cz-quem strong.duas { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: .74em; line-height: 1.08; }
+.banco-cat:not(.sel) .conta { color: var(--tinta); }

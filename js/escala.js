@@ -145,8 +145,8 @@
         const m = new RegExp('^(.*?)[\\s,:–-]*(' + um + '(?:\\s*(?:/|e|,)\\s*' + um + ')?)\\s*$').exec(bruto);
         if (m) p = [m[1], m[2]];
       }
-      const nome = p[0].trim().slice(0, 60); if (!nome) return;
-      const g = { nome: nome, fone: '', etiqueta: '' };
+      const inteiro = p[0].trim(), nome = inteiro.slice(0, 60).trim(); if (!nome) return;
+      const g = { nome: nome, fone: '', etiqueta: '' }; if (inteiro.length > 60) g.cortado = true;
       p.slice(1).forEach(function (x) { if (!x) return; if (!g.fone && x.replace(/\D/g, '').length >= 8) g.fone = arrumarFone(x); else if (!g.etiqueta) g.etiqueta = x.trim().slice(0, 24); });
       const k = nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
       if (!vistos[k]) { vistos[k] = 1; out.push(g); }

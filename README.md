@@ -150,14 +150,14 @@ Cada item do banco tem a escolha **Só a coordenação** ou **Todos os músicos 
 ### 1. Publicação no GitHub Pages
 1. Suba todos os arquivos deste repositório na branch principal (`main`).
 2. Em **Settings → Pages**, selecione a branch `main` e a pasta `/ (root)`.
-3. Após cada atualização, o `sw.js` renova o cache automaticamente (no PC, `Ctrl + Shift + R` força o recarregamento imediato).
+3. Após cada atualização, o `sw.js` renova o cache automaticamente (no PC, `Ctrl + Shift + R` força o recarregamento imediato). Quem muda o código precisa trocar também o nome em `CACHE`, na primeira linha do `sw.js`.
 
 ### 2. Firebase (Auth + Firestore)
 1. Configure as credenciais do projeto em `js/assets.js` (`window.MISSA_FIREBASE`).
 2. Em **Firebase Console → Authentication → Sign-in method**, ative **Google** e **E-mail/Senha**, e adicione o domínio do GitHub Pages em *Authorized domains*.
 3. Em **Firebase Console → Firestore Database → Regras**, apague o que está lá, cole o conteúdo inteiro de `firestore.rules` e clique em **Publicar**.
 
-> **Quem vem da v1.5.0 ou anterior precisa republicar as regras** (passo 3). Sem isso, o app funciona normalmente, mas a Escala mostra "Falta um passo". Coleções novas: `grupos` e `escala`, com leitura só de contas aprovadas porque têm telefones.
+> **Quem vem da versão de teste v1.5.0 ou anterior precisa republicar as regras** (passo 3). Sem isso, o app funciona normalmente, mas a Escala mostra "Falta um passo". Coleções novas: `grupos` e `escala`, com leitura só de contas aprovadas porque têm telefones.
 
 **Dados novos no Firestore:**
 - `grupos/{id}`: `nome`, `contato`, `fone`, `etiqueta`, `membros` (mapa `uid: nome`), `editaJunto`.
@@ -187,6 +187,20 @@ O arquivo fica guardado 90 dias em *Actions → (execução) → Artifacts* e po
 ---
 
 ## Histórico de versões
+
+- **v1 (versão oficial):** as versões abaixo foram de teste. A v1 reúne tudo o que elas tinham, com as correções da auditoria de dezembro de 2026.
+  - *Modo Palco:* `Espaço` e `Enter` (e o pedal que envia essas teclas) passam o slide logo ao abrir. O selo sobre o slide muda na hora para **No ar**, **No ar · HDMI** ou **Seguindo**.
+  - *Escolher música:* as do tempo litúrgico vêm primeiro e, abaixo, as de *Qualquer tempo* e as sem tempo marcado. A busca pelo nome procura no banco inteiro.
+  - *Banco:* a edição não salva fica guardada no aparelho e pode ser retomada se a página fechar.
+  - *Escala:* *Não haverá missa neste dia* mostra quais missas saem antes de confirmar. Nome comprido de grupo sai em duas linhas no cartaz, e a lista colada avisa quando corta um nome.
+  - *Pronto para a missa?:* avisa quando a letra de um slide fica menor que 32.
+  - *Meu repertório:* conta só as missas que já aconteceram.
+  - *Internet:* ao voltar para o app, busca só o que mudou, e entrar na conta não relê o banco. Com Wi-Fi ruim, abre com a cópia do aparelho depois de 3 segundos.
+  - *Segurança:* botão em *Ajustes → Backup e Sistema* para apagar o código do PIN antigo das missas.
+  - *Word:* o título da música não se separa mais da cifra na virada da página.
+  - *Também:* contraste do dourado, tela de boas-vindas, botão "Reativar" que sobrava em conta nova, texto das salas para quem só acompanha e alarme falso em "Boa-nova".
+  - *GitHub:* o arquivo `.github/workflows/backup.yml` voltou ao projeto. Falta cadastrar a chave (passo a passo em *Cópia de segurança*).
+  - *Firebase:* as regras são as mesmas da v1.6.0. Quem já publicou não precisa publicar de novo.
 
 - **v1.6.1 (Mês completo, missas avulsas e letra certa na cifra):**
   - *Escala, mudou:* o mês agora vai do dia 1º ao último dia. Antes seguia semanas de terça a domingo, e janeiro de 2027 começaria no dia 5. Quem já montou um mês usa *Mais → Completar ou montar de novo → Completar o que falta*.

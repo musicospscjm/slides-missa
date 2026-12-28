@@ -1,0 +1,39 @@
+name: Backup semanal do banco
+
+# Toda segunda-feira, às 6h de Brasília (9h UTC). Também dá para rodar na hora: aba Actions > Run workflow.
+on:
+  schedule:
+    - cron: '0 9 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Baixar o projeto
+        uses: actions/checkout@v4
+
+      - name: Preparar o Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Instalar o leitor do Firebase
+        run: npm install --no-save --no-audit --no-fund firebase-admin@13
+
+      - name: Copiar o banco
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: node scripts/backup-firestore.mjs
+
+      - name: Guardar a cópia por 90 dias
+        uses: actions/upload-artifact@v4
+        with:
+          name: backup-slides-da-missa
+          path: backups/*.json
+          if-no-files-found: error
+          retention-days: 90
