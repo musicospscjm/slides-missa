@@ -69,6 +69,26 @@ service cloud.firestore {
       allow write: if ehCoord();
     }
 
+    // Link da escala para quem não tem conta: só dia, hora e nome (o app nunca grava telefone aqui).
+    match /escala_publica/{mes} {
+      allow read: if true;
+      allow write: if ehCoord();
+    }
+
+    // Pedido de troca: quem é do grupo daquela missa pede em seu próprio nome; quem pediu ou a coordenação tira.
+    match /trocas/{id} {
+      allow read: if aprovado();
+      allow create, update: if aprovado()
+                    && request.resource.data.uid == request.auth.uid
+                    && id == request.resource.data.linha + '_' + request.auth.uid
+                    && request.resource.data.keys().hasOnly(['linha', 'data', 'hora', 'grupo', 'uid', 'nome', 'texto', 'criado'])
+                    && request.resource.data.texto is string && request.resource.data.texto.size() <= 200
+                    && request.resource.data.nome is string && request.resource.data.nome.size() <= 80
+                    && exists(/databases/$(database)/documents/grupos/$(request.resource.data.grupo))
+                    && request.auth.uid in get(/databases/$(database)/documents/grupos/$(request.resource.data.grupo)).data.get('membros', {});
+      allow delete: if ehCoord() || (aprovado() && resource.data.uid == request.auth.uid);
+    }
+
     // Imagens dos slides
     match /imagens/{id} {
       allow read: if true;

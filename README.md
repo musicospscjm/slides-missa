@@ -15,12 +15,14 @@ App (PWA) para montar os slides da missa, guardar cifras com transposição, toc
 - **Sábado à noite = domingo:** a partir das 16h (ou sem horário escrito), a missa de sábado usa a liturgia de domingo, inclusive o Salmo. Vale também para vésperas de Natal, Santa Maria Mãe de Deus, Imaculada, Aparecida e Corpus Christi, com horário escrito.
 - **Salmo do dia automático:** refrão no telão, estrofes só para o músico e Aclamação preenchida. Confere a data da fonte, não troca texto editado à mão e permite colar quando não houver internet.
 - **Montar automático:** sugere músicas do banco só para as partes vazias (tempo litúrgico, cifra e uso recente).
-- **Guia de Liturgia:** abre pelo cartão da celebração e por *Como usar* (rota `#liturgia`).
+- **Guia de Liturgia:** abre pelo cartão da celebração (rota `#liturgia`).
 - **Pronto para a missa?:** lista o que resolver antes e o que vale olhar, com botão de correção.
 - **Partes fixas automáticas** (Creio, Prefácio, Oração Eucarística, Pai-Nosso, orações da paróquia).
 - **Melodias base** para o Salmo e a Aclamação: a cifra do banco combina com o refrão e o versículo do dia.
 - **Tom por missa**, sem mexer no tom original do banco, e prévia 16:9 igual ao PowerPoint.
-- **À vista:** Montar automático, Pronto para a missa?, Nova missa, Missas anteriores, Modo Palco e Baixar .pptx. **Em "Mais":** Adicionar parte, Duplicar missa, Ocultar partes fixas, Compartilhar, Baixar cifras, Copiar resumo da missa e Meu repertório.
+- **À vista:** Montar automático, Pronto para a missa?, Nova missa, Missas anteriores, Modo Palco e Baixar .pptx. **Em "Mais":** Adicionar parte, Duplicar missa, Ocultar partes fixas, Compartilhar, Baixar cifras e Copiar resumo da missa.
+- **Nova missa** já vem na próxima data do seu grupo na escala (ou no próximo domingo) e só é guardada quando a pessoa muda algo.
+- **Missas anteriores** abre com as dos últimos 7 meses. *Ver as mais antigas* busca o resto.
 - **Saídas:** `.pptx` (16:9, fundo preto) e Caderno de Cifras em PDF, `.docx` e `.html` que funciona sem internet.
 
 ### Escala e Grupos (contas aprovadas)
@@ -33,6 +35,9 @@ App (PWA) para montar os slides da missa, guardar cifras com transposição, toc
 - **Da escala para a missa:** *Montar missa* cria a missa com data, horário, grupo e celebração. Em Montar missa, o app sugere os horários da escala para a data escolhida.
 - **Missas do grupo:** a coordenação pode ligar, por grupo, *Todos do grupo podem mudar as missas do grupo* (vem desligado).
 - **Semanas:** de segunda a domingo, cortadas no dia 1º e no último dia do mês. A segunda-feira só aparece se tiver missa.
+- **Pôr na agenda:** baixa as próximas missas do grupo para o calendário do celular (`.ics`).
+- **Não posso:** quem é do grupo pede troca na própria escala. A coordenação vê o pedido, e ele sai sozinho quando o grupo muda.
+- **Link para quem não tem conta** (*Mais*, vem desligado): mostra os meses publicados em `#escala`, só leitura e sem telefones.
 - **Dois telefones:** o grupo aceita dois, separados por barra, para duplas de cantores.
 
 ### Banco
@@ -41,8 +46,9 @@ App (PWA) para montar os slides da missa, guardar cifras com transposição, toc
 - **Fixas:** orações e respostas. A aba **Texto completo** guarda a oração inteira, com as falas do padre, só para o músico (campo `completo` do item). O telão e o `.pptx` usam apenas os slides.
 - **Organizar (coordenação):** trabalha em várias músicas de uma vez, com **Desfazer**:
   - *Sem tempo litúrgico:* marca o tempo em lote e sugere pelo título e pela letra. A pessoa sempre confirma.
-  - *Sem cifra:* lista o que falta, com as já tocadas primeiro, atalho de busca e **Colar cifra** ali mesmo.
+  - *Sem cifra:* lista o que falta, com as já tocadas primeiro, a página da cifra já encontrada (campo `linkCifra`) ou atalho de busca, e **Colar cifra** ali mesmo, com limpeza automática.
   - *Todos podem mudar* e *Banco inteiro:* define quem altera cada item.
+- **Mais tocadas e Esquecidas:** filtro na lista de músicas (antes era *Meu repertório*).
 - **Importar .pptx:** botão no topo do Banco. Lê apresentações antigas, separa cada parte e evita repetidas.
 
 ### Modo Palco
@@ -139,8 +145,10 @@ Cada item do banco tem a escolha **Só a coordenação** ou **Todos os músicos 
 │   └── app.js                   # Interface, estado, Firebase Auth/Firestore, Modo Palco, Telão e ajuda
 ├── scripts/
 │   └── backup-firestore.mjs     # Script Node.js para backup automático do Firestore
+├── testes/                      # Testes automáticos com banco falso (rodam a cada envio)
 └── .github/workflows/
-    └── backup.yml               # GitHub Action semanal de backup do banco
+    ├── backup.yml               # GitHub Action semanal de backup do banco
+    └── testes.yml               # GitHub Action que roda os testes
 ```
 
 ---
@@ -157,12 +165,15 @@ Cada item do banco tem a escolha **Só a coordenação** ou **Todos os músicos 
 2. Em **Firebase Console → Authentication → Sign-in method**, ative **Google** e **E-mail/Senha**, e adicione o domínio do GitHub Pages em *Authorized domains*.
 3. Em **Firebase Console → Firestore Database → Regras**, apague o que está lá, cole o conteúdo inteiro de `firestore.rules` e clique em **Publicar**.
 
-> **Quem vem da versão de teste v1.5.0 ou anterior precisa republicar as regras** (passo 3). Sem isso, o app funciona normalmente, mas a Escala mostra "Falta um passo". Coleções novas: `grupos` e `escala`, com leitura só de contas aprovadas porque têm telefones.
+> **Quem publicou as regras antes de 28/12/2026 precisa publicar de novo** (passo 3). Sem isso, o app funciona normalmente, mas o pedido de troca não aparece e o link da escala não liga. `grupos` e `escala` só podem ser lidos por contas aprovadas, porque têm telefones. `escala_publica` é aberta, sem telefones.
 
 **Dados novos no Firestore:**
 - `grupos/{id}`: `nome`, `contato`, `fone`, `etiqueta`, `membros` (mapa `uid: nome`), `editaJunto`.
 - `escala/{AAAA-MM}`: `linhas` (`id`, `data`, `hora`, `grupo`, `nome`, `etiqueta`; opcionais `festa` e `sem`), `publicada`, `atualizado`, `por`. Só valem as linhas com data do próprio mês.
 - `escala/padrao`: a escala fixa em `linhas` (`dia` de 0 a 6, `hora`, `grupo` ou `por` com 5 posições) e a `frase` do cartaz.
+- `escala_publica/{AAAA-MM}`: cópia só com dia, hora e nome dos meses publicados. Existe apenas com o link ligado.
+- `trocas/{linha_uid}`: pedidos de troca (`linha`, `data`, `hora`, `grupo`, `uid`, `nome`, `texto`, `criado`).
+- `itens`: campos opcionais `linkCifra` (página da cifra) e `linkCifraConferir` (mesma letra, melodia a conferir).
 - `missas`: campos opcionais `grupo` e `linha`, que ligam a missa à escala.
 
 O rascunho da escala é escondido pela tela, não pelas regras: quem tem conta aprovada e sabe programar conseguiria ler.
@@ -200,7 +211,9 @@ O arquivo fica guardado 90 dias em *Actions → (execução) → Artifacts* e po
   - *Word:* o título da música não se separa mais da cifra na virada da página.
   - *Também:* contraste do dourado, tela de boas-vindas, botão "Reativar" que sobrava em conta nova, texto das salas para quem só acompanha e alarme falso em "Boa-nova".
   - *GitHub:* o arquivo `.github/workflows/backup.yml` voltou ao projeto. Falta cadastrar a chave (passo a passo em *Cópia de segurança*).
-  - *Firebase:* as regras são as mesmas da v1.6.0. Quem já publicou não precisa publicar de novo.
+  - *Melhorias de 28/12/2026:* Nova missa na data certa, link público da escala, agenda, pedido de troca, página da cifra, missas antigas só quando pedidas, tela limpa para quem segue ao vivo, Montar missa mais curta, ajuda com 18 dúvidas e testes automáticos (`testes/`).
+  - *Saíram:* Recalcular tons, Meu repertório (virou filtro do Banco), botão Atualizar com a conexão boa e a linha "Tom" repetida no caderno.
+  - *Firebase:* **publique de novo o `firestore.rules`** (passo 3 da instalação). Sem isso o app funciona, mas o pedido de troca não aparece e o link da escala não liga.
 
 - **v1.6.1 (Mês completo, missas avulsas e letra certa na cifra):**
   - *Escala, mudou:* o mês agora vai do dia 1º ao último dia. Antes seguia semanas de terça a domingo, e janeiro de 2027 começaria no dia 5. Quem já montou um mês usa *Mais → Completar ou montar de novo → Completar o que falta*.

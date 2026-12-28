@@ -1,4 +1,4 @@
-const CACHE = 'slides-missa-v1-lancamento';   // mude este nome a cada versão: é o que faz os aparelhos buscarem os arquivos novos
+const CACHE = 'slides-missa-v1-2';   // mude este nome a cada versão: é o que faz os aparelhos buscarem os arquivos novos
 const ATIVOS = [
   './',
   './index.html',

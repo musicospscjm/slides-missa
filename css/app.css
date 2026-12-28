@@ -6892,3 +6892,21 @@ button.esc-hora:hover, .esc-trocar:hover { background: var(--papel); border-colo
 .esc-faixa { position: sticky; top: 0; z-index: 1; padding: 6px 12px; background: var(--papel); border-bottom: 1px solid var(--linha); font-size: .72rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--apagado); }
 .cartaz .cz-quem strong.duas { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: .74em; line-height: 1.08; }
 .banco-cat:not(.sel) .conta { color: var(--tinta); }
+
+/* V1: quem só segue ao vivo ganha o espaço dos botões que não mudam o telão */
+.palco.seguindo .palco-nav-bts, .palco.seguindo .palco-musica-bts, .palco.seguindo .palco-vivo-bts, .palco.seguindo .palco-dica { display: none; }
+@media (max-width: 1019px) { .palco.seguindo .palco-dir { display: none; } }
+/* V1: partes fora da missa em uma linha e fixas recolhidas */
+.parte.curta { padding-top: 6px; padding-bottom: 6px; min-height: 0; }
+.parte-fora { font-size: .82rem; color: var(--apagado); align-self: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fixas-recolhidas { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; margin-bottom: 10px; border: 1px dashed var(--linha-forte); border-radius: var(--raio); font-size: .9rem; color: var(--apagado); }
+.cifra-pagina { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; margin-bottom: 12px; border-radius: var(--raio); background: var(--cor-suave); font-size: .92rem; }
+/* V1: agenda e pedido de troca */
+.esc-prox-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px 4px; }
+.esc-prox-cab h3 { margin: 0; padding: 0; font-size: 1.05rem; }
+.esc-troca { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; padding: 6px 8px; border-radius: var(--raio); background: var(--cor-suave); font-size: .85rem; }
+.esc-nao-posso { align-self: flex-start; padding: 2px 0; font-size: .82rem; color: var(--apagado); }
+#tela .parte.curta { display: flex !important; align-items: center; padding: 6px 4px !important; }
+#tela .parte.curta .parte-nome { flex: 0 1 auto; max-width: 60%; }
+#tela .parte.curta .parte-nome::after { display: none; }
+#tela .parte.curta .parte-fora { flex: 1 1 0; min-width: 0; text-align: right; }

@@ -1469,7 +1469,7 @@
         if (c && !tomDetectado) tomDetectado = c;
         continue;
       }
-      if (reLixoCab.test(trim)) continue;
+      if (reLixoCab.test(trim) || /^parte \d+ de \d+$/i.test(trim) || /^p[áa]gina inicial$/i.test(trim)) continue;
       out.push(l.replace(/\s+$/, ''));
     }
     // Remove linhas em branco duplicadas (>1 seguida) e das pontas

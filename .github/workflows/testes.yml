@@ -1,0 +1,29 @@
+name: Testes do app
+
+# Roda a cada mudança enviada. Se algo quebrar, o GitHub avisa por e-mail. Usa um banco falso.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Instalar o navegador de teste
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1 ws@8
+          npx playwright install --with-deps chromium
+      - name: Conferir a escrita dos arquivos
+        run: for f in js/*.js sw.js; do node --check "$f"; done
+      - name: Testar
+        run: node testes/testes.cjs
