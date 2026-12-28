@@ -26,12 +26,14 @@ App (PWA) para montar os slides da missa, guardar cifras com transposição, toc
 ### Escala e Grupos (contas aprovadas)
 - **Grupos:** ministérios com nome, telefone, etiqueta e as pessoas associadas. *Colar lista* cria vários de uma vez. As pessoas entram pela tela do grupo ou por *Ajustes → Usuários*.
 - **Escala fixa:** quem toca em cada missa de costume, sempre ou no 1º, 2º, 3º, 4º e 5º daquele dia no mês (ex.: 1º domingo, 19h). Conta pela data do calendário.
-- **Montar o mês:** preenche com a escala fixa e avisa o que falta: missa sem grupo, horário repetido, grupo duas vezes no dia. Ao trocar um grupo, mostra o fixo do dia, quem não toca há mais tempo e quantas vezes cada um toca no mês. Lembra as solenidades da semana.
+- **Montar o mês:** preenche do dia 1º ao último com a escala fixa, põe o nome das solenidades de dia de semana (e o destaque nas maiores) e avisa o que falta: missa sem grupo, horário repetido, grupo duas vezes no dia. Ao trocar um grupo, mostra o fixo do dia, quem não toca há mais tempo e quantas vezes cada um toca no mês. *Completar o que falta* acrescenta dias e grupos sem mexer no que já está; *Começar de novo* apaga antes.
+- **Missa avulsa:** qualquer dia e horário, com grupo ou só um nome, com a escala publicada ou não. Pode ser marcada como *Dia de festa* (destaque no cartaz). *Não haverá missa neste dia* deixa o aviso no lugar das missas daquele dia.
 - **Rascunho e Publicada:** o rascunho só aparece para a coordenação.
-- **Cartaz:** *Imprimir / PDF* em uma folha A4 ou A3, no modelo da paróquia, com telefones só no fim de semana (opcional). *Copiar texto* serve para o WhatsApp, sem telefones.
+- **Cartaz:** *Imprimir / PDF* em uma folha A4 ou A3, no modelo da paróquia, com telefones no fim de semana, nas festas e quando não é o grupo de sempre (opcional). *Copiar texto* serve para o WhatsApp, sem telefones.
 - **Da escala para a missa:** *Montar missa* cria a missa com data, horário, grupo e celebração. Em Montar missa, o app sugere os horários da escala para a data escolhida.
 - **Missas do grupo:** a coordenação pode ligar, por grupo, *Todos do grupo podem mudar as missas do grupo* (vem desligado).
-- **Semanas:** de terça a domingo; a semana pertence ao mês da terça-feira.
+- **Semanas:** de segunda a domingo, cortadas no dia 1º e no último dia do mês. A segunda-feira só aparece se tiver missa.
+- **Dois telefones:** o grupo aceita dois, separados por barra, para duplas de cantores.
 
 ### Banco
 - **Músicas:** letra, cifra, tom detectado, **Limpar** (tira cabeçalhos e tablaturas do CifraClub), **Extrair letra para os slides**, tempo litúrgico (ou **Qualquer tempo**, para as que servem o ano todo) e link de referência.
@@ -51,7 +53,8 @@ App (PWA) para montar os slides da missa, guardar cifras com transposição, toc
 - **Sair com o telão ligado pede confirmação** (botão, `Esc` e Voltar do celular), na transmissão sem fio e no HDMI. O foco fica em "Continuar na missa".
 - **Seguir ao vivo:** a banda acompanha com a própria cifra, sem cadastro. Recebe também a oração trocada e o canto extra.
 - **Só cifra (`C`)**, **Capotraste** só no próprio aparelho e **rolagem automática (`R`)**.
-- **Letra da cifra de 11 a 44 px:** a linha só quebra ao chegar na borda, entre palavras, com cada acorde em cima da sua sílaba. A estrofe acesa continua na tela ao mudar letra, tom ou colunas.
+- **Letra da cifra de 11 a 44 px:** a linha só quebra ao chegar na borda, entre palavras, com cada acorde em cima da sua sílaba. O trecho aceso continua na tela ao mudar letra, tom ou colunas.
+- **Trecho aceso:** o app compara a letra do slide com a da cifra, sem ligar para acentos, hífens, "(bis)" e divisão de estrofes, e acende exatamente aquele pedaço, mesmo que sejam duas estrofes ou meia. Refrão escrito uma vez só também acende nas repetições.
 - **2 colunas em páginas:** aparece quando a cifra tem pelo menos 620 px de largura. Cada página cabe na tela.
 - **No celular e no tablet**, os botões têm cerca de 40 px; 2 colunas (com a tela larga ou deitada), ouvir, estrofes, editar e voltar ao topo ficam no "•••" da cifra.
 - **Textos fixos acompanham os slides:** o trecho no ar acende. Com o texto completo, no slide preto acende a fala do padre. O Salmo continua só com o refrão no telão.
@@ -158,7 +161,7 @@ Cada item do banco tem a escolha **Só a coordenação** ou **Todos os músicos 
 
 **Dados novos no Firestore:**
 - `grupos/{id}`: `nome`, `contato`, `fone`, `etiqueta`, `membros` (mapa `uid: nome`), `editaJunto`.
-- `escala/{AAAA-MM}`: `linhas` (`id`, `data`, `hora`, `grupo`, `nome`, `etiqueta`), `publicada`, `atualizado`, `por`.
+- `escala/{AAAA-MM}`: `linhas` (`id`, `data`, `hora`, `grupo`, `nome`, `etiqueta`; opcionais `festa` e `sem`), `publicada`, `atualizado`, `por`. Só valem as linhas com data do próprio mês.
 - `escala/padrao`: a escala fixa em `linhas` (`dia` de 0 a 6, `hora`, `grupo` ou `por` com 5 posições) e a `frase` do cartaz.
 - `missas`: campos opcionais `grupo` e `linha`, que ligam a missa à escala.
 
@@ -168,7 +171,7 @@ O rascunho da escala é escondido pela tela, não pelas regras: quem tem conta a
 - Os textos (CNBB) vêm da [API Liturgia Diária](https://github.com/Dancrf/liturgia-diaria), um serviço público independente. O endereço está em `URL_API_LITURGIA`, em `js/app.js`. Se ele sair do ar, o app avisa e aceita texto colado. Os últimos 20 dias consultados ficam guardados no aparelho.
 
 ### 4. Cópia de segurança
-**Manual:** *Ajustes → Backup e Sistema → Baixar cópia do banco (.json)*. Leva também os grupos e a escala, com telefones: guarde em lugar reservado. A tela mostra quando foi a última cópia naquele aparelho. *Restaurar cópia* só acrescenta o que falta.
+**Manual:** *Ajustes → Backup e Sistema → Baixar cópia do banco (.json)*. Leva também os grupos e a escala, com telefones: guarde em lugar reservado. A tela mostra quando foi a última cópia naquele aparelho. *Restaurar cópia* só acrescenta o que falta. Também aceita um arquivo só com grupos e escala: grupo com o mesmo nome é o mesmo grupo, e nada do que já está no app é trocado.
 
 **Automática (toda segunda, 6h, pelo GitHub Actions):**
 1. Confira se o arquivo `.github/workflows/backup.yml` está no repositório. Pastas que começam com ponto costumam ficar de fora quando se arrasta tudo para o GitHub; nesse caso, crie em **Add file → Create new file** com esse caminho.
@@ -184,6 +187,13 @@ O arquivo fica guardado 90 dias em *Actions → (execução) → Artifacts* e po
 ---
 
 ## Histórico de versões
+
+- **v1.6.1 (Mês completo, missas avulsas e letra certa na cifra):**
+  - *Escala, mudou:* o mês agora vai do dia 1º ao último dia. Antes seguia semanas de terça a domingo, e janeiro de 2027 começaria no dia 5. Quem já montou um mês usa *Mais → Completar ou montar de novo → Completar o que falta*.
+  - *Escala, novo:* *+ Missa avulsa* em qualquer dia, com a escala publicada ou não; *Dia de festa*; *Não haverá missa*; nome das solenidades automático; dois telefones por grupo; telefone também nas festas e quando não é o grupo de sempre; quinta semana do cartaz na largura toda.
+  - *Restaurar cópia:* aceita arquivo só com grupos e escala e completa sem trocar o que existe.
+  - *Modo Palco, corrigido:* o trecho aceso na cifra agora é exatamente o do slide (antes errava quando o slide juntava duas estrofes, como no Santo e no Cordeiro, ou quando a cifra partia palavras); as orações e textos fixos usam a largura toda; linhas de acordes com resto de código (`b>`) voltam a mudar de tom; o aviso "telão preto" não aumenta mais o cabeçalho.
+  - *Firebase:* as regras são as mesmas da v1.6.0. Quem já publicou não precisa publicar de novo.
 
 - **v1.6.0 (Grupos, escala do mês e cifra sem cortes):**
   - *Escala:* aba nova com a escala do mês, escala fixa por dia do mês (1º domingo, 2º sábado…), rascunho e publicação, cartaz A4/A3 no modelo da paróquia e texto para o WhatsApp.

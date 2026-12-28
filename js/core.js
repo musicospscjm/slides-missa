@@ -1060,7 +1060,10 @@
       .replace(/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, ' ')
       .replace(/[\u200B-\u200D\uFEFF]/g, '')
       .replace(/♯/g, '#')
-      .replace(/♭/g, 'b');
+      .replace(/♭/g, 'b')
+      // restos de código de página colada (<b>G</b>, ou só "b>"): sem isto a linha de acordes vira letra e não muda de tom
+      .replace(/<\/?(?:b|i|u|em|strong|span|pre|font|div|p|br)\b[^<>\n]*>/gi, '')
+      .replace(/^(\s*)\/?(?:b|i|u|em|strong|span|pre)>/gim, '$1');
   }
 
   function parseTom(tom) {
@@ -1198,6 +1201,124 @@
     }
     return out;
   }
+  /* ───────────── qual trecho da cifra está no slide ─────────────
+     Compara letra por letra (sem espaços, acentos, hífens nem pontuação), porque a cifra parte palavras ("LIBERTA-DOS",
+     "HO---SANA") e nem sempre tem a mesma divisão dos slides. Depois escolhe, para a música inteira, a sequência mais natural:
+     refrão repetido acende na ordem certa, e refrão escrito uma vez só volta para o mesmo lugar. */
+  function soLetras(s) {
+    return String(s || '').replace(/\(\s*(?:bis|\d+\s*x|x\s*\d+|refr[aã]o|repete)[^)]*\)/gi, ' ').replace(/\b(?:bis|\d+x)\b/gi, ' ')
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z]+/g, '');
+  }
+  /** divide a cifra em estrofes e cada estrofe em unidades: acordes de cima + a linha da letra */
+  function unidadesDaCifra(cifra) {
+    const est = limparTextoCifra(cifra).replace(/\s+$/, '').split(/\n\s*\n/).filter(function (b) { return b.trim(); }), un = [];
+    est.forEach(function (b, e) {
+      let ac = [];
+      b.split('\n').forEach(function (l) {
+        const t = analisarLinhaCifra(l).tipo; ac.push(l);
+        if (t !== 'letra' && t !== 'inline') return;
+        const let_ = soLetras(l.replace(/\[[^\]]+\]/g, ''));
+        un.push({ est: e, linhas: ac, letras: let_ }); ac = [];
+      });
+      // sobra só de acordes no fim da estrofe: fica com a última linha dela, ou sozinha (introdução)
+      if (ac.length) { const u = un[un.length - 1]; if (u && u.est === e) u.linhas = u.linhas.concat(ac); else un.push({ est: e, linhas: ac, letras: '' }); }
+    });
+    return un;
+  }
+  /** onde o texto s aparece em t (aceitando pequenas diferenças): lista de { de, ate, erro }, sem sobrepor */
+  function ondeAparece(s, t) {
+    const n = s.length, m = t.length; if (!n || !m) return [];
+    let ant = new Uint16Array(m + 1), cur = new Uint16Array(m + 1), iniA = new Uint32Array(m + 1), iniC = new Uint32Array(m + 1);
+    for (let j = 0; j <= m; j++) iniA[j] = j;
+    for (let i = 1; i <= n; i++) {
+      cur[0] = i; iniC[0] = 0; const c = s.charCodeAt(i - 1);
+      for (let j = 1; j <= m; j++) {
+        const d = ant[j - 1] + (t.charCodeAt(j - 1) === c ? 0 : 1), a = ant[j] + 1, b = cur[j - 1] + 1;
+        if (d <= a && d <= b) { cur[j] = d; iniC[j] = iniA[j - 1]; } else if (a <= b) { cur[j] = a; iniC[j] = iniA[j]; } else { cur[j] = b; iniC[j] = iniC[j - 1]; }
+      }
+      let x = ant; ant = cur; cur = x; x = iniA; iniA = iniC; iniC = x;
+    }
+    const lim = n * (n < 9 ? 0.2 : 0.36), pos = [];
+    for (let j = 1; j <= m; j++) if (ant[j] <= lim) pos.push({ de: iniA[j], ate: j, erro: ant[j] / n });
+    pos.sort(function (a, b) { return a.erro - b.erro || a.de - b.de; });
+    const out = [];
+    pos.forEach(function (p) {
+      if (out.length >= 14 || out.some(function (o) { return Math.min(o.ate, p.ate) - Math.max(o.de, p.de) > 0.35 * Math.min(o.ate - o.de, p.ate - p.de); })) return;
+      out.push(p);
+    });
+    return out;
+  }
+  /** Para cada slide, a lista de unidades da cifra que ele mostra ([] = o slide não está na cifra). */
+  function alinharSlidesCifra(cifra, slides) {
+    const un = unidadesDaCifra(cifra), dono = []; let t = '';
+    un.forEach(function (u, k) { u.de = t.length; t += u.letras; u.ate = t.length; for (let i = u.de; i < u.ate; i++) dono.push(k); });
+    const total = Math.max(1, t.length), memo = {};
+    const acha = function (l) { return l.length < 3 ? [] : memo[l] || (memo[l] = ondeAparece(l, t)); };
+    // Aclamação: o versículo do dia muda e a cifra traz outro. Slide que não aparece inteiro é procurado linha por linha.
+    const cand = [], de = [];
+    slides.forEach(function (s, i) {
+      const c = acha(soLetras(s)), lin = String(s || '').split('\n').map(soLetras).filter(Boolean);
+      if (!c.length && lin.length > 1) {
+        const pc = lin.map(function (l) { return l.length < 8 ? [] : acha(l).filter(function (p) { return p.erro <= 0.2; }); });
+        if (pc.some(function (p) { return p.length; })) { pc.forEach(function (p) { cand.push(p); de.push(i); }); return; }
+      }
+      cand.push(c); de.push(i);
+    });
+    // caminho de menor custo pela música: seguir em frente é de graça, pular custa pouco, voltar custa mais
+    let est = [{ custo: 0, fim: 0, ini: 0, cam: [] }];
+    cand.forEach(function (cs, i) {
+      const prox = [];
+      const vazio = est.reduce(function (a, b) { return b.custo < a.custo ? b : a; });
+      if (!cs.length) { est = est.map(function (e) { return { custo: e.custo, fim: e.fim, ini: e.ini, cam: e.cam.concat([null]) }; }); return; }
+      cs.forEach(function (c) {
+        let melhor = null;
+        est.forEach(function (e) {
+          const salto = c.de - e.fim;
+          let k = salto >= -4 ? (salto <= 4 ? 0 : 0.03 + 0.1 * salto / total) : 0.13 + 0.05 * (-salto) / total;
+          if (!i) k = 0.06 * c.de / total;
+          const v = e.custo + k + c.erro;
+          if (!melhor || v < melhor.v) melhor = { v: v, e: e };
+        });
+        prox.push({ custo: melhor.v, fim: c.ate, ini: c.de, cam: melhor.e.cam.concat([c]) });
+      });
+      prox.push({ custo: vazio.custo + 0.5, fim: vazio.fim, ini: vazio.ini, cam: vazio.cam.concat([null]) });
+      est = prox;
+    });
+    const cam = est.reduce(function (a, b) { return b.custo < a.custo ? b : a; }).cam, usada = {};
+    const res = slides.map(function () { return []; }), aos = {};
+    cam.forEach(function (c, q) {
+      const u = []; if (!c) return;
+      un.forEach(function (x, k) {
+        const tam = x.ate - x.de; if (!tam) return;
+        const cob = Math.min(x.ate, c.ate) - Math.max(x.de, c.de);
+        if (cob >= Math.max(3, tam * 0.35) || cob === tam) u.push(k);
+      });
+      if (!u.length && dono.length) u.push(dono[Math.min(dono.length - 1, (c.de + c.ate) >> 1)]);
+      u.forEach(function (k) { usada[k] = true; if (res[de[q]].indexOf(k) < 0) res[de[q]].push(k); });
+    });
+    de.forEach(function (i) { aos[i] = (aos[i] || 0) + 1; });
+    // achado em pedaços: o que ficou no meio (o versículo) acende junto, se nenhum outro slide o usa
+    res.forEach(function (u, i) {
+      u.sort(function (a, b) { return a - b; });
+      if (aos[i] < 2 || u.length < 2) return;
+      for (let k = u[0] + 1, f = u[u.length - 1]; k < f; k++) if (!usada[k]) { usada[k] = true; u.push(k); }
+      u.sort(function (a, b) { return a - b; });
+    });
+    // linha repetida na cifra que o slide mostra uma vez só ("Aleluia" duas vezes): acende junto, se nenhum outro slide a usa
+    res.forEach(function (u, i) {
+      if (!u.length) return;
+      const s = soLetras(slides[i]);
+      [[1, u[u.length - 1] + 1], [-1, u[0] - 1]].forEach(function (d) {
+        for (let k = d[1]; k >= 0 && k < un.length; k += d[0]) {
+          if (!un[k].letras) { if (d[0] > 0 && un[k + 1] && un[k + 1].est === un[k].est) continue; break; }
+          if (usada[k] || !ondeAparece(un[k].letras, s).some(function (p) { return p.erro <= 0.15; })) break;
+          usada[k] = true; if (d[0] > 0) u.push(k); else u.unshift(k);
+        }
+      });
+    });
+    return { unidades: un, slides: res };
+  }
+
   function transporCifra(cifra, tomOrigem, tomDestino) {
     const texto = limparTextoCifra(cifra);
     if (!texto.trim()) return texto;
@@ -2024,7 +2145,7 @@
     SECOES: SECOES, PARTES: PARTES, roteiroPadrao: roteiroPadrao,
     definirLarguras: definirLarguras, larguraTexto: larguraTexto, contarLinhas: contarLinhas,
     parseTexto: parseTexto, serializar: serializar, textoPuro: textoPuro, textoDaLinha: textoDaLinha, normalizar: normalizar, chaveTexto: chaveTexto,
-    marcaDoPovo: marcaDoPovo, arrumarCompleto: arrumarCompleto, fatiarCompleto: fatiarCompleto, slidesDasRespostas: slidesDasRespostas,
+    alinharSlidesCifra: alinharSlidesCifra, marcaDoPovo: marcaDoPovo, arrumarCompleto: arrumarCompleto, fatiarCompleto: fatiarCompleto, slidesDasRespostas: slidesDasRespostas,
     desenharSlide: desenharSlide, desenharTitulo: desenharTitulo, montarMissa: montarMissa, apararBrancos: apararBrancos,
     xmlSlide: xmlSlide, gerarPptx: gerarPptx, lerPptx: lerPptx, classificar: classificar, nomeBonito: nomeBonito,
     TOMS_MAIORES: TOMS_MAIORES, TOMS_MENORES: TOMS_MENORES, COR_PRINT: COR_PRINT,
